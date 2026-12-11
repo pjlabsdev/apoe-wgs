@@ -62,6 +62,17 @@ ends stay real. `scripts/simulate_set.sh` runs both tools at 30x and on one thin
 10x and 5x; `apoe-wgs-validate eval truth/sim_phase.tsv samples/sim_e2e4.txt DIR/30x/a DIR/30x/b results/sim/30x_e2e4.txt`
 (and so on) gives `results/sim/`.
 
+## Trios (second unseen set)
+
+The 1000 Genomes 30x data hold 602 parent-child trios. `samples/trios.tsv` lists the 428 trios in
+which no member is in any other set or truth of this folder (1 277 genomes,
+`sources/1000g_trios_cram.tsv`). Inheritance is the truth: a child has one haplotype from each
+parent. This finds wrong calls without any other caller, but not all of them (a wrong call can
+still fit the parents). The set was measured once with the frozen version (tag
+`unseen-frozen-2`): `scripts/run_set.sh` on `samples/trio_members.txt`, `collect` into
+`results/calls/trios`, then
+`apoe-wgs-validate trios samples/trios.tsv results/calls/trios.apoe.jsonl.gz results/calls/trios.bcftools.tsv.gz results/trios-frozen-2.txt`.
+
 ## Simulated carriers of the rare variants
 
 Real carriers exist for two of the five variants only, so each variant is also written into the
@@ -102,6 +113,7 @@ as ε2/ε4, the usual convention.
 | `results/depth/{15x,10x,5x}_{dev,check}.txt` | the same per set, with one line per sample in `*_points.tsv` |
 | `results/replicates.txt` | 20 thinned copies per genome at 15x, 10x, 5x and 3x |
 | `results/sim/{30x,15x,10x,5x}_{e2e4,e1e3}.txt` | simulated double heterozygotes |
+| `results/trios-frozen-2.txt` | inheritance in 428 unseen trios, frozen version, measured once |
 | `results/rare_{30x,15x,10x,5x}.txt` | rare variants on the 222 HPRC genomes, 30x and thinned |
 | `results/sim_rare/{30x,15x,10x,5x}.txt` | simulated carriers of the rare variants |
 | `results/calls/` | every result of both tools (apoe-wgs JSON lines, bcftools query lines) |

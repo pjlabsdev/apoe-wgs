@@ -347,8 +347,9 @@ fn main() {
         Some("reps") if a.len() == 5 => reps(&a[1..]),
         Some("truth-rare") if a.len() == 3 => truth_rare(&a[1], &a[2]),
         Some("rare") if a.len() == 5 => rare(&a[1..]),
+        Some("trios") if a.len() == 5 => trios(&a[1..]),
         Some("paper") => paper::main(&a[1..].iter().map(|s| s.as_str()).collect::<Vec<_>>()),
-        _ => die("usage: apoe-wgs-validate outside GENOME.fa OUT.txt.gz | eval TRUTH.tsv SAMPLES.txt APOE BCF OUT.txt [POINTS.tsv] | collect SAMPLES.txt APOE_DIR BCF_DIR OUT_PREFIX | truth-vcf PHASED.vcf.gz OUT.tsv | truth-pileup DIR OUT.tsv | reps TRUTH.tsv APOE_REPS.tsv.gz BCF_REPS.tsv.gz OUT.txt | truth-rare PHASED.vcf.gz OUT.tsv | rare TRUTH.tsv SAMPLES.txt APOE OUT.txt | paper"),
+        _ => die("usage: apoe-wgs-validate outside GENOME.fa OUT.txt.gz | eval TRUTH.tsv SAMPLES.txt APOE BCF OUT.txt [POINTS.tsv] | collect SAMPLES.txt APOE_DIR BCF_DIR OUT_PREFIX | truth-vcf PHASED.vcf.gz OUT.tsv | truth-pileup DIR OUT.tsv | reps TRUTH.tsv APOE_REPS.tsv.gz BCF_REPS.tsv.gz OUT.txt | truth-rare PHASED.vcf.gz OUT.tsv | rare TRUTH.tsv SAMPLES.txt APOE OUT.txt | trios TRIOS.tsv APOE BCF OUT.txt | paper"),
     }
 }
 
@@ -543,6 +544,98 @@ fn rare(a: &[String]) {
 /// DIR/S.H.txt per sample and haplotype with the pileup at both sites ("S H base:depth:bases"
 /// twice, from validation/scripts/hgsvc3_pileup.sh); a sample needs exactly one contig base per
 /// site and haplotype
+/// can a child with the two alleles `c` get one from `f` and the other from `m`?
+fn inherits(c: &[String], f: &[String], m: &[String]) -> bool {
+    (f.contains(&c[0]) && m.contains(&c[1])) || (f.contains(&c[1]) && m.contains(&c[0]))
+}
+
+/// `trios TRIOS.tsv APOE BCF OUT.txt`: inheritance in parent-child trios (lines child, father,
+/// mother, ...), a truth that needs no other caller. A trio is complete for a tool when all three
+/// diplotypes are certain; it is consistent when the child can have one haplotype from each parent.
+/// The same per site with the genotypes. Rare variants: a variant found in a child must not be
+/// `not_found` in both parents, and a parent homozygous for one must not have a child `not_found`.
+/// Double heterozygous children show the phase: the parents allow only e2/e4 or only e1/e3 in
+/// nearly all families. bcftools: its diplotype with double heterozygotes read as e2/e4.
+fn trios(a: &[String]) {
+    let tr: Vec<Vec<String>> = read_text(&a[0]).lines().filter(|l| !l.starts_with('#') && !l.starts_with("child\t") && !l.trim().is_empty()).map(|l| l.split('\t').map(|x| x.trim().to_string()).collect()).collect();
+    let (calls, bcalls) = (apoe_calls(&a[1]), bcf_calls(&a[2]));
+    let split = |d: &str| -> Option<Vec<String>> { if d.contains('/') { Some(d.split('/').map(|x| x.to_string()).collect()) } else { None } };
+    let apoe = |s: &str| -> &serde_json::Value { calls.get(s).unwrap_or_else(|| die(&format!("{s}: no apoe-wgs result"))) };
+    let base = |p: &str| std::path::Path::new(p).file_name().map(|x| x.to_string_lossy().into_owned()).unwrap_or_default();
+    let mut o = format!("# apoe-wgs-validate trios {} {} {}\n", base(&a[0]), base(&a[1]), base(&a[2]));
+    let mut bad = vec![];
+    // samples
+    let mut members: Vec<&String> = tr.iter().flat_map(|t| t[..3].iter()).collect();
+    members.sort();
+    members.dedup();
+    let certain = members.iter().filter(|s| split(apoe(s)["apoe"]["call"].as_str().unwrap_or("")).is_some()).count();
+    o += &format!("samples\tn {}\tcertain {}\tuncertain {}\n", members.len(), certain, members.len() - certain);
+    // diplotypes, both tools: [complete, consistent, inconsistent, informative, informative consistent, double het children, of them consistent]
+    for tool in ["apoe-wgs", "bcftools"] {
+        let d = |s: &str| -> Option<Vec<String>> {
+            if tool == "apoe-wgs" { split(apoe(s)["apoe"]["call"].as_str().unwrap_or("")) } else { bcalls.get(s).and_then(|t| bcf(t)).and_then(|x| split(&x.0)) }
+        };
+        let het2 = |s: &str| -> bool {
+            if tool == "apoe-wgs" { apoe(s)["sites"].as_array().is_some_and(|v| v.iter().all(|x| { let g = x["genotype"].as_str().unwrap_or(""); g.len() == 3 && g.as_bytes()[0] != g.as_bytes()[2] })) } else { bcalls.get(s).and_then(|t| bcf(t)).is_some_and(|x| x.1.iter().all(|g| g.len() == 3 && g.as_bytes()[0] != g.as_bytes()[2])) }
+        };
+        let mut n = [0u64; 7];
+        for t in &tr {
+            let (Some(c), Some(f), Some(m)) = (d(&t[0]), d(&t[1]), d(&t[2])) else { continue };
+            n[0] += 1;
+            let ok = inherits(&c, &f, &m);
+            n[if ok { 1 } else { 2 }] += 1;
+            // informative: not every allele in the family is e3
+            let inf = c.iter().chain(&f).chain(&m).any(|x| x != "e3");
+            if inf { n[3] += 1; if ok { n[4] += 1; } }
+            if het2(&t[0]) { n[5] += 1; if ok { n[6] += 1; } }
+            if !ok {
+                bad.push(format!("inconsistent\t{tool}\tdiplotype\t{}\tchild {}\tfather {} {}\tmother {} {}\n", t[0], c.join("/"), t[1], f.join("/"), t[2], m.join("/")));
+            }
+        }
+        o += &format!("{tool}\ttrios {}\tcomplete {}\tconsistent {}\tinconsistent {}\tinformative {}\tinformative_consistent {}\tdouble_het_children {}\tdouble_het_consistent {}\n", tr.len(), n[0], n[1], n[2], n[3], n[4], n[5], n[6]);
+    }
+    // genotypes per site (apoe-wgs)
+    for (k, site) in apoewgs::db::SITES.iter().enumerate() {
+        let g = |s: &str| -> Option<Vec<String>> { split(apoe(s)["sites"][k]["genotype"].as_str().unwrap_or("")) };
+        let mut n = [0u64; 3];
+        for t in &tr {
+            let (Some(c), Some(f), Some(m)) = (g(&t[0]), g(&t[1]), g(&t[2])) else { continue };
+            n[0] += 1;
+            if inherits(&c, &f, &m) { n[1] += 1 } else {
+                n[2] += 1;
+                bad.push(format!("inconsistent\tapoe-wgs\t{}\t{}\tchild {}\tfather {}\tmother {}\n", site.id, t[0], c.join("/"), f.join("/"), m.join("/")));
+            }
+        }
+        o += &format!("{}\ttrios {}\tcomplete {}\tconsistent {}\tinconsistent {}\n", site.id, tr.len(), n[0], n[1], n[2]);
+    }
+    // rare variants
+    for (k, r) in apoewgs::db::RARE.iter().enumerate() {
+        let st = |s: &str| -> (String, String) { let x = &apoe(s)["rare_variants"][k]; (x["status"].as_str().unwrap_or("").to_string(), x["best"].as_str().unwrap_or("").to_string()) };
+        let hom = |b: &str| b.len() == 3 && b.as_bytes()[0] == r.alt && b.as_bytes()[2] == r.alt;
+        // [carriers among all members, children found, of them with a parent found, with a parent uncertain only, violations]
+        let mut n = [0u64; 5];
+        n[0] = members.iter().filter(|s| st(s).0 == "found").count() as u64;
+        for t in &tr {
+            let (c, f, m) = (st(&t[0]), st(&t[1]), st(&t[2]));
+            let mut viol = false;
+            if c.0 == "found" {
+                n[1] += 1;
+                if f.0 == "found" || m.0 == "found" { n[2] += 1 } else if f.0 == "not_found" && m.0 == "not_found" { viol = true } else { n[3] += 1 }
+            }
+            if c.0 == "not_found" && ((f.0 == "found" && hom(&f.1)) || (m.0 == "found" && hom(&m.1))) { viol = true; }
+            if viol {
+                n[4] += 1;
+                bad.push(format!("inconsistent\tapoe-wgs\t{}\t{}\tchild {} {}\tfather {} {}\tmother {} {}\n", r.id, t[0], c.0, c.1, f.0, f.1, m.0, m.1));
+            }
+        }
+        o += &format!("{}\tcarriers {}\tchildren_found {}\twith_carrier_parent {}\tparent_uncertain {}\tinconsistent {}\n", r.id, n[0], n[1], n[2], n[3], n[4]);
+    }
+    bad.sort();
+    o += &bad.concat();
+    std::fs::write(&a[3], &o).unwrap_or_else(|e| die(&format!("{}: {e}", a[3])));
+    print!("{o}");
+}
+
 fn truth_pileup(dir: &str, out: &str) {
     let mut m: std::collections::BTreeMap<String, [[Option<u8>; 2]; 2]> = Default::default();
     for e in std::fs::read_dir(dir).unwrap_or_else(|e| die(&format!("{dir}: {e}"))) {

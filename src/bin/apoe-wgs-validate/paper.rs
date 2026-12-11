@@ -493,6 +493,23 @@ pub fn main(a: &[&str]) {
     put("sim_wrong", sim_wrong.to_string());
     put("sim_n", sim[0].1.g("apoe-wgs", "n").to_string());
     put("sim_table", sim_table(&sim));
+    // trios (validation/results/trios-frozen-2.txt)
+    {
+        let t = read(&format!("{res}/trios-frozen-2.txt"));
+        let f = |row: &str, k: &str| -> u64 { let l = t.lines().find(|l| l.starts_with(&format!("{row}\t"))).unwrap_or_else(|| panic!("trios: no {row}")); l.split('\t').find_map(|x| x.strip_prefix(&format!("{k} "))).unwrap_or_else(|| panic!("trios: no {k}")).trim().parse().unwrap() };
+        put("tr_n", f("apoe-wgs", "trios").to_string());
+        put("tr_samples", thousands(f("samples", "n")));
+        put("tr_certain", thousands(f("samples", "certain")));
+        put("tr_consistent", f("apoe-wgs", "consistent").to_string());
+        put("tr_inf", f("apoe-wgs", "informative").to_string());
+        put("tr_dh", f("apoe-wgs", "double_het_children").to_string());
+        put("tr_bconsistent", f("bcftools", "consistent").to_string());
+        assert!(f("apoe-wgs", "inconsistent") == 0 && f("samples", "uncertain") == 0 && f("apoe-wgs", "double_het_children") == f("apoe-wgs", "double_het_consistent"), "the text says all trios are consistent");
+        let ids: Vec<&str> = apoewgs::db::RARE.iter().map(|r| r.id).collect();
+        assert!(ids.iter().all(|i| f(i, "inconsistent") == 0) && f("rs199768005", "carriers") + f("rs267606661", "carriers") == 0 && ids.iter().all(|i| f(i, "children_found") == f(i, "with_carrier_parent")));
+        put("tr_carriers", ids.iter().map(|i| f(i, "carriers")).sum::<u64>().to_string());
+        put("tr_kids", ids.iter().map(|i| f(i, "children_found")).sum::<u64>().to_string());
+    }
     // rare variants: real carriers (validation/results/rare_DEPTH.txt) and simulated ones (sim_rare/DEPTH.txt), line "all"
     let (mut missed, mut wrongly, mut missed_sim10) = (0u64, 0u64, 0u64);
     for d in ["30x", "15x", "10x", "5x"] {
