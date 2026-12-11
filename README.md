@@ -294,6 +294,11 @@ Download the package of your system from the
 - [Manual](docs/manual/README.md): commands, method, files, switches, run log, error codes, MCP server
 - [Validation](validation/README.md) and [changes](CHANGELOG.md)
 
+## Contributing
+
+Bug reports, validation results and code are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md).
+Most wanted: genomes with laboratory APOE genotypes, carriers of the rare variants, and validation on other sequencing platforms.
+
 ## Citation
 
 Jungwirth P. apoe-wgs: APOE genotype from whole-genome sequencing. PJ Labs software report. 2026.
