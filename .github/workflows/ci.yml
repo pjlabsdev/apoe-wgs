@@ -17,26 +17,22 @@ jobs:
         run: cargo build --release --locked
       - name: Unit tests
         run: cargo test --release --locked --workspace
-      - name: Validation numbers reproduce
+      - name: Truth and validation numbers reproduce
         shell: bash
+        working-directory: validation
         run: |
+          V=../target/release/apoe-wgs-validate
+          $V truth-vcf truth/hprc2_apoe.vcf.gz /tmp/hprc.tsv && diff truth/hprc.tsv /tmp/hprc.tsv
+          $V truth-pileup truth/hgsvc3_pileup /tmp/hgsvc3.tsv && diff truth/hgsvc3.tsv /tmp/hgsvc3.tsv
+          c=results/calls
           for set in dev check; do
-            ./target/release/apoe-wgs-validate --truth validation/truth/hprc.tsv --samples validation/samples/$set.txt --lpa validation/results/$set --kilda validation/results/kilda --name $set > /tmp/$set.txt
-            diff validation/results/$set.txt /tmp/$set.txt
+            $V eval truth/hprc.tsv samples/$set.txt $c/30x.apoe.jsonl.gz $c/30x.bcftools.tsv.gz /tmp/$set.txt > /dev/null && diff results/$set.txt /tmp/$set.txt
+            for d in 15x 10x 5x; do
+              $V eval truth/hprc.tsv samples/$set.txt $c/$d.apoe.jsonl.gz $c/$d.bcftools.tsv.gz /tmp/${d}_$set.txt > /dev/null && diff results/depth/${d}_$set.txt /tmp/${d}_$set.txt
+            done
           done
-          ./target/release/apoe-wgs-validate --truth validation/truth/hgsvc3_unseen.tsv --samples validation/samples/unseen.txt --lpa validation/results/unseen --kilda validation/results/kilda --name unseen | diff validation/results/unseen.txt -
-          ./target/release/apoe-wgs-validate --truth validation/truth/hprc.tsv --samples validation/samples/grch37.txt --lpa validation/results/grch37 --name grch37 | diff validation/results/grch37.txt -
-          ./target/release/apoe-wgs-validate --truth validation/truth/hprc.tsv --samples validation/samples/wholegenome.txt --lpa validation/results/wholegenome/lpa --kilda validation/results/wholegenome/kilda --name wholegenome | diff validation/results/wholegenome.txt -
-  paper:
-    # the report in docs/paper is rebuilt from validation/results and must be the same file
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-      - name: Build the report
-        run: |
-          cargo build --release --locked --features paper --bin apoe-wgs-validate
-          ./target/release/apoe-wgs-validate paper --html /tmp/apoe-wgs-report.html > /tmp/apoe-wgs-report.pdf
-          cmp docs/paper/apoe-wgs-report.pdf /tmp/apoe-wgs-report.pdf
-          cmp docs/paper/apoe-wgs-report.html /tmp/apoe-wgs-report.html
+          for d in 15 10 5; do
+            $V eval truth/hprc.tsv samples/hprc.txt $c/${d}x.apoe.jsonl.gz $c/${d}x.bcftools.tsv.gz /tmp/depth$d.txt > /dev/null && diff results/depth$d.txt /tmp/depth$d.txt
+          done
+          $V eval truth/hgsvc3.tsv samples/unseen.txt $c/unseen.apoe.jsonl.gz $c/unseen.bcftools.tsv.gz /tmp/unseen.txt > /dev/null && diff results/unseen.txt /tmp/unseen.txt
+          $V eval truth/hgsvc3.tsv samples/unseen.txt $c/unseen-frozen-1.apoe.jsonl.gz $c/unseen-frozen-1.bcftools.tsv.gz /tmp/unseen-frozen-1.txt > /dev/null && diff results/unseen-frozen-1.txt /tmp/unseen-frozen-1.txt

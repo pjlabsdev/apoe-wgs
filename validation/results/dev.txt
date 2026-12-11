@@ -1,4 +1,4 @@
-# apoe-wgs-validate eval hprc.tsv dev.txt 30x.apoe.jsonl.gz 30x.bcftools.tsv.gz dev.txt dev_points.tsv
+# apoe-wgs-validate eval hprc.tsv dev.txt 30x.apoe.jsonl.gz 30x.bcftools.tsv.gz
 apoe-wgs	n 111	right 111	wrong 0	uncertain 0	uncertain_best_right 0	double_het 2	double_het_right 2	phase_from_reads 2
 bcftools	n 111	right 111	wrong 0	uncertain 0	double_het 2	double_het_right 2
 site	rs429358	apoe-wgs	right 111	wrong 0	uncertain 0

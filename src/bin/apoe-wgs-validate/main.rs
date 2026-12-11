@@ -240,7 +240,7 @@ fn eval(a: &[String]) {
             j["apoe"]["quality"], j["sites"][0]["depth"], j["sites"][1]["depth"], j["phase"]["decided_by"].as_str().unwrap_or("NA"), b.map(|x| x.0).unwrap_or("nocall".into())
         );
     }
-    let mut o = format!("# apoe-wgs-validate eval {}\n", a.iter().map(|x| std::path::Path::new(x).file_name().map(|f| f.to_string_lossy().into_owned()).unwrap_or_default()).collect::<Vec<_>>().join(" "));
+    let mut o = format!("# apoe-wgs-validate eval {}\n", a[..4].iter().map(|x| std::path::Path::new(x).file_name().map(|f| f.to_string_lossy().into_owned()).unwrap_or_default()).collect::<Vec<_>>().join(" "));
     o += &format!("apoe-wgs\tn {}\tright {}\twrong {}\tuncertain {}\tuncertain_best_right {}\tdouble_het {}\tdouble_het_right {}\tphase_from_reads {}\n", ap.n, ap.right, ap.wrong, ap.unc, ap.unc_best_right, ap.dh, ap.dh_right, ap.dh_reads);
     o += &format!("bcftools\tn {}\tright {}\twrong {}\tuncertain {}\tdouble_het {}\tdouble_het_right {}\n", bc.n, bc.right, bc.wrong, bc.unc, bc.dh, bc.dh_right);
     for (k, s) in apoewgs::db::SITES.iter().enumerate() {
