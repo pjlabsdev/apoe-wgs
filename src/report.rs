@@ -118,6 +118,7 @@ const MSG: &[(&str, &str, &str)] = &[
     ("limit-uncertain", "Der Genotyp dieser Probe ist unsicher; Grund: { $why }.", "The genotype of this sample is uncertain; reason: { $why }."),
     ("why-low_genotype_quality", "zu wenige oder widersprüchliche Reads an einer Stelle", "too few or conflicting reads at a site"),
     ("why-low_phase_quality", "die Phase der beiden heterozygoten Stellen ist nicht sicher", "the phase of the two heterozygous sites is not certain"),
+    ("why-allele_imbalance", "die beiden Allele einer heterozygoten Stelle sind zu ungleich verteilt für ein einzelnes Genom (möglich: Fremd-DNA in der Probe)", "the two alleles of a heterozygous site are too unequal for a single genome (possibly foreign DNA in the sample)"),
     ("why-no_reads", "keine Reads an einer Stelle", "no reads at a site"),
     ("limit-population", "Die Phase dieser Probe folgt aus der Häufigkeit in der Bevölkerung, nicht aus den Reads.", "The phase of this sample follows from the population frequency, not from the reads."),
 ];

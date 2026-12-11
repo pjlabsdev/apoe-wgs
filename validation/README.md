@@ -48,7 +48,8 @@ To find calls that are certain but wrong, `scripts/replicates.sh` thins the 30x 
 the 222 HPRC genomes 20 times (seeds 1 to 20) to about 15x, 10x, 5x and 3x (45 %, 30 %, 15 % and
 10 % of the pairs): 17 760 copies. apoe-wgs and bcftools run on each.
 `apoe-wgs-validate reps truth/hprc.tsv results/calls/replicates.apoe.tsv.gz results/calls/replicates.bcftools.tsv.gz results/replicates.txt`
-counts right, wrong and uncertain per depth: apoe-wgs at qualities 20, 30, 40 and 50, bcftools as
+counts right, wrong and uncertain per depth: apoe-wgs as it decides with `APOE_MIN_GQ` 20, 30, 40 and 50
+(quality, reads at both sites and allele balance, recomputed from the columns of each copy), bcftools as
 called and with at least 8 and 10 reads at both sites, and names every wrong call. The copies of
 one genome are not independent samples.
 
@@ -62,6 +63,13 @@ ends stay real. `scripts/simulate_set.sh` runs both tools at 30x and on one thin
 10x and 5x; `apoe-wgs-validate eval truth/sim_phase.tsv samples/sim_e2e4.txt DIR/30x/a DIR/30x/b results/sim/30x_e2e4.txt`
 (and so on) gives `results/sim/`.
 
+## Mixed samples (contamination)
+
+`scripts/mix_set.sh` replaces 2, 5, 10 and 20 % of the read pairs of each of the 222 HPRC genomes
+by read pairs of another genome (`samples/mix_pairs.tsv`, a fixed random partner; 118 partners
+have another diplotype) and runs both tools; the truth stays the diplotype of the first genome.
+`apoe-wgs-validate collect` and `eval` as for the other sets give `results/mix/{02,05,10,20}.txt`.
+
 ## Trios (second unseen set)
 
 The 1000 Genomes 30x data hold 602 parent-child trios. `samples/trios.tsv` lists the 428 trios in
@@ -71,7 +79,9 @@ parent. This finds wrong calls without any other caller, but not all of them (a 
 still fit the parents). The set was measured once with the frozen version (tag
 `unseen-frozen-2`): `scripts/run_set.sh` on `samples/trio_members.txt`, `collect` into
 `results/calls/trios`, then
-`apoe-wgs-validate trios samples/trios.tsv results/calls/trios.apoe.jsonl.gz results/calls/trios.bcftools.tsv.gz results/trios-frozen-2.txt`.
+`apoe-wgs-validate trios samples/trios.tsv results/calls/trios-frozen-2.apoe.jsonl.gz results/calls/trios-frozen-2.bcftools.tsv.gz results/trios-frozen-2.txt`.
+`results/trios.txt` (`results/calls/trios.apoe.jsonl.gz`) is the same set with the current version;
+the set is a check set since then.
 
 ## Simulated carriers of the rare variants
 
@@ -99,6 +109,7 @@ as ε2/ε4, the usual convention.
 | `apoe-wgs-validate collect SAMPLES OUT/a OUT/b results/calls/NAME` | the results of a run as two gzip files |
 | `scripts/replicates.sh APOE_WGS SAMPLE IN.cram OUT GRCh38.fa` | 80 thinned copies of one genome, both tools |
 | `scripts/simulate_set.sh APOE_WGS SAMPLE IN.cram OUT GRCh38.fa` | simulated e2/e4 and e1/e3 genome of one e3/e3 genome, both tools |
+| `scripts/mix_set.sh APOE_WGS SAMPLE OTHER INDIR OUT GRCh38.fa` | SAMPLE with 2, 5, 10 and 20 % read pairs of OTHER, both tools |
 | `scripts/simulate_rare_set.sh APOE_WGS SAMPLE IN.cram OUT GRCh38.fa` | simulated carrier of each rare variant from one e3/e3 genome |
 | `apoe-wgs-validate rare truth/hprc_rare.tsv samples/hprc.txt results/calls/30x.apoe.jsonl.gz results/rare_30x.txt` | rare variants: carriers found, uncertain, missed; non-carriers wrongly found |
 | `apoe-wgs-validate eval truth/hprc.tsv samples/check.txt results/calls/30x.apoe.jsonl.gz results/calls/30x.bcftools.tsv.gz results/check.txt results/check_points.tsv` | right, wrong and uncertain for both tools, each site, each wrong call |
@@ -113,7 +124,8 @@ as ε2/ε4, the usual convention.
 | `results/depth/{15x,10x,5x}_{dev,check}.txt` | the same per set, with one line per sample in `*_points.tsv` |
 | `results/replicates.txt` | 20 thinned copies per genome at 15x, 10x, 5x and 3x |
 | `results/sim/{30x,15x,10x,5x}_{e2e4,e1e3}.txt` | simulated double heterozygotes |
-| `results/trios-frozen-2.txt` | inheritance in 428 unseen trios, frozen version, measured once |
+| `results/mix/{02,05,10,20}.txt` | 222 genomes with 2 to 20 % reads of another genome |
+| `results/trios-frozen-2.txt`, `results/trios.txt` | inheritance in 428 unseen trios: frozen version, measured once, and current version |
 | `results/rare_{30x,15x,10x,5x}.txt` | rare variants on the 222 HPRC genomes, 30x and thinned |
 | `results/sim_rare/{30x,15x,10x,5x}.txt` | simulated carriers of the rare variants |
 | `results/calls/` | every result of both tools (apoe-wgs JSON lines, bcftools query lines) |

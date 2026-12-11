@@ -493,6 +493,21 @@ pub fn main(a: &[&str]) {
     put("sim_wrong", sim_wrong.to_string());
     put("sim_n", sim[0].1.g("apoe-wgs", "n").to_string());
     put("sim_table", sim_table(&sim));
+    // mixed samples (validation/results/mix/PCT.txt, frozen-2_PCT.txt = the version before the allele balance test)
+    for pc in ["02", "05", "10", "20"] {
+        let (new, old) = (Res::load(&format!("{res}/mix/{pc}.txt")), Res::load(&format!("{res}/mix/frozen-2_{pc}.txt")));
+        put(&format!("mx{pc}_wrong"), new.g("apoe-wgs", "wrong").to_string());
+        put(&format!("mx{pc}_right"), new.g("apoe-wgs", "right").to_string());
+        put(&format!("mx{pc}_b"), new.g("bcftools", "wrong").to_string());
+        put(&format!("mx{pc}_old"), old.g("apoe-wgs", "wrong").to_string());
+        assert_eq!(new.g("apoe-wgs", "right"), old.g("apoe-wgs", "right"), "the text says the same number of right calls");
+        assert!(pc != "02" || new.g("apoe-wgs", "wrong") == 0);
+    }
+    {
+        let t = read(&format!("{res}/trios.txt"));
+        let l = t.lines().find(|l| l.starts_with("samples\t")).unwrap();
+        assert!(l.contains("uncertain 1") && !t.contains("\ninconsistent\t"), "the text says the allele balance test made one trio genome uncertain");
+    }
     // trios (validation/results/trios-frozen-2.txt)
     {
         let t = read(&format!("{res}/trios-frozen-2.txt"));

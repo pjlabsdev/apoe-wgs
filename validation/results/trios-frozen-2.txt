@@ -1,4 +1,4 @@
-# apoe-wgs-validate trios trios.tsv trios.apoe.jsonl.gz trios.bcftools.tsv.gz
+# apoe-wgs-validate trios trios.tsv trios-frozen-2.apoe.jsonl.gz trios-frozen-2.bcftools.tsv.gz
 samples	n 1277	certain 1277	uncertain 0
 apoe-wgs	trios 428	complete 428	consistent 428	inconsistent 0	informative 266	informative_consistent 266	double_het_children 21	double_het_consistent 21
 bcftools	trios 428	complete 428	consistent 428	inconsistent 0	informative 266	informative_consistent 266	double_het_children 21	double_het_consistent 21

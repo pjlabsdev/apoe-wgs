@@ -78,6 +78,22 @@ about the second haplotype; and a result that needs the rare ε1 (for example C/
 with C/T at rs7412) must beat the far more frequent explanation that one allele was missed by
 chance. Measured on thinned replicates: see [validate](validate.md).
 
+## Allele balance
+
+The model assumes the reads of one diploid genome. If a sample holds reads of a second person,
+a homozygous site can show a few reads of the other allele, too many for sequencing errors and
+far too few for a heterozygous site; the model then prefers heterozygous with a high quality. For
+every heterozygous best genotype apoe-wgs therefore computes the two-sided binomial probability
+of a split at least as unequal as the one seen, when both alleles are equally likely (`balance`,
+Phred-scaled). At 30 or more (`APOE_MIN_GQ`; fewer than 1 in 1 000 real heterozygous sites) the
+genotype and the diplotype are `uncertain` with the note `allele_imbalance`; the most likely
+diplotype of the model stays in `apoe_best`. The same check keeps a rare variant from being
+`found` (it is `uncertain` then). `APOE_BALANCE=0` switches the check off.
+
+Measured on 222 genomes with 2, 5, 10 and 20 % of their read pairs replaced by those of another
+genome: see [validation](../../validation/README.md). The check does not find every mixture: a
+homozygous genome with 20 % reads of the other allele can look like a heterozygous one.
+
 ## Rare variants
 
 Five rare missense variants that change what an ε allele does are read from the same fragments

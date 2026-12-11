@@ -54,7 +54,7 @@ last line.
   `not_found`, `uncertain` or `not_covered`.
 - `diplotype`, subject `APOE`: the diplotype and the reason (`phase_not_needed`,
   `phase_from_reads`, `phase_from_reads_and_population`, `phase_from_population`, `no_reads`, `low_genotype_quality`,
-  `low_phase_quality`).
+  `low_phase_quality`, `allele_imbalance`).
 
 ## Following one subject
 
