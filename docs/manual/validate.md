@@ -10,6 +10,7 @@ apoe-wgs-validate truth-pileup DIR OUT.tsv
 apoe-wgs-validate eval TRUTH.tsv SAMPLES.txt APOE BCF OUT.txt [POINTS.tsv]
 apoe-wgs-validate collect SAMPLES.txt APOE_DIR BCF_DIR OUT_PREFIX
 apoe-wgs-validate reps TRUTH.tsv APOE_REPS.tsv.gz BCF_REPS.tsv.gz OUT.txt
+apoe-wgs-validate calibration TRUTH.tsv APOE_REPS.tsv.gz OUT.txt
 apoe-wgs-validate truth-rare PHASED.vcf.gz OUT.tsv
 apoe-wgs-validate rare TRUTH.tsv SAMPLES.txt APOE OUT.txt
 apoe-wgs-validate trios TRIOS.tsv APOE BCF OUT.txt
@@ -35,6 +36,11 @@ apoe-wgs-validate paper [OUT.pdf]          (build with --features paper)
   `fraction`, `seed`, then the columns of `PREFIX.tsv`, or of `bcftools query`). Per depth: right,
   wrong and uncertain for apoe-wgs when a call needs quality 20, 30, 40 or 50, and for bcftools as
   called and when both sites need at least 8 or 10 reads; every wrong call by name.
+- `calibration`: is the stated quality true? Every thinned copy with reads at both sites counts
+  with its most likely diplotype (also when the program says uncertain). Per quality range (0-9,
+  10-19, 20-29, 30-39, 40-49, 50+): copies, wrong diplotypes, the observed share with its 95 %
+  interval (Wilson), the share the qualities state (mean of 10^(-Q/10)) and the number of wrong
+  diplotypes this predicts.
 - `truth-rare`: the carriers of the five rare variants from the same phased assembly VCF, one line
   per sample (`sample`, comma list of rsIDs or `none`).
 - `rare`: the rare variants of apoe-wgs against that truth. Per variant and in total: carriers

@@ -101,3 +101,12 @@ First version.
   `PREFIX.details.json` (`genome.apoe.details.v1`), report part `PREFIX.report.json`
   (`genome.report.v1`), run log (`genome.log.v1`, no read names or sequences), MCP server
   (`apoe-wgs mcp`), `apoe-wgs update`, error codes AW-E001 to AW-E099.
+- Calibration `apoe-wgs-validate calibration` (`validation/results/calibration.txt`, figure 4 of
+  the report): the 17 716 thinned copies with reads at both sites, counted with their most likely
+  diplotype by stated quality. Wrong diplotypes observed / stated by the qualities: 73 / 89.6
+  (quality 0-9), 90 / 109.6 (10-19), 10 / 13.8 (20-29), 1 / 1.0 (30-39), 0 / 0.1 (40-49), 0 / 0.0
+  (50+). The quality is slightly careful in every range; the program is unchanged.
+- Measured and not built in: haplotype frequencies per population. With the frequencies of the
+  known 1000 Genomes region of each genome (the best case for an ancestry estimate), certain right
+  calls among the thinned copies rose from 4430 / 4275 / 1851 / 567 to 4432 / 4299 / 2000 / 619
+  (15x / 10x / 5x / 3x), but certain wrong calls at 5x from 1 to 2.

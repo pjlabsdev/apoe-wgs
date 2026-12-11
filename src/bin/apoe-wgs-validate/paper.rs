@@ -209,6 +209,67 @@ fn fig_calls(rows: &[(String, Vec<(String, &'static str, [u64; 3])>)], n: u64) -
     svg(x0 + pw + 400.0, h, &o)
 }
 
+/// one line of validation/results/calibration.txt: (range, n, wrong, observed, low, high, stated, expected wrong)
+type Cal = (String, u64, u64, f64, f64, f64, f64, f64);
+
+fn calibration(path: &str) -> Vec<Cal> {
+    read(path)
+        .lines()
+        .filter_map(|l| l.strip_prefix("quality "))
+        .map(|l| {
+            let f: Vec<&str> = l.split('\t').collect();
+            let g = |i: usize, k: &str| f[i].strip_prefix(k).unwrap_or_else(|| panic!("calibration: no {k}")).trim().to_string();
+            let x = |i: usize, k: &str| g(i, k).parse::<f64>().unwrap();
+            (f[0].to_string(), g(1, "n").parse().unwrap(), g(2, "wrong").parse().unwrap(), x(3, "observed"), x(4, "low"), x(5, "high"), x(6, "stated"), x(7, "expected_wrong"))
+        })
+        .collect()
+}
+
+/// figure 4: stated quality against the observed share of wrong diplotypes, per quality range
+/// (logarithmic axis; a range without a wrong diplotype shows only the upper end of its interval)
+fn fig_calib(rows: &[Cal]) -> String {
+    let (top, x0, pw, ph) = (20.0, 96.0, 470.0, 230.0);
+    let yb = top + ph;
+    let (lo, hi) = (-6.0f64, 0.0f64);
+    let y = |p: f64| yb - (p.max(1e-6).log10() - lo) / (hi - lo) * ph;
+    let cw = pw / rows.len() as f64;
+    let mut o = vec![];
+    o.push(line(x0, top, x0, yb, INK, 0.8));
+    o.push(line(x0, yb, x0 + pw, yb, INK, 0.8));
+    for (e, lab) in [(-6.0, "0.0001"), (-5.0, "0.001"), (-4.0, "0.01"), (-3.0, "0.1"), (-2.0, "1"), (-1.0, "10"), (0.0, "100")] {
+        let yy = y(10f64.powf(e));
+        o.push(line(x0, yy, x0 + pw, yy, LINE, 0.5));
+        o.push(line(x0 - 4.0, yy, x0, yy, INK, 0.8));
+        o.push(text(x0 - 8.0, yy + 4.0, lab, 11.0, "end", SUB, 400));
+    }
+    o.push(format!(r#"<text transform="translate({:.1},{:.1}) rotate(-90)" text-anchor="middle" fill="{SUB}" style="font-family:{FONT};font-size:11px;font-weight:400;">wrong diplotypes (%, logarithmic)</text>"#, x0 - 66.0, top + ph / 2.0));
+    for (i, (lab, n, w, obs, l, h, st, _)) in rows.iter().enumerate() {
+        let cx = x0 + cw * (i as f64 + 0.5);
+        o.push(line(cx, yb, cx, yb + 4.0, INK, 0.8));
+        o.push(text(cx, yb + 16.0, lab, 11.0, "middle", INK, 500));
+        o.push(text(cx, yb + 30.0, &format!("n = {}", thousands(*n)), 10.5, "middle", SUB, 400));
+        o.push(text(cx, yb + 44.0, &format!("{} wrong", thousands(*w)), 10.5, "middle", SUB, 400));
+        // stated: black bar across the column
+        o.push(line(cx - 22.0, y(*st), cx + 22.0, y(*st), INK, 2.0));
+        // observed: interval and point; without a wrong diplotype the interval starts at the axis
+        let bottom = if *w == 0 { yb } else { y(*l) };
+        o.push(line(cx, y(*h), cx, bottom, GOLD, 1.4));
+        o.push(line(cx - 5.0, y(*h), cx + 5.0, y(*h), GOLD, 1.4));
+        if *w > 0 {
+            o.push(line(cx - 5.0, y(*l), cx + 5.0, y(*l), GOLD, 1.4));
+            o.push(format!(r#"<circle cx="{cx:.1}" cy="{:.1}" r="4" fill="{GOLD}"/>"#, y(*obs)));
+        }
+    }
+    o.push(text(x0 + pw / 2.0, yb + 62.0, "quality of the most likely diplotype (Phred)", 11.0, "middle", SUB, 400));
+    // every label at least 10.5 units: 6.5 pt at the printed width (78 % of the text width)
+    let ly = yb + 84.0;
+    o.push(format!(r#"<circle cx="{:.1}" cy="{:.1}" r="4" fill="{GOLD}"/>"#, x0 + 4.0, ly - 4.0));
+    o.push(text(x0 + 14.0, ly, "observed, with 95 % interval (line only: no wrong diplotype)", 11.0, "start", INK, 400));
+    o.push(line(x0 - 8.0, ly + 14.0, x0 + 10.0, ly + 14.0, INK, 2.0));
+    o.push(text(x0 + 14.0, ly + 18.0, "stated by the quality", 11.0, "start", INK, 400));
+    svg(x0 + pw + 34.0, ly + 28.0, &o)
+}
+
 /// quartiles by linear interpolation, whiskers (Tukey): [low whisker, q1, median, q3, high whisker]
 fn tukey(v: &[f64]) -> [f64; 5] {
     let q = |p: f64| {
@@ -476,6 +537,23 @@ pub fn main(a: &[&str]) {
     put("rep_wrong", thousands(all_w));
     put("rep_n", thousands(DEPTHS.len() as u64 * reps.g("15x", "apoe-wgs", minq).iter().sum::<u64>()));
     put("rep_table", rep_table(&reps, minq));
+    // calibration (validation/results/calibration.txt): stated quality against observed wrong diplotypes
+    let cal = calibration(&format!("{res}/calibration.txt"));
+    {
+        let all = cal.iter().find(|c| c.0 == "all").expect("calibration: no line all");
+        put("cal_n", thousands(all.1));
+        put("cal_wrong", all.2.to_string());
+        put("cal_expected", format!("{:.0}", all.7));
+        for c in cal.iter().filter(|c| c.0 != "all") {
+            let k = c.0.replace(['-', '+'], "_");
+            put(&format!("cal{k}_n"), thousands(c.1));
+            put(&format!("cal{k}_wrong"), c.2.to_string());
+            put(&format!("cal{k}_expected"), format!("{:.1}", c.7));
+            // the text says: no range has more wrong diplotypes than its qualities allow
+            assert!(c.3 <= c.6, "calibration {}: observed above stated", c.0);
+        }
+        assert_eq!(reps.g("15x", "apoe-wgs", minq).iter().sum::<u64>() * DEPTHS.len() as u64, all.1 + read(&format!("{res}/calibration.txt")).lines().find_map(|l| l.strip_prefix("no_reads_at_a_site\tn ")).unwrap().trim().parse::<u64>().unwrap());
+    }
     // simulated double heterozygotes (validation/results/sim/DEPTH_PHASE.txt)
     let mut sim: Vec<(String, Res, Res)> = vec![];
     for d in ["30x", "15x", "10x", "5x"] {
@@ -570,6 +648,7 @@ pub fn main(a: &[&str]) {
         ("fig1.svg".to_string(), fig_schema().into_bytes()),
         ("fig2.svg".to_string(), fig_calls(&calls, n).into_bytes()),
         ("fig3.svg".to_string(), fig_depth(&depths).into_bytes()),
+        ("fig4.svg".to_string(), fig_calib(&cal.iter().filter(|c| c.0 != "all").cloned().collect::<Vec<_>>()).into_bytes()),
     ];
     let (pdf, pages) = pdf_bytes(&src, &figs);
     if let Some(p) = html {

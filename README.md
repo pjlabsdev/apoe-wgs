@@ -79,6 +79,22 @@ is a probability, and `APOE_MIN_GQ=40` left no wrong call in these copies. Both 
 heterozygous was also simulated on 140 genomes for ε2/ε4 and ε1/ε3
 ([validation](validation/README.md), `validation/results/sim`).
 
+Is the stated quality true? Each of these copies with reads at both sites (17 716), counted with
+its most likely diplotype, also when the program says uncertain
+(`validation/results/calibration.txt`):
+
+| quality | copies | wrong | wrong as the qualities state |
+|---|---|---|---|
+| 0-9 | 367 | 73 | 89.6 |
+| 10-19 | 3067 | 90 | 109.6 |
+| 20-29 | 3158 | 10 | 13.8 |
+| 30-39 | 2142 | 1 | 1.0 |
+| 40-49 | 2034 | 0 | 0.1 |
+| 50+ | 6948 | 0 | 0.0 |
+
+In no range were more diplotypes wrong than the qualities state (174 in all, 214 stated): the
+quality is slightly careful and needs no correction.
+
 Second unseen set, inheritance as truth (`validation/results/trios-frozen-2.txt`): 428
 parent-child trios of the 1000 Genomes 30x data, 1 277 genomes that are in no other set, measured
 once with a frozen version (tag `unseen-frozen-2`). A child must have one haplotype from each

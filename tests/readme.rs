@@ -46,3 +46,26 @@ fn readme_replicates_match_results() {
     let w40: u64 = ["15x", "10x", "5x", "3x"].iter().map(|d| get(d, "apoe-wgs", "min_quality 40")[1]).sum();
     assert_eq!(w40, 0, "README says that quality 40 left no wrong call");
 }
+
+/// the calibration table shows validation/results/calibration.txt, and no range has more wrong
+/// diplotypes than its qualities state
+#[test]
+fn readme_calibration_matches_results() {
+    let t = std::fs::read_to_string(format!("{ROOT}/README.md")).unwrap().replace("\r\n", "\n");
+    let r = std::fs::read_to_string(format!("{ROOT}/validation/results/calibration.txt")).unwrap();
+    let mut rows = 0;
+    for l in r.lines().filter(|l| l.starts_with("quality ")) {
+        let f: Vec<&str> = l.split('\t').collect();
+        let v = |i: usize| f[i].rsplit(' ').next().unwrap();
+        let (n, w, obs, stated, exp) = (v(1), v(2), v(3).parse::<f64>().unwrap(), v(6).parse::<f64>().unwrap(), v(7));
+        assert!(obs <= stated, "{l}: more wrong diplotypes than stated");
+        if f[0] == "quality all" {
+            assert!(t.contains(&format!("({w} in all, {:.0} stated)", exp.parse::<f64>().unwrap())) && t.contains(&format!("({} {})", &n[..2], &n[2..])), "README needs the totals of {l}");
+        } else {
+            let row = format!("| {} | {n} | {w} | {exp} |", f[0].trim_start_matches("quality "));
+            assert!(t.contains(&row), "README needs the row {row}");
+            rows += 1;
+        }
+    }
+    assert_eq!(rows, 6);
+}
