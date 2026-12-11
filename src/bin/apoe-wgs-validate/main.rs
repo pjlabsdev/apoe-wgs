@@ -342,6 +342,53 @@ fn reps(a: &[String]) {
     print!("{o}");
 }
 
+/// Wilson score interval (95 %) of k of n
+pub fn wilson(k: u64, n: u64) -> (f64, f64) {
+    if n == 0 { return (0.0, 1.0); }
+    let (z, n, p) = (1.959964f64, n as f64, k as f64 / n as f64);
+    let (d, c, h) = (1.0 + z * z / n, p + z * z / (2.0 * n), z * (p * (1.0 - p) / n + z * z / (4.0 * n * n)).sqrt());
+    (((c - h) / d).max(0.0), ((c + h) / d).min(1.0))
+}
+
+/// `calibration TRUTH.tsv APOE_REPS.tsv.gz OUT.txt`: is the stated quality of the diplotype true?
+/// Every thinned copy with reads at both sites counts with its most likely diplotype (also when the
+/// program says uncertain) and the quality the program gave it. Per quality range: copies, wrong
+/// diplotypes, the observed share of wrong ones with its 95 % interval (Wilson), and the share the
+/// qualities state (mean of 10^(-Q/10)) with the number of wrong diplotypes that this predicts.
+fn calibration(a: &[String]) {
+    let tr = truth(&a[0]);
+    const BINS: [(u32, u32); 6] = [(0, 9), (10, 19), (20, 29), (30, 39), (40, 49), (50, 99)];
+    let mut c = [(0u64, 0u64, 0f64); 6];
+    let mut no_reads = 0u64;
+    for l in read_text(&a[1]).lines().filter(|l| !l.starts_with("sample\t") && !l.is_empty()) {
+        let f: Vec<&str> = l.split('\t').collect();
+        let Some((_, _, t)) = tr.get(f[0]) else { die(&format!("{}: no truth", f[0])) };
+        let num = |i: usize| f[i].parse::<u32>().unwrap_or(0);
+        if num(15) == 0 || num(22) == 0 {
+            no_reads += 1;
+            continue;
+        }
+        let q: u32 = f[5].parse().unwrap_or_else(|_| die(&format!("{l}: quality")));
+        let b = BINS.iter().position(|(lo, hi)| q >= *lo && q <= *hi).unwrap_or_else(|| die(&format!("{l}: quality {q}")));
+        c[b].0 += 1;
+        c[b].1 += (f[4] != t) as u64;
+        c[b].2 += 10f64.powf(-(q as f64) / 10.0);
+    }
+    let name = |p: &String| std::path::Path::new(p).file_name().map(|f| f.to_string_lossy().into_owned()).unwrap_or_default();
+    let mut o = format!("# apoe-wgs-validate calibration {} {}\n", name(&a[0]), name(&a[1]));
+    let row = |lab: String, (n, w, s): (u64, u64, f64)| {
+        let (lo, hi) = wilson(w, n);
+        format!("quality {lab}\tn {n}\twrong {w}\tobserved {:.6}\tlow {lo:.6}\thigh {hi:.6}\tstated {:.6}\texpected_wrong {s:.1}\n", if n == 0 { 0.0 } else { w as f64 / n as f64 }, if n == 0 { 0.0 } else { s / n as f64 })
+    };
+    for (i, (lo, hi)) in BINS.iter().enumerate() {
+        o += &row(if *hi == 99 { format!("{lo}+") } else { format!("{lo}-{hi}") }, c[i]);
+    }
+    o += &row("all".into(), c.iter().fold((0, 0, 0.0), |x, y| (x.0 + y.0, x.1 + y.1, x.2 + y.2)));
+    o += &format!("no_reads_at_a_site\tn {no_reads}\n");
+    std::fs::write(&a[2], &o).unwrap_or_else(|e| die(&format!("{}: {e}", a[2])));
+    print!("{o}");
+}
+
 fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();
     match a.first().map(|s| s.as_str()) {
@@ -351,11 +398,12 @@ fn main() {
         Some("truth-vcf") if a.len() == 3 => truth_vcf(&a[1], &a[2]),
         Some("truth-pileup") if a.len() == 3 => truth_pileup(&a[1], &a[2]),
         Some("reps") if a.len() == 5 => reps(&a[1..]),
+        Some("calibration") if a.len() == 4 => calibration(&a[1..]),
         Some("truth-rare") if a.len() == 3 => truth_rare(&a[1], &a[2]),
         Some("rare") if a.len() == 5 => rare(&a[1..]),
         Some("trios") if a.len() == 5 => trios(&a[1..]),
         Some("paper") => paper::main(&a[1..].iter().map(|s| s.as_str()).collect::<Vec<_>>()),
-        _ => die("usage: apoe-wgs-validate outside GENOME.fa OUT.txt.gz | eval TRUTH.tsv SAMPLES.txt APOE BCF OUT.txt [POINTS.tsv] | collect SAMPLES.txt APOE_DIR BCF_DIR OUT_PREFIX | truth-vcf PHASED.vcf.gz OUT.tsv | truth-pileup DIR OUT.tsv | reps TRUTH.tsv APOE_REPS.tsv.gz BCF_REPS.tsv.gz OUT.txt | truth-rare PHASED.vcf.gz OUT.tsv | rare TRUTH.tsv SAMPLES.txt APOE OUT.txt | trios TRIOS.tsv APOE BCF OUT.txt | paper"),
+        _ => die("usage: apoe-wgs-validate outside GENOME.fa OUT.txt.gz | eval TRUTH.tsv SAMPLES.txt APOE BCF OUT.txt [POINTS.tsv] | collect SAMPLES.txt APOE_DIR BCF_DIR OUT_PREFIX | truth-vcf PHASED.vcf.gz OUT.tsv | truth-pileup DIR OUT.tsv | reps TRUTH.tsv APOE_REPS.tsv.gz BCF_REPS.tsv.gz OUT.txt | calibration TRUTH.tsv APOE_REPS.tsv.gz OUT.txt | truth-rare PHASED.vcf.gz OUT.tsv | rare TRUTH.tsv SAMPLES.txt APOE OUT.txt | trios TRIOS.tsv APOE BCF OUT.txt | paper"),
     }
 }
 

@@ -53,6 +53,12 @@ counts right, wrong and uncertain per depth: apoe-wgs as it decides with `APOE_M
 called and with at least 8 and 10 reads at both sites, and names every wrong call. The copies of
 one genome are not independent samples.
 
+`apoe-wgs-validate calibration truth/hprc.tsv results/calls/replicates.apoe.tsv.gz results/calibration.txt`
+asks whether the stated quality is true: every copy with reads at both sites counts with its most
+likely diplotype, also when the program says uncertain, and per quality range the wrong
+diplotypes are set against the number that the qualities state (sum of 10^(-Q/10)), with the 95 %
+interval (Wilson) of the observed share.
+
 ## Simulated double heterozygotes
 
 Only 4 of the 222 HPRC genomes are heterozygous at both sites and none carries e1. For this case
@@ -123,6 +129,8 @@ as ε2/ε4, the usual convention.
 | `results/depth15.txt`, `depth10.txt`, `depth5.txt` | all 222 HPRC genomes thinned |
 | `results/depth/{15x,10x,5x}_{dev,check}.txt` | the same per set, with one line per sample in `*_points.tsv` |
 | `results/replicates.txt` | 20 thinned copies per genome at 15x, 10x, 5x and 3x |
+| `results/calibration.txt` | the same copies: stated quality against observed wrong diplotypes |
+| `results/experiments/prior_by_region.txt` | the same copies with haplotype frequencies per 1000 Genomes region (measured, not built in: one more certain wrong call at 5x) |
 | `results/sim/{30x,15x,10x,5x}_{e2e4,e1e3}.txt` | simulated double heterozygotes |
 | `results/mix/{02,05,10,20}.txt` | 222 genomes with 2 to 20 % reads of another genome |
 | `results/trios-frozen-2.txt`, `results/trios.txt` | inheritance in 428 unseen trios: frozen version, measured once, and current version |
