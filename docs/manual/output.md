@@ -2,36 +2,41 @@
 
 ## PREFIX.tsv
 
-One header line and one line per sample: `sample`, `kiv2_copies`, `kiv2_low95`, `kiv2_high95`,
-`norm_depth`, `kiv2_smaller_allele`, `kiv2_larger_allele` (NA when the copies cannot be split; both
-columns are missing with `APOE_ALLELES=0`), then per variant `rsID` (0/0, 0/1, 1/1 or uncertain),
-`rsID_ref`, `rsID_alt` (reads whose 31-mers at the site are mostly reference or alternative;
-with `APOE_GT_READS=0` the median 31-mer counts) and `rsID_gq` (quality).
+One header line and one line per sample: `sample`, `apoe` (diplotype such as `e3/e4`, or
+`uncertain`), `apoe_best` (most likely diplotype), `apoe_quality`, `phase_by` (`reads`,
+`population`, or NA when the phase is not needed), `phase_quality`, `phase_tt`, `phase_tc`,
+`phase_cc`, `phase_ct` (fragments over both sites with these bases at rs429358 and rs7412), then
+per site `rsID` (genotype such as `T/C`, or `uncertain`), `rsID_best`, `rsID_gq`, `rsID_depth`,
+`rsID_ref`, `rsID_alt`, `rsID_other` (fragments with the reference, the alternative or another
+base).
 
-## PREFIX.json (schema genome.lpa.v1)
+## PREFIX.json (schema genome.apoe.v1)
 
 | Field | Meaning |
 |---|---|
-| `schema`, `tool`, `version` | `genome.lpa.v1`, `apoe-wgs`, program version |
-| `sample`, `input`, `read_pairs` | name from the prefix, input files, read pairs counted |
-| `kiv2` | `kiv2` (diploid copies), `low`, `high` (95 %), `norm_depth`, `kiv2_depth`, `block_cv` |
-| `kiv2_alleles` | `smaller`, `larger` (copies), `support` (markers in the weaker peak), or null |
-| `variants` | per variant `id`, `pos_grch38`, `refb`, `alt`, `ref_depth`, `alt_depth`, `call`, `alt_alleles`, `quality`, `effect` |
+| `schema`, `tool`, `version` | `genome.apoe.v1`, `apoe-wgs`, program version |
+| `sample`, `input`, `assembly` | name from the prefix, input files, `GRCh38`, `GRCh37` or `none (FASTQ)` |
+| `fragments_seen`, `reads_seen` | fragments and reads read from the input |
+| `apoe` | `call`, `best`, `quality`, `alternative` (the other diplotype of a double heterozygote), `note_key` |
+| `sites` | per site `id`, `pos_grch38`, `ref_base`, `alt_base`, `genotype`, `best`, `pl` (Phred likelihoods of ref/ref, ref/alt, alt/alt), `gq`, `depth`, `ref_count`, `alt_count`, `other_count`, `mate_conflicts`, `low_quality`, `mean_qual` |
+| `phase` | `tt`, `tc`, `cc`, `ct`, `other` (fragments over both sites), `read_lod` (log10 likelihood ratio of T-T/C-C against T-C/C-T), `quality`, `decided_by` |
+| `fragments` | `fragments` on the window, `duplicates`, `kept` |
 | `seconds` | run time |
 
-## PREFIX.details.json (schema genome.lpa.details.v1)
+`note_key` is one of `phase_not_needed`, `phase_from_reads`, `phase_from_population`, `no_reads`,
+`low_genotype_quality`, `low_phase_quality`.
+
+## PREFIX.details.json (schema genome.apoe.details.v1)
 
 The measurements behind the result, for the figures and the tab "Details" of the page. A file of
 its own, so that `PREFIX.json` keeps its schema.
 
 | Field | Meaning |
 |---|---|
-| `map` | `window`, `lpa_gene`, `kiv2_block` (GRCh38 from-to), `kiv2_copies_grch38` (start of the six KIV-2 copies of GRCh38), `kiv2_unit` (bases) |
-| `kiv2_profile` | `bin` (250 bases), `bins`: `start` in the repeat unit, `kmers`, `copies` (median of 2 x count / single-copy depth of its KIV-2 31-mers), `box` (lower whisker, 25 %, median, 75 %, upper whisker of them; a whisker ends at the furthest value within 1.5 x the interquartile range) |
-| `blocks` | per 10 kb block of the single-copy 31-mers `start`, `end`, `kmers`, `depth` (mean count), `box` (the same of the counts), `used` (at least 2000 31-mers) |
-| `alleles` | `on`, `markers`, `bin` (0.02), `histogram` (markers per fraction of the KIV-2 depth), `split_fraction`, `support` |
-| `variants` | per variant `id`, `pos_grch38`, `reads_ref`, `reads_alt`, `kmers_ref`, `kmers_alt`, `median_ref`, `median_alt` |
-| `reads` | `read_pairs`, `reads`, `kmers`, `hits` (KIV-2, single-copy, variant, marker 31-mers), `kiv2_31mers`, `kiv2_31mers_zero`, `norm_31mers` |
+| `window` | `start`, `end` (GRCh38), `bin` (50 bases), `depth` (fragments per bin), `gene` (APOE from-to), `exons` (the four exons of NM_000041.4), `sites` |
+| `qualities` | per base quality: fragments with the reference, the alternative and another base, per site |
+| `reads` | `fragments`, `reads`, `anchored`, `aligned`, `too_long` |
+| `fragments` | `fragments`, `duplicates`, `kept` |
 
 ## PREFIX.report.json and PREFIX.html
 

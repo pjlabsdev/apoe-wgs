@@ -22,10 +22,13 @@ pub struct Val {
     pub bcf_right: u64,
     pub bcf_wrong: u64,
 }
-pub const VALIDATION: [Val; 3] = [
+pub const VALIDATION: [Val; 6] = [
     Val { id: "dev", samples: 111, right: 111, wrong: 0, uncertain: 0, bcf_right: 111, bcf_wrong: 0 },
     Val { id: "check", samples: 111, right: 111, wrong: 0, uncertain: 0, bcf_right: 111, bcf_wrong: 0 },
-    Val { id: "depth10", samples: 222, right: 216, wrong: 0, uncertain: 6, bcf_right: 219, bcf_wrong: 3 },
+    Val { id: "unseen", samples: 58, right: 58, wrong: 0, uncertain: 0, bcf_right: 58, bcf_wrong: 0 },
+    Val { id: "depth15", samples: 222, right: 222, wrong: 0, uncertain: 0, bcf_right: 221, bcf_wrong: 1 },
+    Val { id: "depth10", samples: 222, right: 219, wrong: 0, uncertain: 3, bcf_right: 219, bcf_wrong: 3 },
+    Val { id: "depth5", samples: 222, right: 183, wrong: 0, uncertain: 39, bcf_right: 213, bcf_wrong: 9 },
 ];
 
 /// lowest depth at the sites (fragments with a usable base) the validation covers: the 10x set of
@@ -48,7 +51,7 @@ const MSG: &[(&str, &str, &str)] = &[
     ("dip-u", "APOE-Genotyp nicht sicher bestimmbar; am wahrscheinlichsten { $dip } (Qualität { $q }, nötig 20)", "APOE genotype not determinable with certainty; most likely { $dip } (quality { $q }, needed 20)"),
     ("site", "{ $id } ({ $change }): { $gt } aus { $n } Reads ({ $ref } × { $rb }, { $alt } × { $ab }), Qualität { $gq }", "{ $id } ({ $change }): { $gt } from { $n } reads ({ $ref } × { $rb }, { $alt } × { $ab }), quality { $gq }"),
     ("phase-reads", "Beide Stellen heterozygot: { $n } Fragmente decken beide Stellen ab und zeigen die Kombination { $dip } statt { $other } (Phasenqualität { $q })", "Both sites heterozygous: { $n } fragments cover both sites and show the combination { $dip } instead of { $other } (phase quality { $q })"),
-    ("phase-pop", "Beide Stellen heterozygot: zu wenige Fragmente über beiden Stellen ({ $n }); { $dip } folgt aus der Häufigkeit in der Bevölkerung, { $other } ist möglich, aber selten (ε1 etwa 1 von 3000 Haplotypen)", "Both sites heterozygous: too few fragments over both sites ({ $n }); { $dip } follows from the population frequency, { $other } is possible but rare (ε1 about 1 in 3000 haplotypes)"),
+    ("phase-pop", "Beide Stellen heterozygot: zu wenige Fragmente über beiden Stellen ({ $n }); { $dip } folgt aus der Häufigkeit in der Bevölkerung, { $other } ist möglich, aber selten (ε1 etwa 1 von 3000 Haplotypen); die Bevölkerung allein reicht nicht für eine sichere Aussage", "Both sites heterozygous: too few fragments over both sites ({ $n }); { $dip } follows from the population frequency, { $other } is possible but rare (ε1 about 1 in 3000 haplotypes); the population alone is not enough for a certain call"),
     ("phase-none", "Mindestens eine Stelle homozygot: die Phase ist eindeutig", "At least one site homozygous: the phase is unambiguous"),
     ("mean-e4", "ε4 ist der stärkste bekannte genetische Risikofaktor für Alzheimer mit spätem Beginn; das Risiko steigt mit der Zahl der ε4-Kopien. Es ist ein Risikokontext in der Bevölkerung, keine Diagnose: viele Träger erkranken nie.", "ε4 is the strongest known genetic risk factor for late-onset Alzheimer's disease; the risk rises with the number of ε4 copies. It is a population risk context, not a diagnosis: many carriers never develop the disease."),
     ("mean-e2", "ε2 geht in Studien meist mit niedrigerem Alzheimer-Risiko einher; ε2/ε2 ist die genetische Grundlage der familiären Dysbetalipoproteinämie (Typ-III-Hyperlipoproteinämie), die aber nur bei einem kleinen Teil der Träger auftritt.", "ε2 mostly goes with a lower Alzheimer's risk in studies; ε2/ε2 is the genetic basis of familial dysbetalipoproteinaemia (type III hyperlipoproteinaemia), which occurs in only a small part of carriers."),
@@ -70,7 +73,7 @@ const MSG: &[(&str, &str, &str)] = &[
     ("table-phase", "Fragmente über beiden Stellen", "Fragments over both sites"),
     ("chart-reads", "Reads je Allel", "Reads per allele"),
     ("qc-depth", "Reads an beiden Stellen (kleinere Zahl)", "Reads at both sites (smaller number)"),
-    ("qc-depth-req", "mindestens 8 (etwa 10x); darunter ist das Verfahren nicht geprüft", "at least 8 (about 10x); the method is not validated below"),
+    ("qc-depth-req", "mindestens 8 (etwa 10x); darunter bleiben Aussagen richtig, sind aber öfter unsicher", "at least 8 (about 10x); below, calls stay right but more often uncertain"),
     ("qc-gq", "Beide Genotypen sicher", "Both genotypes certain"),
     ("qc-gq-req", "Qualität mindestens 20", "quality at least 20"),
     ("qc-other", "Reads mit dritter Base", "Reads with a third base"),
@@ -81,7 +84,10 @@ const MSG: &[(&str, &str, &str)] = &[
     ("method-paper", "Forschungsbericht und Software: { $link }", "Research report and software: { $link }"),
     ("val-dev", "{ $samples } Genome mit assemblierten Haplotypen (HPRC, 1000-Genomes-30x, Entwicklung): APOE-Genotyp { $right } richtig, { $wrong } falsch, { $uncertain } unsicher; bcftools { $bcf_right } richtig, { $bcf_wrong } falsch", "{ $samples } genomes with assembled haplotypes (HPRC, 1000 Genomes 30x, development): APOE genotype { $right } right, { $wrong } wrong, { $uncertain } uncertain; bcftools { $bcf_right } right, { $bcf_wrong } wrong"),
     ("val-check", "{ $samples } weitere Genome (HPRC, Prüfsatz): APOE-Genotyp { $right } richtig, { $wrong } falsch, { $uncertain } unsicher; bcftools { $bcf_right } richtig, { $bcf_wrong } falsch", "{ $samples } further genomes (HPRC, check set): APOE genotype { $right } right, { $wrong } wrong, { $uncertain } uncertain; bcftools { $bcf_right } right, { $bcf_wrong } wrong"),
-    ("val-depth10", "Dieselben { $samples } Genome auf 10x ausgedünnt: { $right } richtig, { $wrong } falsch, { $uncertain } unsicher; bcftools { $bcf_right } richtig, { $bcf_wrong } falsch", "The same { $samples } genomes thinned to 10x: { $right } right, { $wrong } wrong, { $uncertain } uncertain; bcftools { $bcf_right } right, { $bcf_wrong } wrong"),
+    ("val-unseen", "{ $samples } ungesehene Genome (HGSVC3-Assemblies, 1000-Genomes-30x), einmal mit eingefrorener Version gemessen: { $right } richtig, { $wrong } falsch, { $uncertain } unsicher; bcftools { $bcf_right } richtig, { $bcf_wrong } falsch", "{ $samples } unseen genomes (HGSVC3 assemblies, 1000 Genomes 30x), measured once with a frozen version: { $right } right, { $wrong } wrong, { $uncertain } uncertain; bcftools { $bcf_right } right, { $bcf_wrong } wrong"),
+    ("val-depth15", "Die { $samples } HPRC-Genome auf 15x ausgedünnt: { $right } richtig, { $wrong } falsch, { $uncertain } unsicher; bcftools { $bcf_right } richtig, { $bcf_wrong } falsch", "The { $samples } HPRC genomes thinned to 15x: { $right } right, { $wrong } wrong, { $uncertain } uncertain; bcftools { $bcf_right } right, { $bcf_wrong } wrong"),
+    ("val-depth5", "Auf 5x ausgedünnt: { $right } richtig, { $wrong } falsch, { $uncertain } unsicher (zu wenige Reads für eine sichere Aussage); bcftools { $bcf_right } richtig, { $bcf_wrong } falsch", "Thinned to 5x: { $right } right, { $wrong } wrong, { $uncertain } uncertain (too few reads for a certain call); bcftools { $bcf_right } right, { $bcf_wrong } wrong"),
+    ("val-depth10", "Auf 10x ausgedünnt: { $right } richtig, { $wrong } falsch, { $uncertain } unsicher; bcftools { $bcf_right } richtig, { $bcf_wrong } falsch", "Thinned to 10x: { $right } right, { $wrong } wrong, { $uncertain } uncertain; bcftools { $bcf_right } right, { $bcf_wrong } wrong"),
     ("limit-two-sites", "apoe-wgs liest nur rs429358 und rs7412. Seltene weitere Varianten in APOE (z. B. Christchurch R136S, APOE3-Jacksonville) werden nicht bestimmt.", "apoe-wgs reads only rs429358 and rs7412. Rare further variants in APOE (e.g. Christchurch R136S, APOE3-Jacksonville) are not determined."),
     ("limit-gc", "Exon 4 von APOE ist sehr GC-reich (etwa 75 %); kurze Reads decken es oft schwächer ab als den Rest des Genoms.", "Exon 4 of APOE is very GC-rich (about 75 %); short reads often cover it less than the rest of the genome."),
     ("limit-short", "Für kurze Reads gebaut (bis 1000 Basen); Long Reads werden nicht ausgerichtet.", "Built for short reads (up to 1000 bases); long reads are not aligned."),

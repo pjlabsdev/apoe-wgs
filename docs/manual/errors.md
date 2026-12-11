@@ -36,15 +36,15 @@ Every way a run of apoe-wgs can end with an error has a stable code. The message
 
 ## AW-E017
 
-**Reference needed for this CRAM.** Cause: the CRAM was compressed against a reference whose LPA part is not built into apoe-wgs (neither GRCh38 nor GRCh37), or a read needs reference bases outside the built-in window, or the given reference FASTA or its .fai is missing. What to do: give the reference FASTA the CRAM was made with as last argument and create its index with samtools faidx.
+**Reference needed for this CRAM.** Cause: the CRAM was compressed against a reference whose APOE part is not built into apoe-wgs (neither GRCh38 nor GRCh37), or a read needs reference bases outside the built-in window, or the given reference FASTA or its .fai is missing. What to do: give the reference FASTA the CRAM was made with as last argument and create its index with samtools faidx.
 
 ## AW-E018
 
-**Too few reads of the LPA gene.** Cause: the single-copy part of LPA has (almost) no reads: wrong input, a targeted panel without LPA, or a very low depth. What to do: give whole-genome reads, or BAM/CRAM that contain chromosome 6 around LPA.
+**No reads at the APOE sites.** Cause: no read covers rs429358 or rs7412: wrong input, a targeted panel without APOE, long reads only, or a very low depth. What to do: give whole-genome short reads, or BAM/CRAM that contain chromosome 19 around APOE.
 
 ## AW-E019
 
-**Unknown reference build.** Cause: the BAM/CRAM header has no chromosome 6 of GRCh38 or GRCh37 length. What to do: give reads aligned to GRCh38 or GRCh37, or FASTQ.
+**Unknown reference build.** Cause: the BAM/CRAM header has no chromosome 19 of GRCh38 or GRCh37 length. What to do: give reads aligned to GRCh38 or GRCh37, or FASTQ.
 
 ## AW-E020
 
@@ -52,7 +52,7 @@ Every way a run of apoe-wgs can end with an error has a stable code. The message
 
 ## AW-E021
 
-**Result file unreadable.** Cause: the JSON given to apoe-wgs html, report or diag is missing or not an apoe-wgs result. What to do: give the PREFIX.json written by a run.
+**Result file unreadable.** Cause: the JSON given to apoe-wgs html or diag is missing or not an apoe-wgs result. What to do: give the PREFIX.json written by a run.
 
 ## AW-E099
 

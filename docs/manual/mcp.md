@@ -28,7 +28,7 @@ Stops a run this server started. Partial files stay; the log ends without `end_r
 
 ## result_read
 
-PREFIX.json; with `variant` only that variant.
+PREFIX.json; with `site` (rs429358 or rs7412) only that site.
 
 ## log_read
 
@@ -37,7 +37,7 @@ Events of PREFIX.log.jsonl filtered by `kind`, `step`, `contains` and `after_seq
 
 ## explain
 
-All decisions and trace events of one subject (`KIV-2`, `alleles`, or an rsID) with a one-line
+All decisions and trace events of one subject (`APOE`, `phase`, or an rsID) with a one-line
 summary each, the errors of the run, and the matching part of the result.
 
 ## version

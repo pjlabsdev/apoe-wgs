@@ -25,9 +25,13 @@ pub fn min_score() -> i32 {
 }
 
 /// a site is read only with at least this many aligned bases on each side of it inside the
-/// alignment (the alignment around the site is then anchored on both sides)
+/// alignment. 1 (before: 5, APOE_FLANK=5) also uses reads that end a few bases after a site; the
+/// masked site cannot pull an alignment over it, so the base there is still placed by the bases
+/// before it. 222 HPRC genomes thinned to 5x: 183 instead of 176 diplotypes certain, at 10x 219
+/// instead of 218, at 15x and 30x all 222 as before; no certain call wrong at any depth (0 and 1
+/// gave the same results)
 pub fn flank() -> usize {
-    std::env::var("APOE_FLANK").ok().and_then(|v| v.parse().ok()).unwrap_or(5)
+    std::env::var("APOE_FLANK").ok().and_then(|v| v.parse().ok()).unwrap_or(1)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]

@@ -117,7 +117,7 @@ fn main() {
     runlog::header(
         mode,
         &all,
-        json!({"threads": threads, "trace": trace, "min_score": align::min_score(), "flank": align::flank(), "min_bq": call::min_bq(), "min_gq": call::min_gq(), "dedup": call::dedup_on(), "genome_filter": db::genome_filter_on(), "anchor_stride": align::STRIDE}),
+        json!({"threads": threads, "trace": trace, "min_score": align::min_score(), "flank": align::flank(), "min_bq": call::min_bq(), "min_gq": call::min_gq(), "dedup": call::dedup_on(), "prior": call::prior_on(), "genome_filter": db::genome_filter_on(), "anchor_stride": align::STRIDE}),
         inputs.iter().map(|p| if *p == "-" { json!({"name": "standard input"}) } else { runlog::file_info(p) }).collect(),
         json!({"window": "GRCh38 chr19:44904001-44911000 = GRCh37 19:45407258-45414257 (built in)", "built_seconds": (panel_s * 1000.0).round() / 1000.0, "anchor_31mers": db.anchors.len(), "repeated_in_window": db.repeated, "genome_filter_31mers_removed": db.filtered}),
     );
@@ -143,8 +143,9 @@ fn main() {
     if st.too_long > 0 {
         runlog::warn("reads", &format!("{} reads longer than {} bases on the window were not aligned (apoe-wgs is for short reads)", st.too_long, align::MAX_LEN));
     }
-    for f in col.frags.iter().filter(|_| runlog::traced("reads")) {
-        runlog::trace("reads", &f.name, json!({"mates": f.mates.iter().map(|m| m.as_ref().map(|a| json!({"start": a.start as usize + db::OFFSET, "end": a.end as usize + db::OFFSET - 1, "reverse": a.reverse, "score": a.score, "edits": a.edits, "sites": a.sites.iter().map(|o| o.map(|o| format!("{}{}", o.base as char, o.qual))).collect::<Vec<_>>()}))).collect::<Vec<_>>()}));
+    // fragments are numbered in their sorted order; read names are raw data and stay out of the log
+    for (i, f) in col.frags.iter().enumerate().filter(|_| runlog::traced("reads")) {
+        runlog::trace("reads", &format!("fragment {}", i + 1), json!({"paired": f.paired, "mates": f.mates.iter().map(|m| m.as_ref().map(|a| json!({"start": a.start as usize + db::OFFSET, "end": a.end as usize + db::OFFSET - 1, "reverse": a.reverse, "score": a.score, "edits": a.edits, "sites": a.sites.iter().map(|o| o.map(|o| format!("{}{}", o.base as char, o.qual))).collect::<Vec<_>>()}))).collect::<Vec<_>>()}));
     }
     let step = runlog::begin("genotypes");
     let r = call::call(&col.frags);

@@ -1,16 +1,16 @@
 # apoe-wgs manual
 
-apoe-wgs reads whole-genome sequencing reads and reports the LPA KIV-2 copy number, the copies of
-each allele where they can be told apart, and the genotypes of rs10455872, rs3798220 and
-rs41272114. Research use only.
+apoe-wgs reads whole-genome short reads (FASTQ, BAM or CRAM) and reports the genotypes of
+rs429358 and rs7412 in APOE with their quality and read depth, the phase of the two sites, and the
+APOE diplotype (ε2/ε2 to ε4/ε4). Research use only.
 
 | Page | Content |
 |---|---|
 | [run](run.md) | command line, inputs, threads, trace |
 | [build-refpack](build-refpack.md) | the reference built in for CRAM (`apoe-wgs build-refpack`) |
-| [extract](extract.md) | the read pairs taken from a BAM/CRAM as FASTQ (`apoe-wgs extract`) |
-| [method](method.md) | how the numbers are computed |
-| [output](output.md) | PREFIX.tsv and PREFIX.json (schema genome.lpa.v1) |
+| [extract](extract.md) | the reads taken from a BAM/CRAM as FASTQ (`apoe-wgs extract`) |
+| [method](method.md) | how the reads are placed and the genotypes, phase and diplotype computed |
+| [output](output.md) | PREFIX.tsv, PREFIX.json (schema genome.apoe.v1) and PREFIX.details.json |
 | [report](report.md) | PREFIX.report.json (genome.report.v1) and the page PREFIX.html |
 | [log](log.md) | run log PREFIX.log.jsonl / .log.txt (schema genome.log.v1) |
 | [mcp](mcp.md) | MCP server for agents (`apoe-wgs mcp`) |

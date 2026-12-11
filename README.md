@@ -1,102 +1,63 @@
 # apoe-wgs
 
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24794404.svg)](https://doi.org/10.5281/zenodo.24794404)
+APOE genotype from whole-genome sequencing reads: the genotypes of rs429358 and rs7412 with their
+quality and read depth, the phase of the two sites from the reads, and the APOE diplotype (ε2/ε2,
+ε2/ε3, ε2/ε4, ε3/ε3, ε3/ε4, ε4/ε4, and the rare ε1). A single Rust program, no external tool at
+run time, no reference genome needed (the APOE window of GRCh38 and GRCh37 is built into the
+program). It replaces genotyping the two sites with bcftools. Research use only; not a diagnosis.
 
-LPA from whole-genome sequencing reads: the number of KIV-2 repeats of both chromosomes together
-with a 95 % interval, the copies of each allele where the reads tell them apart, and the genotypes
-of the Lp(a) variants rs10455872, rs3798220 and rs41272114. A single Rust program, no external tool
-at run time, no reference data to download (the LPA panel is built into the program). It replaces
-KILDA. Research use only; it does not measure the Lp(a) level in
-the blood.
-
-Current release: 0.1.0 (3 December 2026). Software report:
-[PDF](docs/paper/apoe-wgs-report.pdf), [HTML](docs/paper/apoe-wgs-report.html). Research page with
-the report as full text (German and English):
-[pjlabs.dev/forschung/apoe-wgs](https://pjlabs.dev/forschung/apoe-wgs). What changed since the
-release (result page with the tabs "Result" and "Details", `PREFIX.details.json`, box plots) is in
-the section "Unreleased" of [CHANGELOG.md](CHANGELOG.md); the numbers below are the same for both.
+Not released yet. What is new is in the section "Unreleased" of [CHANGELOG.md](CHANGELOG.md).
 
 - **Input:** paired FASTQ, one FASTQ (single-end, interleaved or standard input), or an indexed
-  BAM/CRAM on GRCh38 or GRCh37 (only the LPA window of chromosome 6 and the unmapped reads are
-  read). All give the same result.
-- **KIV-2 copies:** mean depth of the 2737 31-mers that occur exactly six times in the KIV-2 block of
-  GRCh38 and nowhere else, relative to the single-copy part of LPA, with an interval from the depth spread between
-  10 kb blocks.
-- **Alleles:** 580 31-mers that only part of the KIV-2 alleles carry; two peaks at p and 1−p give
-  the split.
-- **Variants:** binomial genotypes from the 31-mers around each site.
-- **Output:** `PREFIX.tsv`, `PREFIX.json` (`genome.lpa.v1`), the measurements behind it
-  `PREFIX.details.json` (`genome.lpa.details.v1`), a result page `PREFIX.html` in German and English
-  with the tabs "Result" and "Details" and figures of every core result (the switches work without
-  JavaScript), the report part `PREFIX.report.json` for Genome, and a run log with every decision
-  and stable error codes. MCP server: `apoe-wgs mcp`.
+  BAM/CRAM on GRCh38 or GRCh37, with or without the reference FASTA (only the APOE window of
+  chromosome 19 and the unmapped reads are read). All give the same result.
+- **Placing reads:** 31-mers that occur in the 7-kb APOE window and nowhere else in GRCh38 find
+  the reads; each is aligned to the window with both sites masked, so neither base is preferred.
+- **Genotypes:** likelihoods from the base qualities, one vote per fragment (duplicates and
+  overlapping mates once), quality (GQ) from the posterior with a Hardy-Weinberg prior.
+- **Phase:** when both sites are heterozygous, fragments over both sites (138 bases apart) decide
+  between ε2/ε4 and ε1/ε3. Without them the diplotype stays uncertain; the population frequency
+  only gives the best guess.
+- **Certain or uncertain:** a genotype or diplotype below quality 20 is reported as uncertain with
+  its best guess, never as a call.
+- **Output:** `PREFIX.tsv`, `PREFIX.json` (`genome.apoe.v1`), the measurements behind it
+  `PREFIX.details.json` (`genome.apoe.details.v1`), a result page `PREFIX.html` in German and
+  English with the tabs "Result" and "Details" and figures of every core result (the switches work
+  without JavaScript), the report part `PREFIX.report.json` for Genome, and a run log with every
+  decision and stable error codes. MCP server: `apoe-wgs mcp`.
 
 ## Validation
 
-Truth: haplotype-resolved assemblies of the Human Pangenome Reference Consortium (HPRC); KIV-2
-copies of each haplotype counted in the assembly. Reads: 30x Illumina genomes of the same samples
-from the 1000 Genomes Project. Numbers from `apoe-wgs-validate` ([validation](validation/README.md),
-`validation/results/dev.txt` and `check.txt`). The development set set the parameters; the check
-set decided every change as well, so neither is unseen. KILDA (commit 7407593, jellyfish 2.3.1) ran on
-the same reads.
+Truth: haplotype-resolved assemblies, independent of any read-based caller: HPRC release 2
+(phased Minigraph-Cactus GRCh38 VCF, 231 complete samples) and HGSVC3 (assembly contigs aligned
+to GRCh38). Reads: 30x Illumina genomes of the same samples from the 1000 Genomes Project, as
+CRAM without reference FASTA. bcftools 1.19 (`mpileup -a AD,DP | call -m`, with the reference)
+ran on the same reads; it does not phase, so its double heterozygotes count as ε2/ε4. Numbers from
+`apoe-wgs-validate` ([validation](validation/README.md), `validation/results`). The development
+and check sets decided every change, so neither is unseen. The unseen set (58 HGSVC3 genomes in no
+other set) was measured once with the frozen version (tag `unseen-frozen-1`); the current version
+gives the same 58 calls.
 
-| 145 check samples (KIV-2 copies, both chromosomes) | apoe-wgs | KILDA |
-|---|---|---|
-| mean absolute error | 0.75 | 3.44 |
-| median error | −0.05 | −3.25 |
-| within 1 copy | 104 | 5 |
-| within 2 copies | 139 | 19 |
-| 95 % interval covers the truth | 143 | (none given) |
+Diplotypes (right, wrong, uncertain; bcftools right and wrong):
 
-| 78 development samples | apoe-wgs | KILDA |
-|---|---|---|
-| mean absolute error | 0.76 | 3.59 |
-| within 1 copy | 58 | 0 |
-| within 2 copies | 74 | 10 |
-| 95 % interval covers the truth | 78 | (none given) |
+| id | samples | right | wrong | uncertain | bcf_right | bcf_wrong |
+|---|---|---|---|---|---|---|
+| dev | 111 | 111 | 0 | 0 | 111 | 0 |
+| check | 111 | 111 | 0 | 0 | 111 | 0 |
+| unseen | 58 | 58 | 0 | 0 | 58 | 0 |
+| depth15 | 222 | 222 | 0 | 0 | 221 | 1 |
+| depth10 | 222 | 219 | 0 | 3 | 219 | 3 |
+| depth5 | 222 | 183 | 0 | 39 | 213 | 9 |
 
-Genotypes: apoe-wgs called all 434 known genotypes of the check set and all 234 of the development
-set right; KILDA reported one wrong carrier status (rs41272114). The allele split succeeded in 63 of
-145 check samples with a mean error of 1.07 copies for the smaller allele (40 of 78, 1.13 in
-development).
+`depth15`, `depth10` and `depth5` are the 222 HPRC genomes thinned to 15x, 10x and 5x (the same
+pairs for both tools). apoe-wgs made no wrong call at any depth: all 904 certain calls in the table are
+right. Where the reads are too few (at 5x often 3 or 4 reads at rs429358), it says uncertain
+instead of guessing; bcftools guesses and is wrong 13 times at 15x, 10x and 5x. The four double
+heterozygotes (ε2/ε4) at 30x were phased from the reads.
 
-Fewer reads (`validation/results/depth`, the same pairs dropped for both tools):
-
-| depth (145 check samples) | apoe-wgs MAE | KILDA MAE | apoe-wgs within 1 | KILDA within 1 | interval covers |
-|---|---|---|---|---|---|
-| 30x | 0.75 | 3.44 | 104 | 5 | 143/145 |
-| 15x | 0.87 | 3.42 | 87 | 8 | 144/145 |
-| 10x | 0.95 | 3.50 | 90 | 9 | 145/145 |
-| 5x | 1.15 | 3.57 | 76 | 12 | 145/145 |
-
-At 5x apoe-wgs reports 250 of 434 genotypes as uncertain (quality below 20) rather than guessing
-(10x: 35); none of its genotypes was wrong at any depth.
-
-Unseen set (`validation/results/unseen.txt`): 57 genomes of the Human Genome Structural Variation
-Consortium (HGSVC3) that are in no other set, measured once with the frozen version (tag
-`unseen-frozen-1`) and not looked at before.
-
-| 57 unseen samples | apoe-wgs | KILDA |
-|---|---|---|
-| mean absolute error | 0.75 | 3.75 |
-| median error | −0.21 | −3.83 |
-| within 1 copy | 42 | 0 |
-| within 2 copies | 55 | 6 |
-| 95 % interval covers the truth | 56 | (none given) |
-
-Genotypes on the unseen set: 170 right, none wrong (one with unknown truth). Other inputs: three
-GRCh37 alignments (`grch37.txt`, mean error 0.89) and two whole 30x genomes (`wholegenome.txt`,
-0.14; KILDA 1.95).
-
-## Run time
-
-MacBook Air (Apple M5, 16 GB), HG002 at 30x (truth 38 copies), `validation/results/timing`:
-
-| | apoe-wgs | KILDA |
-|---|---|---|
-| BAM, 4 threads | 0.43 s, 58 MB | 5683 s, 7.3 GB |
-| FASTQ pair, 4 threads | 263 s, 57 MB | 2873 s, 824 MB |
-| KIV-2 copies | 38.2 (BAM), 37.9 (FASTQ) | 33.9 |
+Other inputs: FASTQ, BAM and CRAM with the same reads give byte-identical results, also with 1, 2
+or 8 threads and with or without the reference FASTA; the same reads on GRCh37 give the same
+result as on GRCh38 (tests in `tests/page.rs`).
 
 ## Start
 
@@ -116,9 +77,7 @@ Download the package of your system from the
 
 ## Citation
 
-Jungwirth P. apoe-wgs: KIV-2 copy number and Lp(a) variants of LPA from whole-genome sequencing.
-PJ Labs software report. 2026. https://doi.org/10.5281/zenodo.24794404 (all versions). Report:
-[docs/paper/apoe-wgs-report.pdf](docs/paper/apoe-wgs-report.pdf).
+Jungwirth P. apoe-wgs: APOE genotype from whole-genome sequencing. PJ Labs software report. 2026.
 
 Author: Peter Jungwirth, PJ Labs, ORCID [0009-0001-3351-1179](https://orcid.org/0009-0001-3351-1179)
 

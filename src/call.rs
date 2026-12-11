@@ -33,9 +33,8 @@ pub fn prior_on() -> bool {
 
 /// alternative allele frequencies for the genotype prior (Hardy-Weinberg): rs429358 C 0.15 and
 /// rs7412 T 0.08, the worldwide frequencies of the 1000 Genomes 30x panel (3202 samples: AC 968 and
-/// 494 of 6404 haplotypes, rounded up). On the 111 development genomes thinned to 5x the prior turns
-/// 39 uncertain diplotypes into calls (84 instead of 45 called), all right; on the check set the
-/// same (validation/results).
+/// 494 of 6404 haplotypes, rounded up). On the 222 HPRC genomes thinned to 5x the prior made 176
+/// instead of 133 diplotypes certain, none of them wrong (flat prior: APOE_PRIOR=0).
 const ALT_FREQ: [f64; 2] = [0.15, 0.08];
 
 /// largest quality of a genotype or diplotype (as GATK and bcftools cap GQ)

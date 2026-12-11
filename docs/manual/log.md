@@ -40,23 +40,25 @@ last line.
 
 | Step | Counts |
 |---|---|
-| `panel` | `kiv2_31mers`, `norm_31mers`, `snp_ref_31mers`, `allele_markers`, `removed_by_genome_filter` |
-| `reads` | `read_pairs`, `reads`, `31mers` = `hit_kiv2` + `hit_norm` + `hit_snp_ref` + `hit_snp_alt` + `no_panel_hit`; `hit_allele_marker` (a marker can also be a KIV-2 31-mer); for BAM/CRAM a note with records, pairs and mates without partner |
-| `copy_number` | `kiv2` |
-| `genotypes` | `variants` = `called` + `uncertain` |
-| `alleles` | `split` |
+| `panel` | `anchor_31mers`, `repeated_in_window`, `removed_by_genome_filter` |
+| `reads` | `fragments`, `reads` = placed on the window (`anchored`) + not anchored; `aligned` (alignment score reached), `too_long`, `fragments_on_window`; for BAM/CRAM a note with records, pairs and mates without partner |
+| `genotypes` | `fragments` = `duplicates` + `kept`; the genotype of each site and the diplotype |
 | `write` | `files` |
 
 ## Decisions
 
-- `copy_number`, subject `KIV-2`: copies and interval, with the number of KIV-2 31-mers and how
-  many have count 0, both depths, the blocks used and left out, and their spread.
-- `genotype`, subject the rsID: the call and why (best fit with its quality, quality below
-  `APOE_MIN_GQ`, or no 31-mer seen), with median counts and the three log-likelihoods.
-- `alleles`, subject `KIV-2 alleles`: the split and its marker peaks, or why there is none.
+- `reads`, subject `reference`: the assembly of a BAM/CRAM (GRCh38 or GRCh37) and the window read,
+  with the length of chromosome 19 in the header that decided it.
+- `genotypes`, subject the rsID: the genotype and why (quality and the quality needed, the
+  fragments with each base).
+- `diplotype`, subject `APOE`: the diplotype and the reason (`phase_not_needed`,
+  `phase_from_reads`, `phase_from_population`, `no_reads`, `low_genotype_quality`,
+  `low_phase_quality`).
 
 ## Following one subject
 
-`--trace rs10455872,kiv2,alleles` (or `APOE_TRACE=...`) adds `trace` events: for a variant the count
-of every reference and alternative 31-mer, for `kiv2` the depth of every 10-kb block, for
-`alleles` the histogram of the marker fractions.
+`--trace rs429358,rs7412,phase,reads` (or `APOE_TRACE=...`) adds `trace` events: for a site its
+full call (likelihoods, counts, qualities), for `phase` the fragments over both sites with the
+likelihood ratio, for `reads` every fragment on the window, numbered in sorted order, with the place,
+strand, score and edits of each mate and the base and quality it read at each site. Read names and
+sequences are not written.

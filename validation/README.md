@@ -5,92 +5,67 @@ Every number in README, paper and pull requests comes from `apoe-wgs-validate` a
 
 ## Truth
 
-Haplotype-resolved assemblies, independent of KILDA:
+Haplotype-resolved assemblies, independent of any read-based caller:
 
-- Human Pangenome Reference Consortium, release 2 (HPRC): development and check samples.
-  Assembly-to-GRCh38 alignments (winnowmap) and assembly FASTA: `sources/hprc_*.tsv`.
+- Human Pangenome Reference Consortium, release 2 (HPRC): development and check samples. The
+  phased Minigraph-Cactus GRCh38 VCF (`sources/hprc_release2_vcf.txt`), region
+  chr19:44 904 001-44 911 000, is in `truth/hprc2_apoe.vcf.gz`.
+  `apoe-wgs-validate truth-vcf truth/hprc2_apoe.vcf.gz truth/hprc.tsv` gives 231 samples with
+  both alleles at both sites (one sample has a missing allele).
 - Human Genome Structural Variation Consortium, phase 3 (HGSVC3, Verkko assemblies): unseen
-  samples. Contig-to-GRCh38 alignments and FASTA: `sources/hgsvc3_bam_fasta.tsv`.
-
-For each haplotype `scripts/fetch_region.py` cuts the contig that spans both anchors
-chr6:160 525 000 and 160 685 000 (the whole LPA gene with its KIV-2 block) and writes it plus
-strand. `apoe-wgs-validate truth` then counts, in that sequence, the 31-mers that occur exactly six
-times with KIV-2 spacing in GRCh38 (2741). The most frequent count is the number of KIV-2 copies
-of the haplotype; `agree` says how many of the 2741 have that count. The allele of each variant is
-the base between two exact 20-mer GRCh38 flanks. A haplotype with a deletion at the variant
-counts as unknown (two in HPRC, rs10455872).
-
-The truth of 574 haplotypes is in `truth/hprc.tsv` (460) and `truth/hgsvc3_unseen.tsv` (114).
+  samples. `scripts/hgsvc3_pileup.sh` reads the base of each haplotype's contig alignment to GRCh38
+  (`sources/hgsvc3_bam.tsv`) at both sites into `truth/hgsvc3_pileup/`;
+  `apoe-wgs-validate truth-pileup truth/hgsvc3_pileup truth/hgsvc3.tsv` gives 64 samples.
+- The four samples in both truths agree.
 
 ## Samples
 
-223 HPRC samples have both an assembly and a 30x Illumina genome of the 1000 Genomes Project
-(`samples/hprc.txt`), split as for kir-wgs: development (`dev.txt`, 78) and check (`check.txt`,
-145). Changes are decided on development and check.
+222 HPRC samples have a 30x Illumina genome of the 1000 Genomes Project. Sorted by name, the odd
+ones are the development set (`samples/dev.txt`, 111) and the even ones the check set
+(`samples/check.txt`, 111); `samples/hprc.txt` is both. Changes were decided on both, so neither
+is unseen.
 
-The unseen set (`unseen.txt`, 57) are HGSVC3 samples that are not among the HPRC samples and
-have a 30x genome of the 1000 Genomes Project. It is measured once with a frozen version.
+The unseen set (`samples/unseen.txt`, 58) are HGSVC3 samples that are in no HPRC set and have a
+1000 Genomes 30x genome. It was measured once with the frozen version (tag `unseen-frozen-1`,
+commit 60f9cd1; `results/unseen-frozen-1.txt`, `results/calls/unseen-frozen-1.*`): 58 right, none
+wrong or uncertain. Nothing was looked at before. These samples are now used; `results/unseen.txt`
+is the current version on them (the same 58 calls).
 
 ## Reads
 
-`scripts/extract_reads.sh` takes, from the 1000 Genomes 30x GRCh38 CRAM
-(`sources/1000g_30x_cram.tsv`), the reads of chr6:160 450 000-160 700 000 and all unmapped reads.
-apoe-wgs and KILDA run on these same reads. Whole-genome tests use
-all reads of the CRAM.
+`scripts/fetch_region.sh` takes chr19:44 880 000-44 940 000 of each 1000 Genomes 30x GRCh38 CRAM
+(`sources/1000g_30x_cram.tsv`) as a small CRAM. `scripts/downsample.sh` keeps a fixed random 45 %,
+30 % and 15 % of the pairs (15x, 10x, 5x; seed 7, mates together). apoe-wgs reads the CRAMs
+without reference FASTA.
 
-## Baselines
+## Baseline
 
-`scripts/baselines.sh`: KILDA at commit 74075935a895787e2d58b0663f7f2dcf771da21c (jellyfish 2.3.1
-and kilda.py with the commands of its kilda.nf and its GRCh38 k-mer files, without Nextflow).
-KILDA calls a carrier when one alternative 31-mer is seen.
+bcftools 1.19 with the GRCh38 reference: `mpileup -f GRCh38.fa -T sites -a AD,DP | call -m -f GQ`
+on the same CRAMs (`scripts/run_set.sh`). bcftools does not phase; a double heterozygote is read
+as ε2/ε4, the usual convention.
 
 ## Commands
 
 | Command | What it does |
 |---|---|
-| `fetch_region.py S H BAM FASTA` | LPA region of one assembly haplotype to `truth/seq/S.hH.fa` |
-| `apoe-wgs-validate truth truth/seq/*.fa` | truth lines: sample, haplotype, ok, contig, length, N, median, KIV-2 copies, agree, variant alleles |
-| `extract_reads.sh S` | reads of one sample |
-| `apoe-wgs sr/S.R1.fq.gz sr/S.R2.fq.gz OUT/S` | apoe-wgs on them |
-| `baselines.sh S` | KILDA on the same reads |
-| `apoe-wgs-validate --truth truth/hprc.tsv --samples samples/check.txt --lpa results/check --kilda results/kilda --name check` | the tables in `results/check.txt` |
+| `scripts/run_set.sh APOE_WGS SAMPLES INDIR SUFFIX OUT GRCh38.fa` | apoe-wgs and bcftools on every sample |
+| `apoe-wgs-validate collect SAMPLES OUT/a OUT/b results/calls/NAME` | the results of a run as two gzip files |
+| `apoe-wgs-validate eval truth/hprc.tsv samples/check.txt results/calls/30x.apoe.jsonl.gz results/calls/30x.bcftools.tsv.gz results/check.txt results/check_points.tsv` | right, wrong and uncertain for both tools, each site, each wrong call |
 
 ## Results
 
-- `results/dev.txt`, `results/check.txt`: copy number (mean absolute error, median error, within
-  1 and 2 copies, coverage of the 95 % interval), allele split, genotypes, for apoe-wgs and KILDA.
-- `results/dev/`, `results/check/`: apoe-wgs output per sample; `results/kilda/`: KILDA output
-  per sample.
-
-## Unseen
-
-Measured once with the version tagged `unseen-frozen-1` (commit 51ff2ca); nothing was changed
-after it (`results/unseen/`, `results/unseen.txt`, `results/unseen_points.tsv`):
-`apoe-wgs-validate --truth truth/hgsvc3_unseen.tsv --samples samples/unseen.txt --lpa results/unseen
---kilda results/kilda --name unseen --points results/unseen_points.tsv`.
-57 HGSVC3 samples: apoe-wgs mean absolute error 0.75 copies (KILDA 3.75), 42 within
-one copy, interval covers 56 of 57, genotypes 170 right, none wrong. These samples are now used.
-
-## Depth
-
-`scripts/depth.sh` keeps a fixed pseudo-random half, third and sixth of the read pairs (about 15x,
-10x and 5x; the same pairs in R1 and R2) and runs apoe-wgs and KILDA on them. Results:
-`results/depth/{15x,10x,5x}_{dev,check}.txt`; one line per check sample (truth, apoe-wgs with
-interval, KILDA, written with `--points`) in `results/depth/{15x,10x,5x}_check_points.tsv`. At 5x the single-copy 31-mer depth of the 223
-samples is 3.96 to about 5; the report part counts a run below 4 as outside the validated range.
+| File | Set |
+|---|---|
+| `results/dev.txt`, `results/check.txt` | 30x, development and check |
+| `results/unseen-frozen-1.txt`, `results/unseen.txt` | unseen, frozen version and current version |
+| `results/depth15.txt`, `depth10.txt`, `depth5.txt` | all 222 HPRC genomes thinned |
+| `results/depth/{15x,10x,5x}_{dev,check}.txt` | the same per set, with one line per sample in `*_points.tsv` |
+| `results/calls/` | every result of both tools (apoe-wgs JSON lines, bcftools query lines) |
 
 ## GRCh37
 
-`scripts/grch37.sh` cuts the LPA window (6:160 871 032-161 121 032) from three 1000 Genomes
-phase 3 low-coverage BAMs on GRCh37 (4-7x, 100-bp reads, mapped reads only) and runs apoe-wgs.
-apoe-wgs recognises GRCh37 by the length of chromosome 6 and logs it as a decision. Result
-`results/grch37.txt`: KIV-2 error 0.9 copies on average (29.2/28, 20.6/20, 25.9/25), interval
-covers 3 of 3, genotypes 8 right, 1 uncertain, none wrong.
-
-## Whole genomes
-
-All reads of the 1000 Genomes 30x CRAM, streamed with `samtools fastq` into `apoe-wgs -` and into
-KILDA's jellyfish count (`results/wholegenome/`, `results/wholegenome.txt`): HG00099 with the
-current version (stream 1048 s in the cloud), HG00126 with version 0.1 before the genotype vote per
-read (its CRAM is no longer kept). The genome filter is what keeps reads from elsewhere in the
-genome out of the count.
+`scripts/lift_grch37.py` moves reads of the GRCh38 window to their GRCh37 places (the window is
+base-identical in both). Four genomes (HG00097, HG02717, HG00099, HG00126) give byte-identical
+results as GRCh38 CRAM, GRCh37 BAM and GRCh37 CRAM with and without FASTA; the regression test
+`tests/data/grch37.cram` does the same in CI. Low-coverage GRCh37 BAMs of phase 3 have almost no
+reads at the GC-rich sites and are not used.

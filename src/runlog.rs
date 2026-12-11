@@ -181,7 +181,7 @@ pub fn file_info(p: &str) -> Value {
 pub const KNOBS: &[(&str, &str)] = &[
     ("APOE_GENOME_FILTER", "on (0: also anchor on window 31-mers that occur elsewhere in GRCh38)"),
     ("APOE_MIN_SCORE", "30 (smallest alignment score of a read on the window, as bwa-mem -T)"),
-    ("APOE_FLANK", "5 (aligned bases needed on each side of a site to read it)"),
+    ("APOE_FLANK", "1 (aligned bases needed on each side of a site to read it)"),
     ("APOE_MIN_BQ", "13 (smallest base quality used at a site, as bcftools mpileup)"),
     ("APOE_MIN_GQ", "20 (genotype, phase and diplotype quality needed for a call, else uncertain)"),
     ("APOE_DEDUP", "on (0: keep pairs with the same outer ends, i.e. PCR and optical duplicates)"),

@@ -1,34 +1,72 @@
 # Method
 
-All 31-mers are canonical (a 31-mer and its reverse complement count as one). The panel is built
-at start from the GRCh38 window chr6:160 450 000-160 700 000 (built in, public domain):
+## The two sites
 
-- **KIV-2 31-mers**: occur exactly six times in the window, once in each KIV-2 copy of GRCh38
-  (spacing 5-6 kb).
-- **Single-copy 31-mers**: occur once in the window, inside LPA but outside the KIV-2 block.
-- **Variant 31-mers**: for rs10455872, rs3798220 and rs41272114 the reference and alternative
-  31-mers over the variant, where the reference 31-mer is unique in the window and the
-  alternative 31-mer does not occur in it.
-- **Genome filter**: 31-mers that also occur elsewhere in GRCh38 (with ALT, decoy and HLA contigs)
-  are left out (`APOE_GENOME_FILTER=0` keeps them).
-- **Allele markers**: 580 31-mers that cover at least 90 % of the KIV-2 copies of some development
-  haplotypes (HPRC) and are missing in at least 20 % of them.
+| rsID | GRCh38 | GRCh37 | Bases | Codon (mature protein) |
+|---|---|---|---|---|
+| rs429358 | chr19:44 908 684 | 19:45 411 941 | T > C | Cys112Arg (c.388T>C) |
+| rs7412 | chr19:44 908 822 | 19:45 412 079 | C > T | Arg158Cys (c.526C>T) |
 
-Every read is cut into 31-mers and each panel 31-mer is counted.
+The two sites lie 138 bases apart in exon 4 of APOE. The APOE alleles are the four combinations
+of one haplotype: ε2 = T, T; ε3 = T, C; ε4 = C, C; ε1 = C, T (rs429358, rs7412).
 
-**KIV-2 copies** = 2 x mean count of the KIV-2 31-mers / mean count of the single-copy 31-mers,
-both including 31-mers with count 0. The 95 % interval is copies x (1 +- 1.96 x CV), CV being the
-spread of the mean depth between 10-kb blocks of the single-copy part (blocks with at least 2000
-31-mers): no depth ratio can be known better than these blocks agree.
+## Built-in window
 
-**Genotypes**: one vote per read, for the reference when more of its 31-mers over the site carry
-the reference base, for the alternative when more carry the alternative (`APOE_GT_READS=0`: median
-count of the reference and the alternative 31-mers); binomial likelihood of
-0/0, 0/1 and 1/1 with 1 % error; quality = 10 x log10 lead of the best over the second best
-genotype; below `APOE_MIN_GQ` (20) the call is `uncertain`.
+apoe-wgs carries 7 000 bases of GRCh38 around APOE (chr19:44 904 001-44 911 000; the same bases
+in GRCh37 at 45 407 258-45 414 257). Every 31-mer of the window that occurs once in it is an
+anchor, on both strands. 31-mers that also occur anywhere else in GRCh38 (all contigs, ALT,
+decoy and HLA included) are removed (`APOE_GENOME_FILTER`, 1 198 window positions, none in exon
+4; built with `apoe-wgs-validate outside`), so reads from elsewhere in the genome do not anchor.
 
-**Copies per allele**: a marker on all copies of one allele and none of the other is counted at
-the fraction p = copies of that allele / all copies of the KIV-2 31-mer depth. The split is the p
-in 0.08-0.50 where markers (fraction between 0.08 and 0.92) pile up both within 0.03 of p and of
-1 - p; at least 40 markers in the weaker peak, else no split (NA). p is refined as the mean
-fraction of the markers in both peaks.
+## Placing a read
+
+1. Every 4th 31-mer of the read is looked up among the anchors. The anchors vote for a strand and
+   a diagonal (window position minus read position); without an anchor the read is not used.
+2. The read (reverse complemented if needed) is aligned to the window around the diagonal with a
+   local alignment with affine gaps (Gotoh; match 1, mismatch -4, gap open -6, gap extend -1).
+   The two sites are scored 0 for every base, so a read with the alternative base aligns exactly
+   as well as one with the reference base (no reference bias). An alignment needs score 30
+   (`APOE_MIN_SCORE`).
+3. A site counts for a read when the alignment covers it with at least 1 aligned base on each
+   side (`APOE_FLANK`; 5 in the first version); the base there and its quality are kept. Reads longer than 1 000 bases are
+   not used (counted as `too_long`).
+
+BAM and CRAM reads are placed the same way from their sequence; the alignment of the input file is
+not used, only its index to find the reads. FASTQ, BAM and CRAM with the same reads therefore give
+the same result.
+
+## Fragments and duplicates
+
+A read pair is one fragment. Pairs with the same outer ends and strands are duplicates; one is kept
+(`APOE_DEDUP`). Where both mates read a site, it counts once; if they disagree, the site is not
+used for this fragment (`mate_conflicts`). Bases below quality 13 (`APOE_MIN_BQ`, as bcftools
+mpileup) are left out (`low_quality`).
+
+## Genotypes
+
+For each site the likelihood of ref/ref, ref/alt and alt/alt is the product over fragments of the
+base probability given by the base quality (bases other than the two alleles count as error). The
+genotype quality GQ is the Phred-scaled posterior probability that the best genotype is wrong,
+with a Hardy-Weinberg prior from the worldwide allele frequencies of the 1000 Genomes 30x panel
+(rs429358 C 0.15, rs7412 T 0.08; `APOE_PRIOR=0` uses a flat prior), at most 99. Below GQ 20
+(`APOE_MIN_GQ`) the genotype is `uncertain`; the best guess stays in `best`.
+
+## Phase and diplotype
+
+When at most one site is heterozygous, the diplotype follows from the genotypes. When both are
+heterozygous, the two haplotypes are either T-T and C-C (ε2/ε4) or T-C and C-T (ε1/ε3). Fragments
+that read both sites decide: their bases give the likelihood ratio of the two phases, where each
+fragment may be wrong as a whole with probability 0.05. Without such fragments, the prior odds of
+the two diplotypes from the population frequencies (ε2 7 %, ε3 78 %, ε4 14 %, ε1 0.03 %) decide,
+which favour ε2/ε4 about 42:1 (Phred 16). That is below the quality 20 needed, so the
+population alone never makes a certain call: the diplotype is then `uncertain` with ε2/ε4 as best
+guess. The 1000 Genomes 30x panel (6 404 statistically phased haplotypes) has no ε1 haplotype.
+The result says which of the two decided (`phase_by`
+`reads` or `population`). The diplotype quality is the smaller of the genotype qualities and,
+for a double heterozygote, the phase quality; below 20 the diplotype is `uncertain`.
+
+## What the result does not cover
+
+- Only rs429358 and rs7412. Rare APOE variants (for example APOE3-Christchurch, rs121918393, or
+  APOE-Jacksonville) are not typed.
+- The result is research use only and not a diagnosis.

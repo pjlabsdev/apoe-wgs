@@ -1,15 +1,32 @@
 # apoe-wgs-validate
 
+The validation program builds the truth, compares apoe-wgs and bcftools with it and writes every
+number of README, paper and pull requests (`validation/results`). The whole procedure is in
+[validation/README.md](../../validation/README.md).
+
 ```
-apoe-wgs-validate truth HAP.fa...
-apoe-wgs-validate --truth TRUTH.tsv --samples LIST --lpa DIR [--kilda DIR] [--name NAME] [--points OUT.tsv]
+apoe-wgs-validate truth-vcf PHASED.vcf.gz OUT.tsv
+apoe-wgs-validate truth-pileup DIR OUT.tsv
+apoe-wgs-validate eval TRUTH.tsv SAMPLES.txt APOE BCF OUT.txt [POINTS.tsv]
+apoe-wgs-validate collect SAMPLES.txt APOE_DIR BCF_DIR OUT_PREFIX
+apoe-wgs-validate outside GENOME.fa OUT.txt.gz
+apoe-wgs-validate paper [OUT.pdf]          (build with --features paper)
 ```
 
-`truth` reads the LPA region of assembly haplotypes and prints one truth line each: sample,
-haplotype, ok, contig, length, N bases, median and most frequent count of the 2741 six-copy KIV-2
-31-mers of GRCh38 (the KIV-2 copies), how many 31-mers have that count, and the base of each
-variant between two exact 20-mer GRCh38 flanks (`?` when no flank pair is unique).
-
-The second form compares apoe-wgs results (DIR/S.tsv), and optionally KILDA, with the truth: mean absolute error, median error, within 1 and 2 copies, largest
-error, coverage of the 95 % interval, the allele split, and the genotypes (right, wrong,
-uncertain; each wrong one listed). `validation/README.md` has the data and every command.
+- `truth-vcf`: truth from a phased assembly VCF (HPRC release 2): the bases of both haplotypes at
+  rs429358 and rs7412 and the diplotype, one line per sample (`sample`, `TC`, `CC`, `e3/e4`).
+  Samples with a missing allele are left out.
+- `truth-pileup`: the same from the pileup of assembly contigs aligned to GRCh38 (HGSVC3; one file
+  per sample and haplotype from `validation/scripts/hgsvc3_pileup.sh`). A haplotype needs exactly
+  one contig base at each site.
+- `eval`: apoe-wgs (a folder with `S.json`, or a collected `.apoe.jsonl.gz`) and bcftools (a folder
+  with `S.txt` of `bcftools query`, or a collected `.bcftools.tsv.gz`) against the truth: diplotypes
+  right, wrong and uncertain (with how many uncertain ones had the right best guess), double
+  heterozygotes and how their phase was decided, each site, and every wrong call by name.
+  `POINTS.tsv` gets one line per sample. bcftools does not phase; its double heterozygotes are read
+  as ε2/ε4, the usual convention.
+- `collect`: the results of one run as two gzip files for the repository; `seconds` is set to 0, so
+  a rerun gives the same bytes.
+- `outside`: the window positions whose 31-mer occurs elsewhere in the genome
+  (`data/grch38_outside_offsets.txt.gz`).
+- `paper`: the report `docs/paper/apoe-wgs-report.pdf` from `validation/results`.

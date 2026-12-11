@@ -1,0 +1,7 @@
+# apoe-wgs-validate eval hgsvc3.tsv unseen.txt unseen.apoe.jsonl.gz unseen.bcftools.tsv.gz unseen.txt unseen_points.tsv
+apoe-wgs	n 58	right 58	wrong 0	uncertain 0	uncertain_best_right 0	double_het 0	double_het_right 0	phase_from_reads 0
+bcftools	n 58	right 58	wrong 0	uncertain 0	double_het 0	double_het_right 0
+site	rs429358	apoe-wgs	right 58	wrong 0	uncertain 0
+site	rs429358	bcftools	right 58	wrong 0	uncertain 0
+site	rs7412	apoe-wgs	right 58	wrong 0	uncertain 0
+site	rs7412	bcftools	right 58	wrong 0	uncertain 0
