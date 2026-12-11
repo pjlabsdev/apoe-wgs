@@ -187,6 +187,11 @@ fn main() {
         tsv += &format!("\t{}\t{}", m.quality, m.fraction.map(|g| format!("{g}")).unwrap_or_else(|| "NA".into()));
         runlog::decision("mixture", "window", if m.quality >= call::min_gq() { "mixed" } else { "one_genome" }, &format!("{} known variants with at least {} fragments of each allele; quality {} that the counts do not come from one diploid genome; fraction of the rarer allele {}", m.tested, call::MIX_MIN_READS, m.quality, m.fraction.map(|g| format!("{g}")).unwrap_or_else(|| "NA".into())), json!(m));
     }
+    if let Some(e) = &r.e4 {
+        tsv = tsv.replacen('\n', "\te4_count\te4_best\te4_quality\n", 1);
+        tsv += &format!("\t{}\t{}\t{}", e.count.map(|c| c.to_string()).unwrap_or_else(|| "uncertain".into()), e.best, e.quality);
+        runlog::decision("e4_count", "APOE", &e.count.map(|c| c.to_string()).unwrap_or_else(|| "uncertain".into()), e.note_key, json!({"best": e.best, "quality": e.quality, "probabilities": e.probabilities, "min_gq": call::min_gq()}));
+    }
     tsv += "\n";
     let mut j = json!({
         "schema": "genome.apoe.v1",
@@ -206,6 +211,9 @@ fn main() {
     if let Some(l) = &r.linked {
         j["linked"] = json!(l);
         runlog::decision("linked", "chr19:44909976", if l.objection < 0.0 { "objection" } else { "none" }, &format!("{} fragments with G, {} with T at the variant linked to rs7412; factor 10^{} on every diplotype without e2", l.ref_count, l.alt_count, l.objection), json!(l));
+    }
+    if let Some(e) = &r.e4 {
+        j["e4"] = json!(e);
     }
     let step = runlog::begin("write");
     let w = |p: String, s: String| std::fs::write(&p, s).unwrap_or_else(|e| errors::fail("AW-E020", &format!("{p}: {e}")));

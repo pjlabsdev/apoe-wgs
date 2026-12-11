@@ -15,6 +15,7 @@
 | `APOE_JOINT` | on | `0`: the first model: each site called on its own, diplotype quality = the smallest of the two genotype qualities and the phase quality (see [method](method.md)) |
 | `APOE_EXACT` | on | `0`: reads that equal the window outside the two sites also go through the full alignment, as before; the result is the same, only slower |
 | `APOE_WINDOW_ONLY` | on | `0`: a BAM/CRAM is also scanned for unplaced reads at the end of the file, as before (no anchored read among them on five 30x genomes; costs the time to read them) |
+| `APOE_E4COUNT` | on | `0`: the number of ε4 alleles is not stated on its own (no field `e4`, no columns `e4_*`, no log decision `e4_count`), as before; also off with `APOE_JOINT=0` |
 | `APOE_LINKED` | on | `0`: the variant linked to rs7412 does not object to a diplotype without ε2, as before (see [method](method.md)); also off with `APOE_MIXTURE=0` |
 | `APOE_MIXTURE` | on | `0`: the known variants of the window are not read and a mixed sample is not looked for, as before (see [method](method.md)) |
 | `APOE_BALANCE` | on | `0`: a heterozygous genotype is not checked for its allele balance, as before (see [method](method.md)) |

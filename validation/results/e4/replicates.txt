@@ -1,0 +1,14 @@
+# apoe-wgs-validate e4-reps hprc.tsv replicates.apoe.tsv.gz replicates.bcftools.tsv.gz
+15x	apoe-wgs diplotype	n 4440	right 4430	wrong 0	uncertain 10
+15x	apoe-wgs e4_count	n 4440	right 4434	wrong 0	uncertain 6
+15x	bcftools e4_count	n 4440	right 4438	wrong 2	uncertain 0
+10x	apoe-wgs diplotype	n 4440	right 4264	wrong 0	uncertain 176
+10x	apoe-wgs e4_count	n 4440	right 4335	wrong 0	uncertain 105
+10x	bcftools e4_count	n 4440	right 4427	wrong 13	uncertain 0
+5x	apoe-wgs diplotype	n 4440	right 1839	wrong 0	uncertain 2601
+5x	apoe-wgs e4_count	n 4440	right 2581	wrong 0	uncertain 1859
+5x	bcftools e4_count	n 4440	right 4319	wrong 120	uncertain 1
+3x	apoe-wgs diplotype	n 4440	right 588	wrong 0	uncertain 3852
+3x	apoe-wgs e4_count	n 4440	right 1241	wrong 0	uncertain 3199
+3x	bcftools e4_count	n 4440	right 4106	wrong 304	uncertain 30
+# 439 wrong bcftools counts are not listed

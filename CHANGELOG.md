@@ -132,6 +132,21 @@ First version.
   in all. Counting the linked variant fully in both directions was measured and not built in: more
   certain calls (5x 2440, 3x 956), but the wrong call at 5x stayed and a new one came at 3x
   (`validation/results/experiments/linked_both_directions.txt`).
+- Number of ε4 alleles as a statement of its own (`APOE_E4COUNT=0`: as before, byte-identical
+  TSV, JSON and details): the diplotype probabilities summed over the diplotypes with 0, 1 and 2
+  ε4 alleles, certain from quality 30 like a diplotype. Uncertain without reads at rs429358,
+  with a heterozygous rs429358 that does not look like one genome (allele balance, mixture
+  test), and with such an rs7412 when rs429358 shows C. New JSON field `e4`, TSV columns
+  `e4_count`, `e4_best`, `e4_quality`, log decision `e4_count`, a line in the key findings of
+  the page and the report part. The diplotype call does not change. Thinned copies (17 760),
+  certain and right, count against diplotype: 15x 4434 against 4430, 10x 4335 against 4264, 5x 2581
+  against 1839, 3x 1241 against 588; no certain count wrong (bcftools, C alleles at rs429358:
+  2 / 13 / 120 / 304 wrong). Mixed samples (2 to 20 %): no certain count wrong, at 20 % 169 of 222 and
+  323 of 428 certain (diplotype 146 and 287). The simulated ε1/ε3 genome at 10x with the wrong
+  diplotype call ε3/ε4 has a wrong count as well. New commands `apoe-wgs-validate e4` and
+  `e4-reps`, results in `validation/results/e4`.
+- The page and the report part said "needed 20" for an uncertain diplotype; they now state the
+  quality the run needed (30).
 - Comparison with GATK HaplotypeCaller 4.6.2.0 and FreeBayes 1.3.10 on the same reads
   (`validation/scripts/other_callers.sh`, `replicates_callers.sh`; `apoe-wgs-validate pack`,
   `callers`, `reps-callers`; `validation/results/callers`, `replicates_callers.txt`; table 4 of

@@ -1,0 +1,28 @@
+# apoe-wgs-validate e4 trio_children.tsv trio_children.txt 20.apoe.jsonl.gz frozen-3_20.bcftools.tsv.gz
+apoe-wgs diplotype	n 428	right 287	wrong 0	uncertain 141
+apoe-wgs e4_count	n 428	right 323	wrong 0	uncertain 105
+bcftools e4_count	n 428	right 405	wrong 23	uncertain 0
+e4_count certain where the diplotype is uncertain	36
+wrong	bcftools	HG00477	truth e3/e3	e4 count 1
+wrong	bcftools	HG00691	truth e3/e3	e4 count 1
+wrong	bcftools	HG01439	truth e3/e3	e4 count 1
+wrong	bcftools	HG01490	truth e3/e3	e4 count 1
+wrong	bcftools	HG01683	truth e4/e4	e4 count 1
+wrong	bcftools	HG01897	truth e4/e4	e4 count 1
+wrong	bcftools	HG02612	truth e2/e3	e4 count 1
+wrong	bcftools	HG02680	truth e4/e4	e4 count 1
+wrong	bcftools	HG02764	truth e4/e4	e4 count 1
+wrong	bcftools	HG02838	truth e4/e4	e4 count 1
+wrong	bcftools	HG02883	truth e3/e3	e4 count 1
+wrong	bcftools	HG02948	truth e3/e3	e4 count 1
+wrong	bcftools	HG03029	truth e4/e4	e4 count 1
+wrong	bcftools	HG03119	truth e4/e4	e4 count 1
+wrong	bcftools	HG03128	truth e4/e4	e4 count 1
+wrong	bcftools	HG03596	truth e3/e3	e4 count 1
+wrong	bcftools	HG04175	truth e3/e3	e4 count 1
+wrong	bcftools	NA10840	truth e3/e3	e4 count 1
+wrong	bcftools	NA10855	truth e4/e4	e4 count 1
+wrong	bcftools	NA12740	truth e4/e4	e4 count 1
+wrong	bcftools	NA12802	truth e3/e3	e4 count 1
+wrong	bcftools	NA19115	truth e4/e4	e4 count 1
+wrong	bcftools	NA19918	truth e2/e3	e4 count 1
