@@ -1,12 +1,12 @@
 # apoe-wgs-validate reps hprc.tsv replicates.apoe.tsv.gz replicates.bcftools.tsv.gz
-15x	apoe-wgs	min_quality 20	n 4440	right 4439	wrong 0	uncertain 1
+15x	apoe-wgs	min_quality 20	n 4440	right 4432	wrong 0	uncertain 8
 15x	apoe-wgs	min_quality 30	n 4440	right 4430	wrong 0	uncertain 10
 15x	apoe-wgs	min_quality 40	n 4440	right 4386	wrong 0	uncertain 54
 15x	apoe-wgs	min_quality 50	n 4440	right 4186	wrong 0	uncertain 254
 15x	bcftools	min_depth 1	n 4440	right 4436	wrong 4	uncertain 0
 15x	bcftools	min_depth 8	n 4440	right 4423	wrong 4	uncertain 13
 15x	bcftools	min_depth 10	n 4440	right 4405	wrong 2	uncertain 33
-10x	apoe-wgs	min_quality 20	n 4440	right 4415	wrong 0	uncertain 25
+10x	apoe-wgs	min_quality 20	n 4440	right 4411	wrong 0	uncertain 29
 10x	apoe-wgs	min_quality 30	n 4440	right 4275	wrong 0	uncertain 165
 10x	apoe-wgs	min_quality 40	n 4440	right 3717	wrong 0	uncertain 723
 10x	apoe-wgs	min_quality 50	n 4440	right 2476	wrong 0	uncertain 1964

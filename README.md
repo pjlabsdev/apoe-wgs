@@ -21,6 +21,10 @@ Not released yet. What is new is in the section "Unreleased" of [CHANGELOG.md](C
   only gives the best guess.
 - **Certain or uncertain:** a diplotype or genotype below quality 30 (more than 0.1 % probability of being wrong) is reported as uncertain with
   its best guess, never as a call.
+- **Not one genome:** when the two alleles of a heterozygous site are too unequal for a single
+  diploid genome (for example reads of a second person in the sample), the result is uncertain
+  with the reason `allele_imbalance` instead of a wrong heterozygous call (`APOE_BALANCE=0`
+  switches the check off).
 - **Rare variants:** Leu28Pro (rs769452), Arg136Ser Christchurch (rs121918393), Arg145Cys
   (rs769455), Val236Glu Jacksonville (rs199768005) and Arg251Gly (rs267606661) are each reported
   as found, not found or uncertain, with the reads behind it (`APOE_RARE=0` switches this off).
@@ -88,7 +92,23 @@ parent.
 All 1 277 diplotypes were certain (lowest quality 49) and every trio is consistent, also the 266
 in which not every allele is ε3 and the 21 with a child heterozygous at both sites (all phased
 from the reads as ε2/ε4, as the parents require). The set holds 21 carriers of rare variants (2
-Leu28Pro, 2 Christchurch, 17 Arg145Cys); all 6 carrier children have a carrier parent.
+Leu28Pro, 2 Christchurch, 17 Arg145Cys); all 6 carrier children have a carrier parent. With the
+allele balance check added afterwards (`validation/results/trios.txt`), one of the 1 277 genomes is
+reported as uncertain: its two alleles are split 6 to 34 at both sites, which does not look like
+one balanced diploid genome; the other 427 trios stay consistent.
+
+Mixed samples (`validation/results/mix`): each of the 222 HPRC genomes with 2, 5, 10 and 20 % of
+its read pairs replaced by those of another genome; the truth stays the first genome.
+
+| mix | samples | right | wrong | uncertain | bcf_right | bcf_wrong |
+|---|---|---|---|---|---|---|
+| mix/02 | 222 | 221 | 0 | 1 | 222 | 0 |
+| mix/05 | 222 | 218 | 0 | 4 | 221 | 1 |
+| mix/10 | 222 | 196 | 1 | 25 | 221 | 1 |
+| mix/20 | 222 | 161 | 2 | 59 | 205 | 17 |
+Without the allele balance check apoe-wgs made 0, 1, 8 and 35 certain wrong calls on the same
+mixes (`validation/results/mix/frozen-2_*.txt`). The check cost no certain call on the clean sets
+above and on the 17 760 thinned copies at the default quality.
 
 Rare variants (`validation/results/rare_*.txt` and `sim_rare/`): the HPRC truth holds four
 carriers with reads (one of Leu28Pro, three of Arg145Cys); for all five variants 140 e3/e3

@@ -54,6 +54,35 @@ pub fn joint_on() -> bool {
     std::env::var("APOE_JOINT").as_deref() != Ok("0")
 }
 
+/// APOE_BALANCE=0: a heterozygous genotype is not checked for its allele balance, as before.
+/// Default: when the two alleles of a heterozygous genotype are too unequal for one diploid genome
+/// (balance(), Phred at least min_gq()), the genotype and the diplotype are uncertain. Measured on
+/// 222 genomes mixed with 10 % reads of another genome: 8 certain wrong diplotypes without the
+/// check (validation/results/mix).
+pub fn balance_on() -> bool {
+    joint_on() && std::env::var("APOE_BALANCE").as_deref() != Ok("0")
+}
+
+/// Phred of the two-sided binomial probability of an allele split at least as unequal as `a` and
+/// `b` fragments when both alleles are equally likely (a real heterozygous site), at most MAX_Q
+pub fn balance(a: u32, b: u32) -> u32 {
+    let (k, n) = (a.min(b), a + b);
+    if n == 0 {
+        return 0;
+    }
+    // ln of sum_{i<=k} C(n,i) 0.5^n, terms built up from C(n,0)
+    let mut lc = 0f64;
+    let mut terms = vec![0f64];
+    for i in 1..=k {
+        lc += (((n - i + 1) as f64) / i as f64).ln();
+        terms.push(lc);
+    }
+    let m = terms.iter().cloned().fold(f64::MIN, f64::max);
+    let ln_p = m + terms.iter().map(|t| (t - m).exp()).sum::<f64>().ln() - n as f64 * std::f64::consts::LN_2;
+    let p = (2.0 * ln_p.exp()).min(1.0);
+    phred(p)
+}
+
 /// haplotypes as (base at rs429358, base at rs7412) with the frequencies of the joint model:
 /// rs429358 C = e4 + e1 = 0.15 and rs7412 T = e2 + e1 = 0.08 as in ALT_FREQ, e1 as in FREQ
 const HAPS: [(&str, u8, u8, f64); 4] = [("e1", b'C', b'T', 0.0003), ("e2", b'T', b'T', 0.0797), ("e3", b'T', b'C', 0.7703), ("e4", b'C', b'C', 0.1497)];
@@ -86,6 +115,11 @@ pub struct SiteCall {
     pub mate_conflicts: u32,
     pub low_quality: u32,
     pub mean_qual: f64,
+    /// heterozygous best genotype: Phred of the allele balance (balance()); at min_gq() or more the
+    /// split does not fit one diploid genome and the genotype is uncertain. Absent otherwise and
+    /// with APOE_BALANCE=0.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub balance: Option<u32>,
     /// alternative alleles of the best genotype (0, 1, 2)
     #[serde(skip)]
     pub best_alt: usize,
@@ -198,6 +232,10 @@ fn rare_call(k: usize, kept: &[&Frag], bq: u8) -> RareCall {
     let depth = r + a + o;
     let status = if depth == 0 {
         "not_covered"
+    } else if bi == 1 && balance_on() && balance(r, a) >= min_gq() {
+        // far too few fragments with the variant for a heterozygous carrier, far too many for
+        // errors: reads of another genome, or an artefact
+        "uncertain"
     } else if bi > 0 && phred(post[0] / z) >= min_gq() && a >= RARE_MIN_ALT {
         // the variant is there (heterozygous or homozygous); which of the two is `best` with `gq`
         "found"
@@ -319,6 +357,7 @@ fn site_call(k: usize, obs: &[Obs], conflicts: u32, low: u32) -> SiteCall {
         mate_conflicts: conflicts,
         low_quality: low,
         mean_qual: (mq * 10.0).round() / 10.0,
+        balance: None,
         best_alt: bi,
     }
 }
@@ -477,6 +516,7 @@ pub fn call(frags: &[crate::reads::Frag]) -> Result {
     let (mut best, mut alternative) = haps(n1, n2, cis24);
     let mut sites = sites;
     let mut posterior = vec![];
+    let mut unbalanced = false;
     if joint_on() {
         let post = joint(&used);
         posterior = post.iter().map(|&((x, y), p)| (format!("{}/{}", HAPS[x].0, HAPS[y].0), p)).collect();
@@ -502,6 +542,14 @@ pub fn call(frags: &[crate::reads::Frag]) -> Result {
             sc.best = gts[gi].clone();
             sc.best_alt = gi;
             sc.genotype = if sc.gq >= min_gq() { gts[gi].clone() } else { "uncertain".into() };
+            if gi == 1 && balance_on() {
+                let bal = balance(sc.ref_count, sc.alt_count);
+                sc.balance = Some(bal);
+                if bal >= min_gq() {
+                    sc.genotype = "uncertain".into();
+                    unbalanced = true;
+                }
+            }
         }
         let (n1, n2) = (sites[0].best_alt, sites[1].best_alt);
         ph.read_lod = None;
@@ -543,13 +591,21 @@ pub fn call(frags: &[crate::reads::Frag]) -> Result {
         let phase_low = ph.quality.is_some_and(|p| p < min_gq());
         note = if sites.iter().any(|s| s.gq < min_gq()) || !phase_low { "low_genotype_quality" } else { "low_phase_quality" };
     }
-    let called = q >= min_gq() && sites.iter().all(|s| s.depth > 0);
+    if unbalanced && sites.iter().all(|s| s.depth > 0) {
+        // the reads do not look like one diploid genome: no call, whatever the model quality
+        note = "allele_imbalance";
+    }
+    let called = q >= min_gq() && sites.iter().all(|s| s.depth > 0) && !unbalanced;
     crate::runlog::decision(
         "diplotype",
         "APOE",
         if called { &best } else { "uncertain" },
         note,
-        json!({"best": best, "quality": q, "rs429358_gq": sites[0].gq, "rs7412_gq": sites[1].gq, "phase": &ph, "min_gq": min_gq()}),
+        if balance_on() {
+            json!({"best": best, "quality": q, "rs429358_gq": sites[0].gq, "rs7412_gq": sites[1].gq, "rs429358_balance": sites[0].balance, "rs7412_balance": sites[1].balance, "phase": &ph, "min_gq": min_gq()})
+        } else {
+            json!({"best": best, "quality": q, "rs429358_gq": sites[0].gq, "rs7412_gq": sites[1].gq, "phase": &ph, "min_gq": min_gq()})
+        },
     );
     Result {
         diplotype: Diplotype { call: if called { best.clone() } else { "uncertain".into() }, best, quality: q, alternative, note_key: note },
@@ -566,6 +622,18 @@ pub fn call(frags: &[crate::reads::Frag]) -> Result {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// allele balance: an even split is fine, 4 of 40 is not a heterozygous site of one genome
+    #[test]
+    fn balance_of_a_heterozygous_site() {
+        assert_eq!(balance(20, 20), 0);
+        assert!(balance(12, 21) < 30 && balance(21, 12) == balance(12, 21));
+        assert!(balance(4, 36) >= 30, "{}", balance(4, 36));
+        assert!(balance(1, 4) < 30 && balance(0, 0) == 0);
+        // exact value: P(X <= 1 | 10, 0.5) = 11/1024, two-sided 0.0215 -> Phred 17
+        assert_eq!(balance(1, 9), 17);
+        assert_eq!(balance(3, 3000), 99);
+    }
     use crate::align::Aln;
 
     /// a fragment with only the rare variant k covered
@@ -627,6 +695,19 @@ mod tests {
         assert_eq!(r.diplotype.call, "e4/e4");
         let r = call(&many(&[(Some(b'T'), None, 15), (None, Some(b'T'), 7), (None, Some(b'C'), 7)]));
         assert_eq!(r.diplotype.call, "e2/e3");
+    }
+
+    /// 4 of 40 fragments with the other allele: the model says heterozygous, the allele balance
+    /// says not one genome, and the result is uncertain with the reason; 16 of 40 is a call
+    #[test]
+    fn unequal_alleles_are_uncertain() {
+        let r = call(&many(&[(Some(b'T'), Some(b'C'), 36), (Some(b'C'), Some(b'C'), 4)]));
+        assert_eq!((r.diplotype.call.as_str(), r.diplotype.note_key), ("uncertain", "allele_imbalance"));
+        assert_eq!(r.sites[0].genotype, "uncertain");
+        assert!(r.sites[0].balance.unwrap() >= 30 && r.sites[1].balance.is_none() && r.sites[1].genotype == "C/C");
+        let r = call(&many(&[(Some(b'T'), Some(b'C'), 24), (Some(b'C'), Some(b'C'), 16)]));
+        assert_eq!((r.diplotype.call.as_str(), r.diplotype.note_key), ("e3/e4", "phase_not_needed"));
+        assert!(r.sites[0].balance.unwrap() < 30);
     }
 
     #[test]

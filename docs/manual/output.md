@@ -21,14 +21,14 @@ absent.
 | `sample`, `input`, `assembly` | name from the prefix, input files, `GRCh38`, `GRCh37` or `none (FASTQ)` |
 | `fragments_seen`, `reads_seen` | fragments and reads read from the input |
 | `apoe` | `call`, `best`, `quality`, `alternative` (the other diplotype of a double heterozygote), `note_key` |
-| `sites` | per site `id`, `pos_grch38`, `ref_base`, `alt_base`, `genotype`, `best`, `pl` (Phred likelihoods of ref/ref, ref/alt, alt/alt), `gq`, `depth`, `ref_count`, `alt_count`, `other_count`, `mate_conflicts`, `low_quality`, `mean_qual` |
+| `sites` | per site `id`, `pos_grch38`, `ref_base`, `alt_base`, `genotype`, `best`, `pl` (Phred likelihoods of ref/ref, ref/alt, alt/alt), `gq`, `depth`, `ref_count`, `alt_count`, `other_count`, `mate_conflicts`, `low_quality`, `mean_qual`; for a heterozygous best genotype also `balance` (Phred of the allele balance, see [method](method.md)) |
 | `rare_variants` | per rare variant `id`, `name` (as in the literature, numbering of the mature protein), `change` (HGVS on NM_000041.4), `pos_grch38`, `ref_base`, `alt_base`, `status`, `best` (most likely genotype), `gq`, `pl`, `depth`, `ref_count`, `alt_count`, `other_count`; absent with `APOE_RARE=0` |
 | `phase` | `tt`, `tc`, `cc`, `ct`, `other` (fragments over both sites), `read_lod` (log10 likelihood ratio of T-T/C-C against T-C/C-T), `quality`, `decided_by` |
 | `fragments` | `fragments` on the window, `duplicates`, `kept` |
 | `seconds` | run time |
 
 `note_key` is one of `phase_not_needed`, `phase_from_reads`, `phase_from_reads_and_population`, `phase_from_population`, `no_reads`,
-`low_genotype_quality`, `low_phase_quality`.
+`low_genotype_quality`, `low_phase_quality`, `allele_imbalance`.
 
 `status` of a rare variant is `found` (at least 2 fragments carry it and a genotype without it is
 excluded at the quality threshold; `best` says heterozygous or homozygous), `not_found` (the reads

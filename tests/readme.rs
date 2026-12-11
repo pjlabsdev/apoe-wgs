@@ -23,7 +23,7 @@ fn readme_table_matches_results() {
         assert_eq!(c[1..].to_vec(), want.iter().map(|s| s.as_str()).collect::<Vec<_>>(), "README row {}", c[0]);
         rows += 1;
     }
-    assert_eq!(rows, 6, "README validation table");
+    assert_eq!(rows, 10, "README validation tables (six sets and four mixes)");
 }
 
 /// the stress-test table (thinned copies) shows validation/results/replicates.txt at the default quality

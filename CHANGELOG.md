@@ -58,6 +58,19 @@ First version.
   30x/15x/10x/5x 708/704/683/529, the rest uncertain, one carrier at 10x reported as not found
   (12 reads, none with the variant); no variant wrongly found at 2 792 sites of non-carriers at
   any depth. The ε diplotypes and every earlier result file are unchanged.
+- Allele balance (`APOE_BALANCE=0`: as before): a heterozygous best genotype whose two alleles
+  are split too unequally for one diploid genome (two-sided binomial probability below 0.1 %,
+  Phred at least `APOE_MIN_GQ`) makes the genotype and the diplotype uncertain with the new note
+  `allele_imbalance`; a rare variant is then not `found`. New field `balance` per heterozygous
+  site in `PREFIX.json`. Reason: on 222 genomes with 2/5/10/20 % read pairs of another genome
+  (`validation/scripts/mix_set.sh`, `validation/results/mix`) the version before made 0/1/8/35
+  certain wrong calls (bcftools 0/1/1/17), now 0/0/1/2, with the same 221/218/196/161 right. No
+  change on any other set: 30x 280 of 280, thinned 222/209/92 right, 17 760 thinned copies at
+  quality 30 the same certain and wrong calls. On the 1 277 trio genomes one certain call became
+  uncertain (HG02887, alleles split 6 to 34 at both sites; `validation/results/trios.txt`), the
+  other 427 trios stay consistent.
+  `apoe-wgs-validate reps` now decides per quality as the program does (quality, reads at both
+  sites, allele balance); at quality 20 this makes 11 more copies uncertain.
 - Second unseen set (`apoe-wgs-validate trios`, `validation/results/trios-frozen-2.txt`, tag
   `unseen-frozen-2`, measured once): 428 parent-child trios of the 1000 Genomes 30x data, 1 277
   genomes in no other set, inheritance as truth. All 1 277 diplotypes certain, 428 of 428 trios

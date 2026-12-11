@@ -15,6 +15,7 @@
 | `APOE_JOINT` | on | `0`: the first model: each site called on its own, diplotype quality = the smallest of the two genotype qualities and the phase quality (see [method](method.md)) |
 | `APOE_EXACT` | on | `0`: reads that equal the window outside the two sites also go through the full alignment, as before; the result is the same, only slower |
 | `APOE_WINDOW_ONLY` | on | `0`: a BAM/CRAM is also scanned for unplaced reads at the end of the file, as before (no anchored read among them on five 30x genomes; costs the time to read them) |
+| `APOE_BALANCE` | on | `0`: a heterozygous genotype is not checked for its allele balance, as before (see [method](method.md)) |
 | `APOE_RARE` | on | `0`: the five rare APOE variants (see [method](method.md)) are not read and not reported; all files are then as before |
 | `APOE_BUILTIN_REF` | on | `0`: a CRAM needs its reference FASTA again; by default GRCh38 and GRCh37 decode with the [built-in reference](build-refpack.md), with the same reads or an error |
 | `APOE_IO_RETRIES` | 6 | retries of a failed read of a BAM/CRAM (waits 5, 10, 20 ... s) |

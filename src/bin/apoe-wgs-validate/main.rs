@@ -282,7 +282,13 @@ fn reps(a: &[String]) {
         *n.entry(d).or_default() += 1;
         let q: u32 = f[5].parse().unwrap_or_else(|_| die(&format!("{l}: quality")));
         for thr in [20u32, 30, 40, 50] {
-            let k = if f[3] == "uncertain" || q < thr { 2 } else if f[4] == t { 0 } else { 1 };
+            // as the program decides with APOE_MIN_GQ=thr: quality, reads at both sites, and the
+            // allele balance of a heterozygous best genotype (all from columns that do not depend
+            // on the threshold the copies were run with)
+            let num = |i: usize| f[i].parse::<u32>().unwrap_or(0);
+            let het = |g: &str| g.len() == 3 && g.as_bytes()[0] != g.as_bytes()[2];
+            let unbalanced = [(13, 16, 17), (20, 23, 24)].iter().any(|&(b, r, al)| het(f[b]) && apoewgs::call::balance(num(r), num(al)) >= thr);
+            let k = if q < thr || num(15) == 0 || num(22) == 0 || unbalanced { 2 } else if f[4] == t { 0 } else { 1 };
             c.entry((d, "apoe-wgs", thr)).or_default()[k] += 1;
             if k == 1 {
                 wrong.push(format!("apoe-wgs\t{}\t{}\tseed {}\tmin_quality {thr}\ttruth {t}\tcall {}\tquality {q}\trs429358 {} reads {} ref {} alt\trs7412 {} reads {} ref {} alt", order[d], f[0], f[2], f[4], f[15], f[16], f[17], f[22], f[23], f[24]));

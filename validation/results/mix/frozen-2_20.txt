@@ -1,0 +1,59 @@
+# apoe-wgs-validate eval hprc.tsv hprc.txt 20.apoe.jsonl.gz 20.bcftools.tsv.gz
+apoe-wgs	n 222	right 161	wrong 35	uncertain 26	uncertain_best_right 7	double_het 4	double_het_right 4	phase_from_reads 4
+bcftools	n 222	right 205	wrong 17	uncertain 0	double_het 4	double_het_right 4
+site	rs429358	apoe-wgs	right 186	wrong 23	uncertain 13
+site	rs429358	bcftools	right 210	wrong 12	uncertain 0
+site	rs7412	apoe-wgs	right 196	wrong 19	uncertain 7
+site	rs7412	bcftools	right 217	wrong 5	uncertain 0
+wrong	apoe-wgs HG00232 truth e3/e3 call e3/e4
+wrong	apoe-wgs HG00329 truth e4/e4 call e3/e4
+wrong	bcftools HG00329 truth e4/e4 call e3/e4
+wrong	apoe-wgs HG00558 truth e3/e3 call e3/e4
+wrong	bcftools HG00558 truth e3/e3 call e3/e4
+wrong	apoe-wgs HG00597 truth e3/e3 call e3/e4
+wrong	bcftools HG00597 truth e3/e3 call e3/e4
+wrong	apoe-wgs HG00609 truth e3/e3 call e3/e4
+wrong	apoe-wgs HG00658 truth e3/e3 call e3/e4
+wrong	apoe-wgs HG00738 truth e2/e3 call e1/e3
+wrong	bcftools HG00738 truth e2/e3 call e2/e4
+wrong	apoe-wgs HG01074 truth e3/e3 call e2/e3
+wrong	apoe-wgs HG01258 truth e3/e3 call e3/e4
+wrong	apoe-wgs HG01346 truth e3/e4 call e2/e4
+wrong	bcftools HG01346 truth e3/e4 call e2/e4
+wrong	apoe-wgs HG01884 truth e4/e4 call e3/e4
+wrong	bcftools HG01884 truth e4/e4 call e3/e4
+wrong	apoe-wgs HG01934 truth e3/e3 call e2/e3
+wrong	apoe-wgs HG01978 truth e3/e3 call e2/e3
+wrong	apoe-wgs HG02071 truth e2/e2 call e2/e3
+wrong	bcftools HG02071 truth e2/e2 call e2/e3
+wrong	apoe-wgs HG02273 truth e3/e3 call e3/e4
+wrong	bcftools HG02273 truth e3/e3 call e3/e4
+wrong	apoe-wgs HG02514 truth e3/e4 call e2/e4
+wrong	apoe-wgs HG02523 truth e3/e3 call e3/e4
+wrong	apoe-wgs HG02602 truth e4/e4 call e3/e4
+wrong	bcftools HG02602 truth e4/e4 call e3/e4
+wrong	apoe-wgs HG02738 truth e3/e3 call e3/e4
+wrong	bcftools HG02738 truth e3/e3 call e3/e4
+wrong	apoe-wgs HG02818 truth e3/e3 call e3/e4
+wrong	bcftools HG02818 truth e3/e3 call e3/e4
+wrong	bcftools HG02984 truth e4/e4 call e3/e4
+wrong	apoe-wgs HG03041 truth e3/e4 call e2/e4
+wrong	bcftools HG03041 truth e3/e4 call e2/e4
+wrong	apoe-wgs HG03239 truth e3/e3 call e3/e4
+wrong	apoe-wgs HG03583 truth e3/e3 call e2/e3
+wrong	apoe-wgs HG03804 truth e2/e3 call e2/e4
+wrong	apoe-wgs HG04199 truth e3/e3 call e2/e3
+wrong	apoe-wgs NA18747 truth e3/e3 call e3/e4
+wrong	apoe-wgs NA18944 truth e3/e4 call e1/e3
+wrong	apoe-wgs NA18948 truth e3/e3 call e2/e3
+wrong	bcftools NA18948 truth e3/e3 call e2/e3
+wrong	apoe-wgs NA18970 truth e3/e3 call e3/e4
+wrong	apoe-wgs NA18971 truth e3/e3 call e2/e3
+wrong	apoe-wgs NA18983 truth e3/e3 call e2/e3
+wrong	apoe-wgs NA19240 truth e3/e3 call e2/e3
+wrong	bcftools NA19240 truth e3/e3 call e2/e3
+wrong	bcftools NA20346 truth e2/e3 call e2/e4
+wrong	apoe-wgs NA20752 truth e3/e3 call e3/e4
+wrong	bcftools NA20752 truth e3/e3 call e3/e4
+wrong	apoe-wgs NA20762 truth e3/e3 call e2/e3
+wrong	apoe-wgs NA21110 truth e3/e3 call e3/e4
