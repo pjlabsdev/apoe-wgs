@@ -64,6 +64,9 @@ th{font-weight:500;text-align:left;color:var(--soft-fg);font-size:11px;letter-sp
 td{border-bottom:1px solid var(--hair);padding:11px 12px 11px 0;vertical-align:top}
 tr:last-child td{border-bottom:0}
 td.g{font-weight:500;white-space:nowrap}
+table.mx td,table.mx th{text-align:center;padding:10px 8px}table.mx th{text-transform:none;font-size:12px}table.mx td:first-child,table.mx th:first-child{text-align:left}
+table.mx td.hit{outline:2px solid var(--acc);outline-offset:-3px;border-radius:6px}table.mx td.hit.unc{outline-style:dashed}
+table.mx .dx{display:block;color:var(--soft-fg)}table.mx .dx.on{color:var(--fg);font-weight:500}table.mx2{margin-top:18px;border-top:1px solid var(--line)}table.mx small{display:block;font-size:11px;font-weight:400;color:var(--soft-fg)}
 td.n,th.n{text-align:right;white-space:nowrap}.panel+.panel{margin-top:12px}th:last-child,td:last-child{padding-right:0}
 tr.absent td{color:var(--soft-fg)}tr.absent td.g{font-weight:400}
 .copies{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(19em,100%),1fr));gap:6px 28px}
@@ -290,6 +293,20 @@ fn fig_phase(rep: &Value, de: bool) -> String {
 }
 
 /// base qualities of the reads at one site, by allele: dots at (quality, count)
+/// quartiles by linear interpolation and whiskers after Tukey: [low whisker, q1, median, q3, high whisker]
+fn tukey(v: &[f64]) -> [f64; 5] {
+    let q = |p: f64| {
+        let r = p * (v.len() - 1) as f64;
+        let (i, f) = (r.floor() as usize, r - r.floor());
+        if i + 1 < v.len() { v[i] + f * (v[i + 1] - v[i]) } else { v[i] }
+    };
+    let (q1, md, q3) = (q(0.25), q(0.5), q(0.75));
+    let iqr = q3 - q1;
+    let lo = v.iter().cloned().find(|x| *x >= q1 - 1.5 * iqr).unwrap();
+    let hi = v.iter().rev().cloned().find(|x| *x <= q3 + 1.5 * iqr).unwrap();
+    [lo, q1, md, q3, hi]
+}
+
 fn fig_quals(q: &Value, rep_site: &Value, de: bool) -> String {
     let t = |d: &'static str, e: &'static str| if de { d } else { e };
     let rows: Vec<Vec<f64>> = q["by_quality"].as_array().map(|a| a.iter().map(|r| r.as_array().map(|x| x.iter().map(num).collect()).unwrap_or_default()).collect()).unwrap_or_default();
@@ -298,7 +315,25 @@ fn fig_quals(q: &Value, rep_site: &Value, de: bool) -> String {
     let (l, wd, y0, h) = (64.0, 800.0, 170.0, 140.0);
     let x = |v: f64| l + v.min(qmax) / qmax * wd;
     let y = |v: f64| y0 - v / top * h;
-    let mut o = String::from("<svg viewBox=\"0 0 900 220\" role=\"img\">");
+    // box plots after Tukey per allele below the axis, same x scale (one box per allele with reads)
+    let alleles: Vec<(usize, &str, &str)> = [(1usize, "vr", "--f4"), (2, "va", "--acc")].into_iter().filter(|(k, _, _)| rows.iter().any(|r| r[*k] > 0.0)).map(|(k, c, v)| (k, c, v)).collect();
+    let hh = 226.0 + 26.0 * alleles.len() as f64;
+    let mut o = format!("<svg viewBox=\"0 0 900 {hh:.0}\" role=\"img\">");
+    for (i, (k, cls, var)) in alleles.iter().enumerate() {
+        let mut v: Vec<f64> = rows.iter().flat_map(|r| std::iter::repeat(r[0]).take(r[*k] as usize)).collect();
+        v.sort_by(|a, b| a.total_cmp(b));
+        let [lo, q1, md, q3, hi] = tukey(&v);
+        let cy = 236.0 + 26.0 * i as f64;
+        let st = format!("stroke:var({var});stroke-width:1.6");
+        o.push_str(&format!("<text class=\"ax\" x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"end\">n = {}</text>", l - 6.0, cy + 4.0, v.len()));
+        o.push_str(&format!("<line style=\"{st}\" x1=\"{:.1}\" y1=\"{cy}\" x2=\"{:.1}\" y2=\"{cy}\"/><line style=\"{st}\" x1=\"{:.1}\" y1=\"{cy}\" x2=\"{:.1}\" y2=\"{cy}\"/>", x(lo), x(q1), x(q3), x(hi)));
+        o.push_str(&format!("<line style=\"{st}\" x1=\"{0:.1}\" y1=\"{1}\" x2=\"{0:.1}\" y2=\"{2}\"/><line style=\"{st}\" x1=\"{3:.1}\" y1=\"{1}\" x2=\"{3:.1}\" y2=\"{2}\"/>", x(lo), cy - 5.0, cy + 5.0, x(hi)));
+        o.push_str(&format!("<rect class=\"{cls}\" style=\"{st};fill-opacity:.35\" x=\"{:.1}\" y=\"{:.1}\" width=\"{:.1}\" height=\"14\"/>", x(q1), cy - 7.0, (x(q3) - x(q1)).max(2.0)));
+        o.push_str(&format!("<line class=\"fw\" x1=\"{0:.1}\" y1=\"{1}\" x2=\"{0:.1}\" y2=\"{2}\"/>", x(md), cy - 7.0, cy + 7.0));
+        for p in v.iter().filter(|p| **p < lo || **p > hi) {
+            o.push_str(&format!("<circle class=\"{cls}\" cx=\"{:.1}\" cy=\"{cy}\" r=\"2.4\"/>", x(*p)));
+        }
+    }
     for v in ticks(top) {
         o.push_str(&format!("<line class=\"grid\" x1=\"{l}\" y1=\"{0:.1}\" x2=\"{1:.1}\" y2=\"{0:.1}\"/><text class=\"ax\" x=\"{2:.1}\" y=\"{3:.1}\" text-anchor=\"end\">{v}</text>", y(v), l + wd, l - 6.0, y(v) + 4.0));
     }
@@ -422,6 +457,7 @@ fn one(rep: &Value, part: &Value, det: &Value, log: &[Value], de: bool) -> Strin
         ph["decided_by"] == "population",
         match ph["decided_by"].as_str() {
             Some("reads") => t("aus Reads", "from reads").into(),
+            Some("reads_and_population") => t("Reads + Häufigkeit", "reads + frequency").into(),
             Some(_) => t("Häufigkeit", "frequency").into(),
             None => t("eindeutig", "unambiguous").into(),
         },
@@ -550,6 +586,54 @@ fn grid(head: &[String], rows: &[Vec<String>]) -> String {
 }
 
 /// the tab "Details": the measurements behind every result, the decisions of the run and its parameters
+/// "How the diplotype follows from the two sites": the four haplotypes, and the 3 x 3 matrix of
+/// the genotypes of rs429358 (rows) and rs7412 (columns) with the diplotype of each cell, its
+/// probability after the reads of this sample (details.json "posterior") and the cell of the
+/// result marked.
+fn matrix(rep: &Value, det: &Value, de: bool) -> String {
+    let t = |d: &'static str, e: &'static str| if de { d } else { e };
+    let eps = |s: &str| s.replace('e', "ε");
+    let post: Vec<(String, f64)> = det["posterior"].as_array().map(|a| a.as_slice()).unwrap_or(&[]).iter().map(|x| (val(&x["diplotype"]), num(&x["probability"]))).collect();
+    let p_of = |d: &str| post.iter().find(|x| x.0 == d).map(|x| x.1);
+    let pct = |p: f64| {
+        let s = if p >= 0.9995 { "> 99.9 %".to_string() } else if p < 0.0005 { "< 0.1 %".to_string() } else { format!("{:.1} %", 100.0 * p) };
+        if de { s.replace('.', ",") } else { s }
+    };
+    let best = val(&rep["apoe"]["best"]);
+    let called = rep["apoe"]["call"] != "uncertain";
+    let mut o = format!("<h2>{}</h2>\n<div class=\"panel\"><table class=\"mx\"><thead><tr><th>{}</th><th>ε2</th><th>ε3</th><th>ε4</th><th>ε1 ({})</th></tr></thead><tbody>", t("Wie der Diplotyp entsteht", "How the diplotype follows"), t("Haplotyp (ein Chromosom)", "Haplotype (one chromosome)"), t("selten", "rare"));
+    o.push_str(&format!("<tr><td>rs429358 ({})</td><td>T (Cys)</td><td>T (Cys)</td><td>C (Arg)</td><td>C (Arg)</td></tr>", t("Aminosäure 112", "amino acid 112")));
+    o.push_str(&format!("<tr><td>rs7412 ({})</td><td>T (Cys)</td><td>C (Arg)</td><td>C (Arg)</td><td>T (Cys)</td></tr></tbody></table>", t("Aminosäure 158", "amino acid 158")));
+    // rows: C alleles at rs429358 (0, 1, 2), columns: T alleles at rs7412 (0, 1, 2)
+    let cells: [[&[&str]; 3]; 3] = [[&["e3/e3"], &["e2/e3"], &["e2/e2"]], [&["e3/e4"], &["e2/e4", "e1/e3"], &["e1/e2"]], [&["e4/e4"], &["e1/e4"], &["e1/e1"]]];
+    o.push_str(&format!("<table class=\"mx mx2\"><thead><tr><th>rs429358 \\ rs7412</th><th>C/C</th><th>C/T</th><th>T/T</th></tr></thead><tbody>"));
+    for (i, row) in cells.iter().enumerate() {
+        o.push_str(&format!("<tr><td class=\"g\">{}</td>", ["T/T", "T/C", "C/C"][i]));
+        for cell in row {
+            let hit = cell.contains(&best.as_str());
+            let parts: Vec<String> = cell
+                .iter()
+                .map(|d| {
+                    let p = p_of(d).map(|p| format!(" <small>{}</small>", pct(p))).unwrap_or_default();
+                    let mark = *d == best;
+                    format!("<span class=\"{}\">{}{p}</span>", if mark { "dx on" } else { "dx" }, eps(d))
+                })
+                .collect();
+            o.push_str(&format!("<td class=\"{}\">{}</td>", if hit { if called { "hit" } else { "hit unc" } } else { "" }, parts.join("")));
+        }
+        o.push_str("</tr>");
+    }
+    o.push_str("</tbody></table>");
+    o.push_str(&format!(
+        "<p class=\"note\">{}</p></div>\n",
+        t(
+            "Zeilen: Genotyp an rs429358, Spalten: Genotyp an rs7412. Jede Zelle nennt den Diplotyp, der aus den beiden Genotypen folgt, und die Wahrscheinlichkeit dieses Diplotyps nach den Reads dieser Probe. Umrandet ist das Ergebnis (gestrichelt: unsicher). Sind beide Stellen heterozygot, gibt es zwei Möglichkeiten: ε2/ε4 (die beiden Varianten liegen auf verschiedenen Chromosomen) oder ε1/ε3 (auf demselben); Fragmente über beide Stellen entscheiden das. Alle Zellen mit ε1 sind sehr selten.",
+            "Rows: genotype at rs429358, columns: genotype at rs7412. Each cell names the diplotype that follows from the two genotypes and the probability of this diplotype after the reads of this sample. The result is outlined (dashed: uncertain). When both sites are heterozygous there are two possibilities: ε2/ε4 (the two variants lie on different chromosomes) or ε1/ε3 (on the same one); fragments over both sites decide this. All cells with ε1 are very rare."
+        )
+    ));
+    o
+}
+
 fn details_tab(rep: &Value, det: &Value, log: &[Value], de: bool) -> String {
     let t = |d: &'static str, e: &'static str| if de { d } else { e };
     let empty = vec![];
@@ -559,6 +643,7 @@ fn details_tab(rep: &Value, det: &Value, log: &[Value], de: bool) -> String {
         let head: Vec<String> = head.iter().map(|h| h.to_string()).collect();
         o.push_str(&grid(&head, &rows));
     };
+    o.push_str(&matrix(rep, det, de));
     o.push_str(&format!("<h2>{}</h2>\n", t("Messwerte je Stelle", "Measurements per site")));
     let sites = list(&rep["sites"]);
     table(
@@ -583,8 +668,8 @@ fn details_tab(rep: &Value, det: &Value, log: &[Value], de: bool) -> String {
     o.push_str(&format!(
         "<p class=\"note\">{}</p>\n",
         t(
-            "PL: Phred-skalierte Wahrscheinlichkeiten der Genotypen Referenz/Referenz, Referenz/Variante, Variante/Variante (der wahrscheinlichste = 0). GQ: Abstand zum zweitbesten, höchstens 99; ab 20 gilt der Genotyp als sicher.",
-            "PL: Phred-scaled likelihoods of the genotypes reference/reference, reference/variant, variant/variant (the most likely = 0). GQ: distance to the second best, at most 99; from 20 the genotype counts as certain."
+            "PL: Phred-skalierte Wahrscheinlichkeiten der Genotypen Referenz/Referenz, Referenz/Variante, Variante/Variante (der wahrscheinlichste = 0). GQ: Qualität des Genotyps aus allen Reads beider Stellen und den Haplotyp-Häufigkeiten (Phred der Wahrscheinlichkeit, dass er falsch ist), höchstens 99; unter der nötigen Qualität (Vorgabe 30, APOE_MIN_GQ) gilt er als unsicher.",
+            "PL: Phred-scaled likelihoods of the genotypes reference/reference, reference/variant, variant/variant (the most likely = 0). GQ: quality of the genotype from all reads of both sites and the haplotype frequencies (Phred of the probability that it is wrong), at most 99; below the quality needed (default 30, APOE_MIN_GQ) it counts as uncertain."
         )
     ));
     for (i, q) in list(&det["qualities"]).iter().enumerate() {
@@ -597,8 +682,8 @@ fn details_tab(rep: &Value, det: &Value, log: &[Value], de: bool) -> String {
             t("Variante", "variant"),
             t("andere Base", "other base"),
             t(
-                "Zahl der Reads je Basenqualität an der Stelle (nur verwendete Basen, ab der gestrichelten Linie bei 13). Liegen die Qualitäten beider Allele gleich, ist keines durch Lesefehler entstanden.",
-                "Number of reads per base quality at the site (used bases only, from the dashed line at 13). When both alleles show the same qualities, neither comes from read errors."
+                "Zahl der Reads je Basenqualität an der Stelle (nur verwendete Basen, ab der gestrichelten Linie bei 13). Darunter je Allel mit Reads ein Boxplot nach Tukey (Box 25 bis 75 %, Strich Median, Antennen bis 1,5 x Boxbreite, Punkte darüber hinaus; n = Reads). Liegen die Qualitäten beider Allele gleich, ist keines durch Lesefehler entstanden.",
+                "Number of reads per base quality at the site (used bases only, from the dashed line at 13). Below, a box plot after Tukey for each allele with reads (box 25 to 75 %, bar median, whiskers to 1.5 x the box width, dots beyond; n = reads). When both alleles show the same qualities, neither comes from read errors."
             )
         ));
     }

@@ -125,38 +125,74 @@ fn fig_schema() -> String {
     svg(1260.0, h, &o)
 }
 
-/// figure 2: diplotype calls by sequencing depth, apoe-wgs and bcftools on the same reads:
-/// right, uncertain and wrong as stacked bars over the 222 HPRC genomes
-fn fig_calls(rows: &[(String, [[u64; 3]; 2])], n: u64) -> String {
-    let (w, top, rh, x0, pw) = (530.0, 30.0, 50.0, 70.0, 460.0);
+/// validation/results/replicates.txt (`apoe-wgs-validate reps`):
+/// (depth, tool, threshold) -> [right, wrong, uncertain]
+struct Reps(HashMap<(String, String, u32), [u64; 3]>);
+
+impl Reps {
+    fn load(path: &str) -> Reps {
+        let mut m = HashMap::new();
+        for l in read(path).lines() {
+            let c: Vec<&str> = l.split('\t').collect();
+            if c.len() < 7 || !(c[1] == "apoe-wgs" || c[1] == "bcftools") {
+                continue;
+            }
+            let v = |x: &str| -> u64 { x.rsplit_once(' ').unwrap().1.parse().unwrap() };
+            m.insert((c[0].to_string(), c[1].to_string(), v(c[2]) as u32), [v(c[4]), v(c[5]), v(c[6])]);
+        }
+        Reps(m)
+    }
+    fn g(&self, depth: &str, tool: &str, thr: u32) -> [u64; 3] {
+        *self.0.get(&(depth.to_string(), tool.to_string(), thr)).unwrap_or_else(|| panic!("no replicates for {depth} {tool} {thr}"))
+    }
+}
+
+/// 1234 -> "1 234" (thin space is not in the font: a normal space)
+fn thousands(n: u64) -> String {
+    let s = n.to_string();
+    let mut o = String::new();
+    for (i, c) in s.chars().enumerate() {
+        if i > 0 && (s.len() - i) % 3 == 0 {
+            o.push(' ');
+        }
+        o.push(c);
+    }
+    o
+}
+
+/// figure 2: diplotype calls on the thinned replicates by depth: right, uncertain and wrong as
+/// stacked bars over the n replicates, one bar per tool or filter (name, colour, counts)
+fn fig_calls(rows: &[(String, Vec<(String, &'static str, [u64; 3])>)], n: u64) -> String {
+    let (top, x0, pw) = (30.0, 70.0, 420.0);
+    let bars = rows[0].1.len() as f64;
+    let rh = 20.0 * bars + 12.0;
     let yb = top + rh * rows.len() as f64;
     let h = yb + 66.0;
     let x = |v: f64| x0 + v / n as f64 * pw;
     let mut o = vec![];
-    // x axis: line, ticks at 0, 50, ... and n, title with unit
+    // x axis: line, ticks at round values, title with unit
     o.push(line(x0, yb, x0 + pw, yb, INK, 0.8));
     let mut t = 0u64;
     while t <= n {
         o.push(line(x(t as f64), yb, x(t as f64), yb + 4.0, INK, 0.8));
-        o.push(text(x(t as f64), yb + 16.0, &t.to_string(), 11.0, "middle", SUB, 400));
-        t += 50;
+        o.push(text(x(t as f64), yb + 16.0, &thousands(t), 11.0, "middle", SUB, 400));
+        t += 1000;
     }
-    o.push(text(x0 + pw / 2.0, yb + 32.0, &format!("genomes (n = {n} at every depth)"), 11.0, "middle", SUB, 400));
+    o.push(text(x0 + pw / 2.0, yb + 32.0, &format!("thinned read sets (n = {} at every depth)", thousands(n)), 11.0, "middle", SUB, 400));
     for (i, (lab, tools)) in rows.iter().enumerate() {
         let y = top + rh * i as f64;
-        o.push(text(x0 - 10.0, y + 20.0, lab, 12.0, "end", INK, 500));
-        for (k, (name, c)) in [("apoe-wgs", GOLD), ("bcftools", GREY)].iter().enumerate() {
-            let [r, u, wr] = tools[k];
+        o.push(text(x0 - 10.0, y + 10.0 * bars + 4.0, lab, 12.0, "end", INK, 500));
+        for (k, (name, c, [r, wr, u])) in tools.iter().enumerate() {
             let yy = y + 2.0 + k as f64 * 20.0;
-            o.push(rect(x0, yy, x(r as f64) - x0, 14.0, c));
-            // uncertain: white with outline, wrong: black
-            if u > 0 {
-                o.push(format!(r##"<rect x="{:.1}" y="{yy:.1}" width="{:.1}" height="14" fill="#FFFFFF" stroke="{c}" stroke-width="1"/>"##, x(r as f64), x((r + u) as f64) - x(r as f64)));
+            o.push(rect(x0, yy, x(*r as f64) - x0, 14.0, c));
+            // uncertain: white with outline, wrong: black (at least 1.5 units wide to stay visible)
+            if *u > 0 {
+                o.push(format!(r##"<rect x="{:.1}" y="{yy:.1}" width="{:.1}" height="14" fill="#FFFFFF" stroke="{c}" stroke-width="1"/>"##, x(*r as f64), x((r + u) as f64) - x(*r as f64)));
             }
-            if wr > 0 {
+            if *wr > 0 {
                 o.push(rect(x((r + u) as f64), yy, (x((r + u + wr) as f64) - x((r + u) as f64)).max(1.5), 14.0, INK));
             }
-            o.push(text(x0 + pw + 8.0, yy + 11.5, &format!("{name}: {r} right, {u} uncertain, {wr} wrong"), 11.0, "start", SUB, 400));
+            o.push(text(x0 + pw + 8.0, yy + 11.5, &format!("{name}: {} right, {} uncertain, {} wrong", thousands(*r), thousands(*u), thousands(*wr)), 11.0, "start", SUB, 400));
         }
     }
     let ly = h - 8.0;
@@ -168,7 +204,7 @@ fn fig_calls(rows: &[(String, [[u64; 3]; 2])], n: u64) -> String {
     o.push(text(x0 + 314.0, ly, "uncertain", 11.0, "start", INK, 400));
     o.push(rect(x0 + 410.0, ly - 9.0, 10.0, 9.0, INK));
     o.push(text(x0 + 424.0, ly, "wrong", 11.0, "start", INK, 400));
-    svg(w + 310.0, h, &o)
+    svg(x0 + pw + 400.0, h, &o)
 }
 
 /// quartiles by linear interpolation, whiskers (Tukey): [low whisker, q1, median, q3, high whisker]
@@ -248,6 +284,41 @@ fn table(sets: &[(&str, &str, &Res)]) -> String {
         }
     }
     format!("table(columns: 7, align: (left, right, right, right, right, right, right), {})", c.join(", "))
+}
+
+const DEPTHS: [&str; 4] = ["15x", "10x", "5x", "3x"];
+
+/// table 2: thinned replicates, per depth: apoe-wgs at the needed quality, bcftools as called and
+/// with at least 8 and 10 reads at both sites
+fn rep_table(reps: &Reps, minq: u32) -> String {
+    let mut c: Vec<String> = ["Depth", "Tool, filter", "Certain", "of them wrong", "Uncertain"].iter().map(|s| format!("[*{s}*]")).collect();
+    for d in DEPTHS {
+        for (i, (name, tool, thr)) in [(format!("apoe-wgs, quality {minq}"), "apoe-wgs", minq), ("bcftools, as called".to_string(), "bcftools", 1), ("bcftools, 8 reads".to_string(), "bcftools", 8), ("bcftools, 10 reads".to_string(), "bcftools", 10)].iter().enumerate() {
+            let [r, w, u] = reps.g(d, tool, *thr);
+            let dl = d.replace('x', "×");
+            c.push(cell(if i == 0 { &dl } else { "" }));
+            c.push(cell(name));
+            c.push(cell(&thousands(r + w)));
+            c.push(cell(&thousands(w)));
+            c.push(cell(&thousands(u)));
+        }
+    }
+    format!("table(columns: 5, align: (left, left, right, right, right), {})", c.join(", "))
+}
+
+/// table 3: simulated double heterozygotes by depth and phase
+fn sim_table(sim: &[(String, Res, Res)]) -> String {
+    let mut c: Vec<String> = ["Depth", "Phase", "Genomes", "Right", "Wrong", "Uncertain", "bcftools right"].iter().map(|s| format!("[*{s}*]")).collect();
+    for (d, a, b) in sim {
+        for (i, (ph, r)) in [("e2/e4", a), ("e1/e3", b)].iter().enumerate() {
+            c.push(cell(if i == 0 { d } else { "" }));
+            c.push(cell(ph));
+            for (t, k) in [("apoe-wgs", "n"), ("apoe-wgs", "right"), ("apoe-wgs", "wrong"), ("apoe-wgs", "uncertain"), ("bcftools", "right")] {
+                c.push(cell(&r.g(t, k).to_string()));
+            }
+        }
+    }
+    format!("table(columns: 7, align: (left, left, right, right, right, right, right), {})", c.join(", "))
 }
 
 /// [@a, @b] -> [1, 2] in order of first citation; the numbered list replaces «refs»
@@ -351,9 +422,10 @@ pub fn main(a: &[&str]) {
             put(&format!("{p}_b_{k}"), r.g("bcftools", k).to_string());
         }
     }
-    let certain: u64 = [&dev, &chk, &uns, &d15, &d10, &d5].iter().map(|r| r.g("apoe-wgs", "right") + r.g("apoe-wgs", "wrong")).sum();
-    let wrong: u64 = [&dev, &chk, &uns, &d15, &d10, &d5].iter().map(|r| r.g("apoe-wgs", "wrong")).sum();
-    assert_eq!(wrong, 0, "the text says that no certain call was wrong");
+    let _ = (&d15, &d10, &d5);
+    let certain: u64 = [&dev, &chk, &uns].iter().map(|r| r.g("apoe-wgs", "right") + r.g("apoe-wgs", "wrong")).sum();
+    let wrong: u64 = [&dev, &chk, &uns].iter().map(|r| r.g("apoe-wgs", "wrong") + r.g("apoe-wgs", "uncertain")).sum();
+    assert_eq!(wrong, 0, "the text says that all diplotypes at 30x were right and certain");
     put("certain", certain.to_string());
     let bwrong: u64 = [&d15, &d10, &d5].iter().map(|r| r.g("bcftools", "wrong")).sum();
     put("b_wrong_low", bwrong.to_string());
@@ -374,24 +446,68 @@ pub fn main(a: &[&str]) {
         "The run time on a whole 30× genome is measured on the reference computer before the release; it is not part of this draft.".to_string()
     };
     put("timing_par", timing);
-    let rows = [("Development (30×)", "dev", &dev), ("Check (30×)", "check", &chk), ("Unseen (30×)", "unseen", &uns), ("15×", "depth15", &d15), ("10×", "depth10", &d10), ("5×", "depth5", &d5)];
+    // thinned replicates (validation/results/replicates.txt) at the quality the program needs
+    let minq = apoewgs::call::min_gq();
+    let reps = Reps::load(&format!("{res}/replicates.txt"));
+    put("minq", minq.to_string());
+    put("minq_pct", format!("{}", 100.0 * 10f64.powf(-(minq as f64) / 10.0)));
+    let pct = |a: u64, b: u64| if b == 0 { "0".to_string() } else { format!("{:.2}", 100.0 * a as f64 / b as f64) };
+    let (mut all_c, mut all_w) = (0, 0);
+    for d in DEPTHS {
+        let x = d.replace('x', "");
+        for (pre, tool, thr) in [("r", "apoe-wgs", minq), ("rb", "bcftools", 1), ("rb10", "bcftools", 10), ("rb8", "bcftools", 8)] {
+            let [r, w, u] = reps.g(d, tool, thr);
+            put(&format!("{pre}{x}_right"), thousands(r));
+            put(&format!("{pre}{x}_wrong"), thousands(w));
+            put(&format!("{pre}{x}_unc"), thousands(u));
+            put(&format!("{pre}{x}_certain"), thousands(r + w));
+            put(&format!("{pre}{x}_n"), thousands(r + w + u));
+            put(&format!("{pre}{x}_wrong_pct"), pct(w, r + w));
+            put(&format!("{pre}{x}_certain_pct"), format!("{:.1}", 100.0 * (r + w) as f64 / (r + w + u) as f64));
+            if pre == "r" {
+                all_c += r + w;
+                all_w += w;
+            }
+        }
+    }
+    put("rep_certain", thousands(all_c));
+    put("rep_wrong", thousands(all_w));
+    put("rep_n", thousands(DEPTHS.len() as u64 * reps.g("15x", "apoe-wgs", minq).iter().sum::<u64>()));
+    put("rep_table", rep_table(&reps, minq));
+    // simulated double heterozygotes (validation/results/sim/DEPTH_PHASE.txt)
+    let mut sim: Vec<(String, Res, Res)> = vec![];
+    for d in ["30x", "15x", "10x", "5x"] {
+        let (a, b) = (Res::load(&format!("{res}/sim/{d}_e2e4.txt")), Res::load(&format!("{res}/sim/{d}_e1e3.txt")));
+        for (ph, r) in [("e2e4", &a), ("e1e3", &b)] {
+            for k in ["n", "right", "wrong", "uncertain", "uncertain_best_right"] {
+                put(&format!("s{}_{ph}_{k}", d.replace('x', "")), r.g("apoe-wgs", k).to_string());
+            }
+            put(&format!("s{}_{ph}_b_right", d.replace('x', "")), r.g("bcftools", "right").to_string());
+        }
+        sim.push((d.replace('x', "×"), a, b));
+    }
+    let sim_wrong: u64 = sim.iter().map(|(_, a, b)| a.g("apoe-wgs", "wrong") + b.g("apoe-wgs", "wrong")).sum();
+    put("sim_wrong", sim_wrong.to_string());
+    put("sim_n", sim[0].1.g("apoe-wgs", "n").to_string());
+    put("sim_table", sim_table(&sim));
+    let rows = [("Development (30×)", "dev", &dev), ("Check (30×)", "check", &chk), ("Unseen (30×)", "unseen", &uns)];
     put("table", table(&rows.iter().map(|(a, b, c)| (*a, *b, *c)).collect::<Vec<_>>()));
     let src = cite(&fill(MAIN, &v));
     if let Some(p) = typ {
         std::fs::write(&p, &src).expect("write .typ");
     }
-    let n = dev.g("apoe-wgs", "n") + chk.g("apoe-wgs", "n");
-    let both = |r: &Res| [[r.g("apoe-wgs", "right"), r.g("apoe-wgs", "uncertain"), r.g("apoe-wgs", "wrong")], [r.g("bcftools", "right"), r.g("bcftools", "n") - r.g("bcftools", "right") - r.g("bcftools", "wrong"), r.g("bcftools", "wrong")]];
-    let sum = |a: [[u64; 3]; 2], b: [[u64; 3]; 2]| {
-        let mut c = a;
-        for t in 0..2 {
-            for k in 0..3 {
-                c[t][k] += b[t][k];
-            }
-        }
-        c
-    };
-    let calls = vec![("30×".to_string(), sum(both(&dev), both(&chk))), ("15×".into(), both(&d15)), ("10×".into(), both(&d10)), ("5×".into(), both(&d5))];
+    let rep_rows: Vec<(String, Vec<(String, &'static str, [u64; 3])>)> = DEPTHS
+        .iter()
+        .map(|d| {
+            (d.replace('x', "×"), vec![
+                ("apoe-wgs".to_string(), GOLD, reps.g(d, "apoe-wgs", minq)),
+                ("bcftools".to_string(), GREY, reps.g(d, "bcftools", 1)),
+                ("bcftools, 10 reads".to_string(), GREY, reps.g(d, "bcftools", 10)),
+            ])
+        })
+        .collect();
+    let n = reps.g("15x", "apoe-wgs", minq).iter().sum::<u64>();
+    let calls = rep_rows;
     let pts = |a: &str, b: &str| vec![format!("{res}/{a}"), format!("{res}/{b}")];
     let depths = vec![
         ("30×".to_string(), site_depths(&pts("dev_points.tsv", "check_points.tsv"))),

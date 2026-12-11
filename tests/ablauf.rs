@@ -155,7 +155,8 @@ fn names_match_code() {
     let call = std::fs::read_to_string(format!("{ROOT}/src/call.rs")).unwrap();
     assert!(call.contains("unwrap_or(13)") && p.contains("Qualität 13"));
     assert!(call.contains("const FRAG_ERR: f64 = 0.05;") && p.contains("Wahrscheinlichkeit 0,05"));
-    assert!(call.contains("const ALT_FREQ: [f64; 2] = [0.15, 0.08];") && p.contains("C 0,15, rs7412 T 0,08"));
+    assert!(call.contains(r#"("e1", b'C', b'T', 0.0003), ("e2", b'T', b'T', 0.0797), ("e3", b'T', b'C', 0.7703), ("e4", b'C', b'C', 0.1497)"#) && p.contains("ε1 0,03 %, ε2 7,97 %, ε3 77,03 %, ε4 14,97 %"));
+    assert!(call.contains("unwrap_or(if joint_on() { 30 } else { 20 })") && p.contains("unter 30 heißt er „unsicher“") && p.contains("Qualität unter 30: unsicher"));
 }
 
 /// every number with a data-v source ("file:line label:field") is the value in validation/results

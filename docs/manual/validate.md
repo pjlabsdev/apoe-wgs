@@ -9,6 +9,7 @@ apoe-wgs-validate truth-vcf PHASED.vcf.gz OUT.tsv
 apoe-wgs-validate truth-pileup DIR OUT.tsv
 apoe-wgs-validate eval TRUTH.tsv SAMPLES.txt APOE BCF OUT.txt [POINTS.tsv]
 apoe-wgs-validate collect SAMPLES.txt APOE_DIR BCF_DIR OUT_PREFIX
+apoe-wgs-validate reps TRUTH.tsv APOE_REPS.tsv.gz BCF_REPS.tsv.gz OUT.txt
 apoe-wgs-validate outside GENOME.fa OUT.txt.gz
 apoe-wgs-validate paper [OUT.pdf]          (build with --features paper)
 ```
@@ -27,6 +28,10 @@ apoe-wgs-validate paper [OUT.pdf]          (build with --features paper)
   as ε2/ε4, the usual convention.
 - `collect`: the results of one run as two gzip files for the repository; `seconds` is set to 0, so
   a rerun gives the same bytes.
+- `reps`: thinned copies of the same genomes (`validation/scripts/replicates.sh`; lines `sample`,
+  `fraction`, `seed`, then the columns of `PREFIX.tsv`, or of `bcftools query`). Per depth: right,
+  wrong and uncertain for apoe-wgs when a call needs quality 20, 30, 40 or 50, and for bcftools as
+  called and when both sites need at least 8 or 10 reads; every wrong call by name.
 - `outside`: the window positions whose 31-mer occurs elsewhere in the genome
   (`data/grch38_outside_offsets.txt.gz`).
 - `paper`: the report `docs/paper/apoe-wgs-report.pdf` from `validation/results`.

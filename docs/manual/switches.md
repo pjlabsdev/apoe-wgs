@@ -6,12 +6,15 @@
 | `APOE_MIN_SCORE` | 30 | smallest alignment score of a read on the window |
 | `APOE_FLANK` | 1 | aligned bases needed on each side of a site (`5`: the first version) |
 | `APOE_MIN_BQ` | 13 | smallest base quality used at a site |
-| `APOE_MIN_GQ` | 20 | genotype, phase and diplotype quality needed for a call |
+| `APOE_MIN_GQ` | 30 | diplotype, genotype and phase quality needed for a call (an error of at most 0.1 %); 20 was the first value and is the default with `APOE_JOINT=0` |
 | `APOE_DEDUP` | on | `0` keeps fragments with the same outer ends (duplicates) |
 | `APOE_PRIOR` | on | `0`: genotype quality with a flat prior instead of Hardy-Weinberg with the population allele frequencies |
 | `APOE_WGS_LANG` | from `LANG` | first language of the page PREFIX.html (`de` or `en`) |
 | `APOE_WGS_NO_UPDATE` | off | `1`: neither the start file nor the program (`apoe-wgs update`, check at the start of a run in a terminal) looks for a new release |
 | `APOE_TRACE` | none | subjects followed in the run log, as `--trace` |
+| `APOE_JOINT` | on | `0`: the first model: each site called on its own, diplotype quality = the smallest of the two genotype qualities and the phase quality (see [method](method.md)) |
+| `APOE_EXACT` | on | `0`: reads that equal the window outside the two sites also go through the full alignment, as before; the result is the same, only slower |
+| `APOE_WINDOW_ONLY` | on | `0`: a BAM/CRAM is also scanned for unplaced reads at the end of the file, as before (no anchored read among them on five 30x genomes; costs the time to read them) |
 | `APOE_BUILTIN_REF` | on | `0`: a CRAM needs its reference FASTA again; by default GRCh38 and GRCh37 decode with the [built-in reference](build-refpack.md), with the same reads or an error |
 | `APOE_IO_RETRIES` | 6 | retries of a failed read of a BAM/CRAM (waits 5, 10, 20 ... s) |
 | `APOE_TEST_IO_FAULT` | none | testing only: one I/O fault after N records |

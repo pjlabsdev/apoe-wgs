@@ -262,6 +262,80 @@ fn eval(a: &[String]) {
     }
 }
 
+/// `reps TRUTH.tsv APOE_REPS.tsv[.gz] BCF_REPS.tsv[.gz] OUT.txt`: thinned replicates (every genome
+/// thinned many times with different seeds, validation/scripts/replicates.sh) against the truth.
+/// For each depth: apoe-wgs calls that are certain at a smallest quality of 20, 30, 40 and 50, and
+/// bcftools as called and with a smallest read depth at both sites of 8 and 10. This measures how
+/// often a certain call is wrong, which a single thinning per genome cannot show.
+fn reps(a: &[String]) {
+    let tr = truth(&a[0]);
+    let label = |f: &str| match f { "45" => "15x", "30" => "10x", "15" => "5x", "10" => "3x", _ => die(&format!("unknown fraction {f}")) };
+    let order = ["15x", "10x", "5x", "3x"];
+    // (depth, tool, threshold) -> [right, wrong, uncertain]
+    let mut c: std::collections::BTreeMap<(usize, &str, u32), [u64; 3]> = Default::default();
+    let mut wrong: Vec<String> = vec![];
+    let mut n: std::collections::BTreeMap<usize, u64> = Default::default();
+    for l in read_text(&a[1]).lines().filter(|l| !l.starts_with("sample\t") && !l.is_empty()) {
+        let f: Vec<&str> = l.split('\t').collect();
+        let Some((_, _, t)) = tr.get(f[0]) else { die(&format!("{}: no truth", f[0])) };
+        let d = order.iter().position(|x| *x == label(f[1])).unwrap();
+        *n.entry(d).or_default() += 1;
+        let q: u32 = f[5].parse().unwrap_or_else(|_| die(&format!("{l}: quality")));
+        for thr in [20u32, 30, 40, 50] {
+            let k = if f[3] == "uncertain" || q < thr { 2 } else if f[4] == t { 0 } else { 1 };
+            c.entry((d, "apoe-wgs", thr)).or_default()[k] += 1;
+            if k == 1 {
+                wrong.push(format!("apoe-wgs\t{}\t{}\tseed {}\tmin_quality {thr}\ttruth {t}\tcall {}\tquality {q}\trs429358 {} reads {} ref {} alt\trs7412 {} reads {} ref {} alt", order[d], f[0], f[2], f[4], f[15], f[16], f[17], f[22], f[23], f[24]));
+            }
+        }
+    }
+    // bcftools: both sites of one replicate
+    let mut b: std::collections::BTreeMap<(String, String, String), [Option<(usize, u32)>; 2]> = Default::default();
+    for l in read_text(&a[2]).lines().filter(|l| !l.is_empty()) {
+        let f: Vec<&str> = l.split('\t').collect();
+        let k = match f[3] { "44908684" => 0, "44908822" => 1, _ => continue };
+        let e = b.entry((f[0].to_string(), f[1].to_string(), f[2].to_string())).or_default();
+        if !f[6].contains('.') {
+            let alt = f[6].split(['/', '|']).filter(|x| *x == "1").count();
+            let dp: u32 = f[8].split(',').filter_map(|x| x.parse::<u32>().ok()).sum();
+            e[k] = Some((alt, dp));
+        }
+    }
+    // every apoe-wgs replicate has a bcftools line, also when bcftools wrote nothing (no reads)
+    for l in read_text(&a[1]).lines().filter(|l| !l.starts_with("sample\t") && !l.is_empty()) {
+        let f: Vec<&str> = l.split('\t').collect();
+        b.entry((f[0].to_string(), f[1].to_string(), f[2].to_string())).or_default();
+    }
+    for ((s, fr, seed), g) in &b {
+        let Some((_, _, t)) = tr.get(s) else { die(&format!("{s}: no truth")) };
+        let d = order.iter().position(|x| *x == label(fr)).unwrap();
+        for thr in [1u32, 8, 10] {
+            let k = match g {
+                [Some((n1, d1)), Some((n2, d2))] if *d1 >= thr && *d2 >= thr => {
+                    let call = dip(*n1, *n2);
+                    if call != *t {
+                        wrong.push(format!("bcftools\t{}\t{s}\tseed {seed}\tmin_depth {thr}\ttruth {t}\tcall {call}\trs429358 {d1} reads\trs7412 {d2} reads", order[d]));
+                    }
+                    (call != *t) as usize
+                }
+                _ => 2,
+            };
+            c.entry((d, "bcftools", thr)).or_default()[k] += 1;
+        }
+    }
+    let mut o = format!("# apoe-wgs-validate reps {}\n", a[..3].iter().map(|x| std::path::Path::new(x).file_name().map(|f| f.to_string_lossy().into_owned()).unwrap_or_default()).collect::<Vec<_>>().join(" "));
+    for ((d, tool, thr), v) in &c {
+        let key = if *tool == "apoe-wgs" { "min_quality" } else { "min_depth" };
+        o += &format!("{}\t{tool}\t{key} {thr}\tn {}\tright {}\twrong {}\tuncertain {}\n", order[*d], v.iter().sum::<u64>(), v[0], v[1], v[2]);
+    }
+    wrong.sort();
+    for w in &wrong {
+        o += &format!("wrong\t{w}\n");
+    }
+    std::fs::write(&a[3], &o).unwrap_or_else(|e| die(&format!("{}: {e}", a[3])));
+    print!("{o}");
+}
+
 fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();
     match a.first().map(|s| s.as_str()) {
@@ -270,8 +344,9 @@ fn main() {
         Some("collect") if a.len() == 5 => collect(&a[1..]),
         Some("truth-vcf") if a.len() == 3 => truth_vcf(&a[1], &a[2]),
         Some("truth-pileup") if a.len() == 3 => truth_pileup(&a[1], &a[2]),
+        Some("reps") if a.len() == 5 => reps(&a[1..]),
         Some("paper") => paper::main(&a[1..].iter().map(|s| s.as_str()).collect::<Vec<_>>()),
-        _ => die("usage: apoe-wgs-validate outside GENOME.fa OUT.txt.gz | eval TRUTH.tsv SAMPLES.txt APOE BCF OUT.txt [POINTS.tsv] | collect SAMPLES.txt APOE_DIR BCF_DIR OUT_PREFIX | truth-vcf PHASED.vcf.gz OUT.tsv | truth-pileup DIR OUT.tsv"),
+        _ => die("usage: apoe-wgs-validate outside GENOME.fa OUT.txt.gz | eval TRUTH.tsv SAMPLES.txt APOE BCF OUT.txt [POINTS.tsv] | collect SAMPLES.txt APOE_DIR BCF_DIR OUT_PREFIX | truth-vcf PHASED.vcf.gz OUT.tsv | truth-pileup DIR OUT.tsv | reps TRUTH.tsv APOE_REPS.tsv.gz BCF_REPS.tsv.gz OUT.txt | paper"),
     }
 }
 

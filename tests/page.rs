@@ -38,6 +38,16 @@ fn page_with_details_tab_figures_and_switches_without_script() {
     assert_eq!(h.matches("<section class=\"tab-d\">").count(), 2, "details tab in both languages");
     // figures per language: reads per allele, phase, gene map, base quality at both sites
     assert_eq!(h.matches("<svg").count() / 2, 5);
+    // matrix of the nine genotype pairs in the details tab: every diplotype once per language, the result outlined
+    assert_eq!(h.matches("<table class=\"mx mx2\">").count(), 2);
+    for d in ["ε2/ε2", "ε2/ε3", "ε3/ε3", "ε3/ε4", "ε4/ε4", "ε2/ε4", "ε1/ε3", "ε1/ε2", "ε1/ε4", "ε1/ε1"] {
+        assert_eq!(h.matches(&format!("<span class=\"dx\">{d}")).count() + h.matches(&format!("<span class=\"dx on\">{d}")).count(), 2, "{d}");
+    }
+    assert_eq!(h.matches("<td class=\"hit\">").count(), 2);
+    assert_eq!(h.matches("<span class=\"dx on\">ε2/ε4").count(), 2);
+    let post = det["posterior"].as_array().unwrap();
+    assert_eq!(post.len(), 10);
+    assert!((post.iter().map(|x| x["probability"].as_f64().unwrap()).sum::<f64>() - 1.0).abs() < 1e-6);
     for want in ["ε2/ε4", "Reads je Allel", "Reads per allele", "Phase: Fragmente über beiden Stellen", "APOE gene and read depth", "Basenqualität je Allel", "Entscheidungen des Programms", "Decisions of the program", "Parameter des Laufs", "Bedeutung", "Meaning"] {
         assert!(h.contains(want), "{want} missing");
     }

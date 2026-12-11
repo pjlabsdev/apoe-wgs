@@ -38,6 +38,26 @@ is the current version on them (the same 58 calls).
 30 % and 15 % of the pairs (15x, 10x, 5x; seed 7, mates together). apoe-wgs reads the CRAMs
 without reference FASTA.
 
+## Thinned copies
+
+To find calls that are certain but wrong, `scripts/replicates.sh` thins the 30x reads of each of
+the 222 HPRC genomes 20 times (seeds 1 to 20) to about 15x, 10x, 5x and 3x (45 %, 30 %, 15 % and
+10 % of the pairs): 17 760 copies. apoe-wgs and bcftools run on each.
+`apoe-wgs-validate reps truth/hprc.tsv results/calls/replicates.apoe.tsv.gz results/calls/replicates.bcftools.tsv.gz results/replicates.txt`
+counts right, wrong and uncertain per depth: apoe-wgs at qualities 20, 30, 40 and 50, bcftools as
+called and with at least 8 and 10 reads at both sites, and names every wrong call. The copies of
+one genome are not independent samples.
+
+## Simulated double heterozygotes
+
+Only 4 of the 222 HPRC genomes are heterozygous at both sites and none carries e1. For this case
+`scripts/simulate_phase.py` makes an e2/e4 and an e1/e3 genome from the reads of each of 140 e3/e3
+genomes (`samples/sim_e3.txt`): every read pair is put on one of two chromosomes by a hash of its
+name, and the bases at the sites are changed on that chromosome. Depth, base qualities and read
+ends stay real. `scripts/simulate_set.sh` runs both tools at 30x and on one thinned copy at 15x,
+10x and 5x; `apoe-wgs-validate eval truth/sim_phase.tsv samples/sim_e2e4.txt DIR/30x/a DIR/30x/b results/sim/30x_e2e4.txt`
+(and so on) gives `results/sim/`.
+
 ## Baseline
 
 bcftools 1.19 with the GRCh38 reference: `mpileup -f GRCh38.fa -T sites -a AD,DP | call -m -f GQ`
@@ -50,6 +70,8 @@ as ε2/ε4, the usual convention.
 |---|---|
 | `scripts/run_set.sh APOE_WGS SAMPLES INDIR SUFFIX OUT GRCh38.fa` | apoe-wgs and bcftools on every sample |
 | `apoe-wgs-validate collect SAMPLES OUT/a OUT/b results/calls/NAME` | the results of a run as two gzip files |
+| `scripts/replicates.sh APOE_WGS SAMPLE IN.cram OUT GRCh38.fa` | 80 thinned copies of one genome, both tools |
+| `scripts/simulate_set.sh APOE_WGS SAMPLE IN.cram OUT GRCh38.fa` | simulated e2/e4 and e1/e3 genome of one e3/e3 genome, both tools |
 | `apoe-wgs-validate eval truth/hprc.tsv samples/check.txt results/calls/30x.apoe.jsonl.gz results/calls/30x.bcftools.tsv.gz results/check.txt results/check_points.tsv` | right, wrong and uncertain for both tools, each site, each wrong call |
 
 ## Results
@@ -60,6 +82,8 @@ as ε2/ε4, the usual convention.
 | `results/unseen-frozen-1.txt`, `results/unseen.txt` | unseen, frozen version and current version |
 | `results/depth15.txt`, `depth10.txt`, `depth5.txt` | all 222 HPRC genomes thinned |
 | `results/depth/{15x,10x,5x}_{dev,check}.txt` | the same per set, with one line per sample in `*_points.tsv` |
+| `results/replicates.txt` | 20 thinned copies per genome at 15x, 10x, 5x and 3x |
+| `results/sim/{30x,15x,10x,5x}_{e2e4,e1e3}.txt` | simulated double heterozygotes |
 | `results/calls/` | every result of both tools (apoe-wgs JSON lines, bcftools query lines) |
 
 ## GRCh37

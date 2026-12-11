@@ -42,28 +42,41 @@ A read pair is one fragment. Pairs with the same outer ends and strands are dupl
 used for this fragment (`mate_conflicts`). Bases below quality 13 (`APOE_MIN_BQ`, as bcftools
 mpileup) are left out (`low_quality`).
 
-## Genotypes
+## Diplotype, genotypes and phase
 
-For each site the likelihood of ref/ref, ref/alt and alt/alt is the product over fragments of the
-base probability given by the base quality (bases other than the two alleles count as error). The
-genotype quality GQ is the Phred-scaled posterior probability that the best genotype is wrong,
-with a Hardy-Weinberg prior from the worldwide allele frequencies of the 1000 Genomes 30x panel
-(rs429358 C 0.15, rs7412 T 0.08; `APOE_PRIOR=0` uses a flat prior), at most 99. Below GQ 20
-(`APOE_MIN_GQ`) the genotype is `uncertain`; the best guess stays in `best`.
+One model gives all three. The four haplotypes are ε1 (C, T), ε2 (T, T), ε3 (T, C) and ε4 (C, C);
+a person carries one of the ten pairs of them (diplotypes). For each diplotype the likelihood of
+the reads is the product over the fragments: a fragment comes from one of the two haplotypes with
+probability 1/2 and shows that haplotype's base at each site it covers, with the error given by
+the base quality (a base other than the two alleles counts as error). A fragment that reads both
+sites ties them together; with probability 0.05 it is taken as wrong as a whole (chimera,
+misplaced mate), then each site counts on its own.
 
-## Phase and diplotype
+The prior is Hardy-Weinberg on the haplotype frequencies ε1 0.03 %, ε2 7.97 %, ε3 77.03 %,
+ε4 14.97 % (rs429358 C 0.15 and rs7412 T 0.08 as in the worldwide 1000 Genomes 30x panel; ε1 is
+seen in about 1 of 3 000 haplotypes, the 6 404 haplotypes of that panel have none). `APOE_PRIOR=0`
+uses the same prior for all ten diplotypes.
 
-When at most one site is heterozygous, the diplotype follows from the genotypes. When both are
-heterozygous, the two haplotypes are either T-T and C-C (ε2/ε4) or T-C and C-T (ε1/ε3). Fragments
-that read both sites decide: their bases give the likelihood ratio of the two phases, where each
-fragment may be wrong as a whole with probability 0.05. Without such fragments, the prior odds of
-the two diplotypes from the population frequencies (ε2 7 %, ε3 78 %, ε4 14 %, ε1 0.03 %) decide,
-which favour ε2/ε4 about 42:1 (Phred 16). That is below the quality 20 needed, so the
-population alone never makes a certain call: the diplotype is then `uncertain` with ε2/ε4 as best
-guess. The 1000 Genomes 30x panel (6 404 statistically phased haplotypes) has no ε1 haplotype.
-The result says which of the two decided (`phase_by`
-`reads` or `population`). The diplotype quality is the smaller of the genotype qualities and,
-for a double heterozygote, the phase quality; below 20 the diplotype is `uncertain`.
+- **Diplotype:** the most probable one; its quality is the Phred-scaled probability that it is
+  wrong (all other diplotypes together), at most 99. Below quality 30 (`APOE_MIN_GQ`) the
+  diplotype is `uncertain`; the most probable one stays in `apoe_best`.
+- **Genotype of a site:** the posterior summed over the diplotypes with 0, 1 or 2 alternative
+  alleles there, with its own quality GQ (never below the diplotype quality). `PL` are the
+  likelihoods of the site alone, without prior.
+- **Phase:** when both sites are heterozygous, the two haplotypes are either T-T and C-C (ε2/ε4)
+  or T-C and C-T (ε1/ε3). The phase quality is the probability of the other of these two.
+  `phase_by` says what decided: `reads` (the fragments over both sites reach quality 30 alone),
+  `reads_and_population` (they reach it only together with the prior), or `population` (no or
+  too few such fragments). The prior alone favours ε2/ε4 about 52:1 (Phred 17), which is below
+  the quality needed: without a fragment over both sites the diplotype is `uncertain` with
+  ε2/ε4 as best guess. One fragment that shows ε2/ε4 or three that show ε1/ε3 are needed for a call (each fragment counts about 16, the prior 17 for or against).
+
+What the joint model changes against two separate site calls (`APOE_JOINT=0`, the first version):
+the quality is that of the whole diplotype, not the smaller of two site qualities; a base on a
+fragment that is already tied to one haplotype by the other site is not counted again as evidence
+about the second haplotype; and a result that needs the rare ε1 (for example C/C at rs429358
+with C/T at rs7412) must beat the far more frequent explanation that one allele was missed by
+chance. Measured on thinned replicates: see [validate](validate.md).
 
 ## What the result does not cover
 

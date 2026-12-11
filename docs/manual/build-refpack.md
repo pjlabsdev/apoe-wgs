@@ -4,7 +4,7 @@
 
 A CRAM file stores most read bases as differences to the reference it was compressed against, so
 decoding needs that reference at the place of each read. apoe-wgs reads only the APOE window of
-chromosome 19 and the unmapped reads, so it carries exactly these reference bases inside the
+chromosome 19, so it carries exactly these reference bases inside the
 program (`data/refpack.bin.gz`). A CRAM against GRCh38 or GRCh37 is then read without a reference
 FASTA.
 

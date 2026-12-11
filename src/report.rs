@@ -27,8 +27,8 @@ pub const VALIDATION: [Val; 6] = [
     Val { id: "check", samples: 111, right: 111, wrong: 0, uncertain: 0, bcf_right: 111, bcf_wrong: 0 },
     Val { id: "unseen", samples: 58, right: 58, wrong: 0, uncertain: 0, bcf_right: 58, bcf_wrong: 0 },
     Val { id: "depth15", samples: 222, right: 222, wrong: 0, uncertain: 0, bcf_right: 221, bcf_wrong: 1 },
-    Val { id: "depth10", samples: 222, right: 219, wrong: 0, uncertain: 3, bcf_right: 219, bcf_wrong: 3 },
-    Val { id: "depth5", samples: 222, right: 183, wrong: 0, uncertain: 39, bcf_right: 213, bcf_wrong: 9 },
+    Val { id: "depth10", samples: 222, right: 209, wrong: 0, uncertain: 13, bcf_right: 219, bcf_wrong: 3 },
+    Val { id: "depth5", samples: 222, right: 92, wrong: 0, uncertain: 130, bcf_right: 213, bcf_wrong: 9 },
 ];
 
 /// lowest depth at the sites (fragments with a usable base) the validation covers: the 10x set of
@@ -51,6 +51,7 @@ const MSG: &[(&str, &str, &str)] = &[
     ("dip-u", "APOE-Genotyp nicht sicher bestimmbar; am wahrscheinlichsten { $dip } (Qualität { $q }, nötig 20)", "APOE genotype not determinable with certainty; most likely { $dip } (quality { $q }, needed 20)"),
     ("site", "{ $id } ({ $change }): { $gt } aus { $n } Reads ({ $ref } × { $rb }, { $alt } × { $ab }), Qualität { $gq }", "{ $id } ({ $change }): { $gt } from { $n } reads ({ $ref } × { $rb }, { $alt } × { $ab }), quality { $gq }"),
     ("phase-reads", "Beide Stellen heterozygot: { $n } Fragmente decken beide Stellen ab und zeigen die Kombination { $dip } statt { $other } (Phasenqualität { $q })", "Both sites heterozygous: { $n } fragments cover both sites and show the combination { $dip } instead of { $other } (phase quality { $q })"),
+    ("phase-both", "Beide Stellen heterozygot: { $n } Fragmente decken beide Stellen ab und zeigen die Kombination { $dip } statt { $other }; zusammen mit der Häufigkeit in der Bevölkerung reicht das für eine sichere Aussage (Phasenqualität { $q })", "Both sites heterozygous: { $n } fragments cover both sites and show the combination { $dip } instead of { $other }; together with the population frequency this is enough for a certain call (phase quality { $q })"),
     ("phase-pop", "Beide Stellen heterozygot: zu wenige Fragmente über beiden Stellen ({ $n }); { $dip } folgt aus der Häufigkeit in der Bevölkerung, { $other } ist möglich, aber selten (ε1 etwa 1 von 3000 Haplotypen); die Bevölkerung allein reicht nicht für eine sichere Aussage", "Both sites heterozygous: too few fragments over both sites ({ $n }); { $dip } follows from the population frequency, { $other } is possible but rare (ε1 about 1 in 3000 haplotypes); the population alone is not enough for a certain call"),
     ("phase-none", "Mindestens eine Stelle homozygot: die Phase ist eindeutig", "At least one site homozygous: the phase is unambiguous"),
     ("mean-e4", "ε4 ist der stärkste bekannte genetische Risikofaktor für Alzheimer mit spätem Beginn; das Risiko steigt mit der Zahl der ε4-Kopien. Es ist ein Risikokontext in der Bevölkerung, keine Diagnose: viele Träger erkranken nie.", "ε4 is the strongest known genetic risk factor for late-onset Alzheimer's disease; the risk rises with the number of ε4 copies. It is a population risk context, not a diagnosis: many carriers never develop the disease."),
@@ -200,10 +201,11 @@ pub fn build(prefix: &str) -> Result<Value, String> {
     let other = ap["alternative"].as_str().map(eps).unwrap_or_default();
     let phase_text = match ph["decided_by"].as_str() {
         Some("reads") => tx("phase-reads", json!({"n": span, "dip": eps(&best), "other": other, "q": u(&ph["quality"])})),
+        Some("reads_and_population") => tx("phase-both", json!({"n": span, "dip": eps(&best), "other": other, "q": u(&ph["quality"])})),
         Some(_) => tx("phase-pop", json!({"n": span, "dip": eps(&best), "other": other})),
         None => tx("phase-none", json!({})),
     };
-    findings.push(json!({"id": "phase", "text": phase_text, "certainty": {"level": match ph["decided_by"].as_str() { Some("reads") | None => "certain", _ => "partial" }}, "source": {"file": file, "path": "phase"}}));
+    findings.push(json!({"id": "phase", "text": phase_text, "certainty": {"level": match ph["decided_by"].as_str() { Some("reads") | Some("reads_and_population") | None => "certain", _ => "partial" }}, "source": {"file": file, "path": "phase"}}));
 
     let col = |ks: &[&str]| ks.iter().map(|k| tx(k, json!({}))).collect::<Vec<_>>();
     let srows: Vec<Value> = sites

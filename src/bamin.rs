@@ -1,4 +1,4 @@
-//! Direct BAM/CRAM input: read the APOE window of chromosome 19 and all unplaced unmapped reads
+//! Direct BAM/CRAM input: read the APOE window of chromosome 19 (and, with APOE_WINDOW_ONLY=0, all unplaced unmapped reads)
 //! through the index, drop secondary/supplementary records, pair mates by name and hand pairs
 //! (sequencing orientation) to the collector; mates whose partner is not in this read set, and
 //! single-end reads, go to the collector as single reads. Same read set as
@@ -63,6 +63,14 @@ fn revcomp(s: &[u8]) -> Vec<u8> {
             x => x,
         })
         .collect()
+}
+
+/// Only the reads aligned to the APOE window are read. Before (APOE_WINDOW_ONLY=0), the unplaced
+/// reads at the end of the file were scanned too. On five 1000 Genomes 30x genomes (84 000 to
+/// 347 000 unplaced reads each) not one unplaced read had an anchor 31-mer and the result was
+/// byte-identical; on a 70-GB BAM with 30 million unplaced reads the scan took 27 of 27.6 s.
+pub fn window_only() -> bool {
+    std::env::var("APOE_WINDOW_ONLY").as_deref() != Ok("0")
 }
 
 /// how often an I/O error on the input is retried (env APOE_IO_RETRIES, default 6)
@@ -258,7 +266,7 @@ fn pass(path: &str, reference: Option<&str>, threads: usize, skip: u64, p: &mut 
         }
         // noodles seeks to the end of the file when the index has no unplaced container,
         // and the read then fails: query the unplaced reads only when the index has them
-        let has_unplaced = index.iter().any(|r| r.reference_sequence_id().is_none());
+        let has_unplaced = !window_only() && index.iter().any(|r| r.reference_sequence_id().is_none());
         let unplaced = if has_unplaced { Some(rd.query_unmapped(&header, &index)?) } else { None };
         for r in unplaced.into_iter().flatten() {
             let r = r?;
@@ -295,10 +303,16 @@ fn pass(path: &str, reference: Option<&str>, threads: usize, skip: u64, p: &mut 
                 if seen <= skip {
                     continue;
                 }
+                if test_fault(seen) {
+                    return Err(err("injected test fault (APOE_TEST_IO_FAULT)"));
+                }
                 let nm = r.name().map(|n| n.to_vec()).unwrap_or_default();
                 let seq: Vec<u8> = r.sequence().iter().collect();
                 p.add(&nm, r.flags(), seq, r.quality_scores().as_ref());
             }
+        }
+        if window_only() {
+            return Ok(());
         }
         for r in rd.query_unmapped(&index)? {
             let r = r?;

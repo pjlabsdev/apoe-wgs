@@ -52,7 +52,7 @@ last line.
 - `genotypes`, subject the rsID: the genotype and why (quality and the quality needed, the
   fragments with each base).
 - `diplotype`, subject `APOE`: the diplotype and the reason (`phase_not_needed`,
-  `phase_from_reads`, `phase_from_population`, `no_reads`, `low_genotype_quality`,
+  `phase_from_reads`, `phase_from_reads_and_population`, `phase_from_population`, `no_reads`, `low_genotype_quality`,
   `low_phase_quality`).
 
 ## Following one subject

@@ -38,7 +38,7 @@ svg text{font-family:"IBM Plex Mono",ui-monospace,monospace;fill:currentColor}
 <div class="band">
 <h1>apoe-wgs: von den Reads zu rs429358, rs7412 und dem APOE-Diplotyp</h1>
 <p class="lead">Was das Programm im Einzelnen tut. Es braucht keine Einrichtung: die Anker entstehen bei jedem Start aus dem eingebauten GRCh38-Fenster um APOE. Danach geht jede Probe denselben Weg: Lesen, Ausrichten, Genotypen, Phase, Diplotyp, Schreiben. Alles läuft in einem einzigen Rust-Programm, ohne weitere Werkzeuge und ohne Referenzgenom.</p>
-<nav><a href="#schema">Gesamtschema</a><a href="#anker">Anker</a><a href="#lauf">Lauf je Probe</a><a href="#genotypen">Genotypen</a><a href="#phase">Phase und Diplotyp</a><a href="#ausgabe">Ausgabe</a><a href="#stand">Stand</a></nav>
+<nav><a href="#schema">Gesamtschema</a><a href="#anker">Anker</a><a href="#lauf">Lauf je Probe</a><a href="#genotypen">Zählen</a><a href="#phase">Phase und Diplotyp</a><a href="#ausgabe">Ausgabe</a><a href="#stand">Stand</a></nav>
 
 <figure id="schema">
 <div class="wide"><svg id="svg" viewBox="0 0 1260 680" role="img" aria-label="Ablaufschema von apoe-wgs: Anker aus dem eingebauten GRCh38-Fenster, danach je Probe Lesen, Ausrichten, Genotypen, Phase, Diplotyp und Schreiben der Ergebnisdateien"></svg></div>
@@ -199,12 +199,12 @@ svg text{font-family:"IBM Plex Mono",ui-monospace,monospace;fill:currentColor}
    "title": "Lesen BAM/CRAM",
    "lines": [
     "APOE-Fenster",
-    "+ Reads ohne Ort"
+    "über den Index"
    ],
    "title_en": "Read BAM/CRAM",
    "lines_en": [
     "APOE window",
-    "+ unplaced reads"
+    "by the index"
    ]
   },
   {
@@ -243,14 +243,14 @@ svg text{font-family:"IBM Plex Mono",ui-monospace,monospace;fill:currentColor}
    "title": "Genotypen",
    "lines": [
     "Duplikate 1x;",
-    "Likelihood je",
-    "Stelle; GQ mit HWE"
+    "Basen ab Q13;",
+    "je Fragment 1x"
    ],
    "title_en": "Genotypes",
    "lines_en": [
     "duplicates once;",
-    "likelihood per",
-    "site; GQ with HWE"
+    "bases from Q13;",
+    "once per fragment"
    ]
   },
   {
@@ -282,13 +282,13 @@ svg text{font-family:"IBM Plex Mono",ui-monospace,monospace;fill:currentColor}
    "kind": "core",
    "title": "Diplotyp",
    "lines": [
-    "ε2/ε2 bis ε4/ε4;",
-    "Qualität unter 20: unsicher"
+    "10 Diplotypen: Reads x Häufigkeit;",
+    "Qualität unter 30: unsicher"
    ],
    "title_en": "Diplotype",
    "lines_en": [
-    "ε2/ε2 to ε4/ε4;",
-    "quality below 20: uncertain"
+    "10 diplotypes: reads x frequency;",
+    "quality below 30: uncertain"
    ]
   },
   {
@@ -508,16 +508,16 @@ el('line',{x1,y1,x2,y2,stroke:'currentColor','stroke-width':1.2,'marker-end':'ur
 <table>
 <tr><th>Schritt im Protokoll</th><th>Was geschieht</th></tr>
 <tr><td><code>panel</code></td><td>Anker bauen, Zahl der Anker und der gefilterten 31-mere ins Protokoll.</td></tr>
-<tr><td><code>reads</code></td><td>FASTQ: jedes Read, als Paar, einzeln, verschränkt oder über die Standardeingabe. BAM/CRAM: über den Index nur das APOE-Fenster von chr19 und alle unplatzierten Reads; Sekundär- und Supplementär-Einträge fallen weg, Mates werden über den Namen gepaart, Mates ohne Partner zählen als einzelne Reads. CRAM wird mit dem eingebauten Stück von GRCh38 bzw. GRCh37 (Fenster mit 100 kb Rand) ohne Referenz-FASTA gelesen. Jedes Read wird neu ausgerichtet: jedes 4. 31-mer wird unter den Ankern gesucht, die Anker stimmen über Strang und Diagonale ab, dann richtet eine lokale Ausrichtung mit affinen Lücken (Gotoh; Treffer 1, Fehlpaarung -4, Lücke -6/-1, mindestens Wert 30) das Read auf das Fenster aus. Beide Stellen zählen dabei 0, so wird keine Base bevorzugt. Eine Stelle gilt, wenn mindestens 1 ausgerichtete Base auf jeder Seite liegt (<code>APOE_FLANK</code>). Alle Eingabewege geben dasselbe Ergebnis (byte-gleich geprüft).</td></tr>
+<tr><td><code>reads</code></td><td>FASTQ: jedes Read, als Paar, einzeln, verschränkt oder über die Standardeingabe. BAM/CRAM: über den Index nur das APOE-Fenster von chr19 (die unplatzierten Reads am Dateiende trugen auf fünf 30x-Genomen keinen einzigen Anker bei und werden nicht mehr gelesen; <code>APOE_WINDOW_ONLY=0</code> liest sie wieder); Sekundär- und Supplementär-Einträge fallen weg, Mates werden über den Namen gepaart, Mates ohne Partner zählen als einzelne Reads. CRAM wird mit dem eingebauten Stück von GRCh38 bzw. GRCh37 (Fenster mit 100 kb Rand) ohne Referenz-FASTA gelesen. Jedes Read wird neu ausgerichtet: jedes 4. 31-mer wird unter den Ankern gesucht, die Anker stimmen über Strang und Diagonale ab, dann richtet eine lokale Ausrichtung mit affinen Lücken (Gotoh; Treffer 1, Fehlpaarung -4, Lücke -6/-1, mindestens Wert 30) das Read auf das Fenster aus. Beide Stellen zählen dabei 0, so wird keine Base bevorzugt. Eine Stelle gilt, wenn mindestens 1 ausgerichtete Base auf jeder Seite liegt (<code>APOE_FLANK</code>). Alle Eingabewege geben dasselbe Ergebnis (byte-gleich geprüft).</td></tr>
 <tr><td><code>genotypes</code></td><td>Siehe unten.</td></tr>
 <tr><td><code>write</code></td><td>PREFIX.tsv, PREFIX.json, PREFIX.details.json, PREFIX.report.json, PREFIX.html.</td></tr>
 </table>
 
-<h2 id="genotypen">Genotypen</h2>
-<p>Paare mit denselben äußeren Enden sind Duplikate und zählen einmal (<code>APOE_DEDUP</code>). Lesen beide Mates eine Stelle, zählt sie einmal; widersprechen sie sich, gar nicht. Basen unter Qualität 13 fallen weg (<code>APOE_MIN_BQ</code>). Aus den Basenqualitäten folgen die Likelihoods von Ref/Ref, Ref/Alt und Alt/Alt; die Qualität GQ ist die Phred-skalierte Wahrscheinlichkeit, dass der beste Genotyp falsch ist, mit Hardy-Weinberg-Prior aus den Allelfrequenzen von 1000 Genomes (rs429358 C 0,15, rs7412 T 0,08; <code>APOE_PRIOR</code>). Unter 20 heißt der Genotyp „unsicher“ (<code>APOE_MIN_GQ</code>).</p>
+<h2 id="genotypen">Zählen</h2>
+<p>Paare mit denselben äußeren Enden sind Duplikate und zählen einmal (<code>APOE_DEDUP</code>). Lesen beide Mates eine Stelle, zählt sie einmal; widersprechen sie sich, gar nicht. Basen unter Qualität 13 fallen weg (<code>APOE_MIN_BQ</code>). Jedes Fragment trägt so höchstens eine Base je Stelle bei; ein Fragment über beide Stellen koppelt seine beiden Basen.</p>
 
-<h2 id="phase">Phase und Diplotyp</h2>
-<p>Ist höchstens eine Stelle heterozygot, folgt der Diplotyp aus den Genotypen (ε2 = T, T; ε3 = T, C; ε4 = C, C; ε1 = C, T). Sind beide heterozygot, entscheiden Fragmente über beide Stellen zwischen ε2/ε4 und ε1/ε3; jedes Fragment kann mit Wahrscheinlichkeit 0,05 als Ganzes falsch sein. Ohne solche Fragmente bleibt der Diplotyp unsicher, die Häufigkeit in der Bevölkerung gibt nur die beste Schätzung. Die Qualität des Diplotyps ist die kleinste der Genotyp- und Phasenqualitäten; unter 20 heißt er „unsicher“.</p>
+<h2 id="phase">Diplotyp, Genotypen und Phase</h2>
+<p>Die vier Haplotypen sind ε2 = T, T; ε3 = T, C; ε4 = C, C; ε1 = C, T (rs429358, rs7412). Für jeden der zehn Diplotypen wird die Wahrscheinlichkeit aller Fragmente berechnet: Ein Fragment stammt mit je 1/2 von einem der beiden Chromosomen und zeigt dessen Basen, mit dem Fehler aus der Basenqualität; ein Fragment über beide Stellen kann mit Wahrscheinlichkeit 0,05 als Ganzes falsch sein. Dazu kommt die Häufigkeit des Diplotyps nach Hardy-Weinberg (ε1 0,03 %, ε2 7,97 %, ε3 77,03 %, ε4 14,97 %; <code>APOE_PRIOR</code>). Die Qualität des Diplotyps ist die Phred-skalierte Wahrscheinlichkeit, dass er falsch ist; unter 30 heißt er „unsicher“ und die beste Schätzung wird genannt (<code>APOE_MIN_GQ</code>). Genotyp und Qualität je Stelle sind die Summen über die passenden Diplotypen. Sind beide Stellen heterozygot, entscheiden die Fragmente über beide Stellen zwischen ε2/ε4 und ε1/ε3; die Häufigkeit allein (52:1 für ε2/ε4, Qualität 17) reicht nie für einen sicheren Aufruf. <code>APOE_JOINT=0</code> rechnet wie die erste Fassung jede Stelle für sich.</p>
 
 <h2 id="ausgabe">Ausgabe</h2>
 <table>
@@ -531,7 +531,7 @@ el('line',{x1,y1,x2,y2,stroke:'currentColor','stroke-width':1.2,'marker-end':'ur
 </table>
 
 <h2 id="stand">Stand der Validierung</h2>
-<p>Wahrheit sind assemblierte Haplotypen (HPRC Release 2, HGSVC3), die Reads 30x-Genome von 1000 Genomes als CRAM ohne Referenz. Entwicklung: <span data-v="dev.txt:apoe-wgs:right">111</span> von <span data-v="dev.txt:apoe-wgs:n">111</span> richtig, <span data-v="dev.txt:apoe-wgs:wrong">0</span> falsch. Prüfsatz: <span data-v="check.txt:apoe-wgs:right">111</span> von <span data-v="check.txt:apoe-wgs:n">111</span> richtig, <span data-v="check.txt:apoe-wgs:wrong">0</span> falsch. Ungesehen (HGSVC3, einmal mit eingefrorenem Stand): <span data-v="unseen-frozen-1.txt:apoe-wgs:right">58</span> von <span data-v="unseen-frozen-1.txt:apoe-wgs:n">58</span> richtig. Auf 5x ausgedünnt: <span data-v="depth5.txt:apoe-wgs:right">183</span> richtig, <span data-v="depth5.txt:apoe-wgs:wrong">0</span> falsch, <span data-v="depth5.txt:apoe-wgs:uncertain">39</span> unsicher; bcftools <span data-v="depth5.txt:bcftools:wrong">9</span> falsch.</p>
+<p>Wahrheit sind assemblierte Haplotypen (HPRC Release 2, HGSVC3), die Reads 30x-Genome von 1000 Genomes als CRAM ohne Referenz. Entwicklung: <span data-v="dev.txt:apoe-wgs:right">111</span> von <span data-v="dev.txt:apoe-wgs:n">111</span> richtig, <span data-v="dev.txt:apoe-wgs:wrong">0</span> falsch. Prüfsatz: <span data-v="check.txt:apoe-wgs:right">111</span> von <span data-v="check.txt:apoe-wgs:n">111</span> richtig, <span data-v="check.txt:apoe-wgs:wrong">0</span> falsch. Ungesehen (HGSVC3, einmal mit eingefrorenem Stand): <span data-v="unseen-frozen-1.txt:apoe-wgs:right">58</span> von <span data-v="unseen-frozen-1.txt:apoe-wgs:n">58</span> richtig. Auf 5x ausgedünnt: <span data-v="depth5.txt:apoe-wgs:right">92</span> richtig, <span data-v="depth5.txt:apoe-wgs:wrong">0</span> falsch, <span data-v="depth5.txt:apoe-wgs:uncertain">130</span> unsicher; bcftools <span data-v="depth5.txt:bcftools:wrong">9</span> falsch.</p>
 <div class="note">Alle Zahlen dieser Seite stammen aus <code>validation/results</code>, geschrieben von <code>apoe-wgs-validate</code>; ein Test vergleicht sie.</div>
 </div>
 </body>

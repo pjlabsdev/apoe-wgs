@@ -11,7 +11,7 @@ apoe-wgs --version
 - FASTQ may be plain or gzip. Two files must hold the same pairs in the same order. In an
   interleaved FASTQ two records in a row with the same name are a pair.
 - BAM and CRAM need their index. Only the APOE window of chromosome 19 (GRCh38 or GRCh37, told by
-  the chromosome length) and the unmapped reads are read, through the index.
+  the chromosome length) is read, through the index.
 - A CRAM against GRCh38 or GRCh37 is decoded with the reference window built into the program
   ([build-refpack](build-refpack.md)); `REF.fa` is needed only for a CRAM against another
   reference. With and without `REF.fa` the result is byte-identical.

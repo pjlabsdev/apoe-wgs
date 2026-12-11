@@ -25,3 +25,24 @@ fn readme_table_matches_results() {
     }
     assert_eq!(rows, 6, "README validation table");
 }
+
+/// the stress-test table (thinned copies) shows validation/results/replicates.txt at the default quality
+#[test]
+fn readme_replicates_match_results() {
+    let t = std::fs::read_to_string(format!("{ROOT}/README.md")).unwrap().replace("\r\n", "\n");
+    let r = std::fs::read_to_string(format!("{ROOT}/validation/results/replicates.txt")).unwrap();
+    let get = |d: &str, tool: &str, thr: &str| -> [u64; 3] {
+        let l = r.lines().find(|l| l.starts_with(&format!("{d}\t{tool}\t{thr}\t"))).unwrap_or_else(|| panic!("{d} {tool} {thr}"));
+        let v: Vec<u64> = l.split('\t').skip(4).map(|f| f.rsplit(' ').next().unwrap().parse().unwrap()).collect();
+        [v[0], v[1], v[2]]
+    };
+    let call = std::fs::read_to_string(format!("{ROOT}/src/call.rs")).unwrap();
+    assert!(call.contains("unwrap_or(if joint_on() { 30 } else { 20 })") && t.contains("quality 30 or more"));
+    for d in ["15x", "10x", "5x", "3x"] {
+        let (a, b) = (get(d, "apoe-wgs", "min_quality 30"), get(d, "bcftools", "min_depth 1"));
+        let row = format!("| {d} | {} | {} | {} | {} |", a.iter().sum::<u64>(), a[0] + a[1], a[1], b[1]);
+        assert!(t.contains(&row), "README needs the row {row}");
+    }
+    let w40: u64 = ["15x", "10x", "5x", "3x"].iter().map(|d| get(d, "apoe-wgs", "min_quality 40")[1]).sum();
+    assert_eq!(w40, 0, "README says that quality 40 left no wrong call");
+}

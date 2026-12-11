@@ -23,7 +23,7 @@ base).
 | `fragments` | `fragments` on the window, `duplicates`, `kept` |
 | `seconds` | run time |
 
-`note_key` is one of `phase_not_needed`, `phase_from_reads`, `phase_from_population`, `no_reads`,
+`note_key` is one of `phase_not_needed`, `phase_from_reads`, `phase_from_reads_and_population`, `phase_from_population`, `no_reads`,
 `low_genotype_quality`, `low_phase_quality`.
 
 ## PREFIX.details.json (schema genome.apoe.details.v1)

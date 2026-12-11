@@ -1,7 +1,7 @@
 sample	truth	apoe_wgs	apoe_best	apoe_quality	rs429358_depth	rs7412_depth	phase_by	bcftools
 HG00099	e3/e3	e3/e3	e3/e3	99	49	48	NA	e3/e3
 HG00128	e3/e3	e3/e3	e3/e3	99	67	73	NA	e3/e3
-HG00140	e3/e3	e3/e3	e3/e3	95	30	54	NA	e3/e3
+HG00140	e3/e3	e3/e3	e3/e3	94	30	54	NA	e3/e3
 HG00232	e3/e3	e3/e3	e3/e3	99	63	63	NA	e3/e3
 HG00253	e3/e3	e3/e3	e3/e3	99	61	45	NA	e3/e3
 HG00290	e3/e4	e3/e4	e3/e4	99	72	78	NA	e3/e4
@@ -41,7 +41,7 @@ HG02071	e2/e2	e2/e2	e2/e2	99	42	41	NA	e2/e2
 HG02080	e3/e3	e3/e3	e3/e3	99	53	52	NA	e3/e3
 HG02129	e3/e3	e3/e3	e3/e3	99	63	52	NA	e3/e3
 HG02135	e3/e3	e3/e3	e3/e3	99	69	62	NA	e3/e3
-HG02148	e3/e3	e3/e3	e3/e3	71	32	21	NA	e3/e3
+HG02148	e3/e3	e3/e3	e3/e3	70	32	21	NA	e3/e3
 HG02165	e2/e3	e2/e3	e2/e3	99	44	40	NA	e2/e3
 HG02257	e3/e3	e3/e3	e3/e3	99	60	53	NA	e3/e3
 HG02273	e3/e3	e3/e3	e3/e3	99	62	54	NA	e3/e3
@@ -109,4 +109,4 @@ NA20827	e3/e3	e3/e3	e3/e3	99	55	51	NA	e3/e3
 NA20870	e3/e3	e3/e3	e3/e3	99	41	34	NA	e3/e3
 NA21093	e3/e3	e3/e3	e3/e3	99	47	58	NA	e3/e3
 NA21106	e3/e3	e3/e3	e3/e3	99	57	80	NA	e3/e3
-NA21144	e3/e3	e3/e3	e3/e3	95	30	40	NA	e3/e3
+NA21144	e3/e3	e3/e3	e3/e3	94	30	40	NA	e3/e3

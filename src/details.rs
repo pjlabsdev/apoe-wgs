@@ -51,6 +51,8 @@ pub fn build(r: &Result, st: &Stats, len: usize) -> Value {
         "qualities": quals,
         "reads": st,
         "fragments": r.frags,
+        // probability of each diplotype after the reads, six significant digits
+        "posterior": r.posterior.iter().map(|(d, p)| json!({"diplotype": d, "probability": format!("{p:.5e}").parse::<f64>().unwrap_or(*p)})).collect::<Vec<_>>(),
     })
 }
 

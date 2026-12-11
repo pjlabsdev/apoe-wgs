@@ -6,8 +6,8 @@ First version.
 
 - APOE from whole-genome short reads (FASTQ pair, one FASTQ, BAM or CRAM on GRCh38 or GRCh37):
   genotypes of rs429358 and rs7412 with quality, depth and reads per allele, the phase of the two
-  sites from fragments over both, and the diplotype ε2/ε2 to ε4/ε4 (and ε1). Below quality 20 a
-  genotype or diplotype is reported as uncertain with its best guess.
+  sites from fragments over both, and the diplotype ε2/ε2 to ε4/ε4 (and ε1). Below quality 30 a
+  diplotype or genotype is reported as uncertain with its best guess.
 - No reference genome needed: the 7-kb APOE window of GRCh38 (base-identical in GRCh37) and, for
   CRAM, 207 kb of chromosome 19 of each assembly are built in (`data/refpack.bin.gz`, 103 KB,
   `apoe-wgs build-refpack`; bundled noodles-cram with the same two changes as in lpa-wgs). With and
@@ -25,8 +25,33 @@ First version.
 - Validation (`validation/results`, `apoe-wgs-validate`): truth from HPRC release 2 and HGSVC3
   assemblies, built by `apoe-wgs-validate truth-vcf` and `truth-pileup`. 30x: development 111/111,
   check 111/111, unseen (58 HGSVC3, frozen version, once) 58/58 right, none uncertain. Thinned to
-  15x/10x/5x: 222/219/183 right, 0 wrong, 0/3/39 uncertain; bcftools 1.19 on the same reads
-  221/219/213 right, 1/3/9 wrong.
+  15x/10x/5x: 222/209/92 right, 0 wrong, 0/13/130 uncertain (222/219/183 and 0/3/39 with the
+  first model at quality 20); bcftools 1.19 on the same reads 221/219/213 right, 1/3/9 wrong.
+- Stress test `apoe-wgs-validate reps` (`validation/results/replicates.txt`): every HPRC genome
+  thinned 20 times to 15x, 10x, 5x and 3x, 17 760 copies. The first model (two separate site
+  calls, quality 20) made 25 certain wrong calls (5x 14 of 3 854, 3x 11 of 2 552 certain), always a
+  heterozygous site that showed one allele only in 5 to 12 reads.
+- Joint model (`APOE_JOINT=0`: first model, byte-identical): one posterior over the ten diplotypes
+  from all fragments and the haplotype frequencies of ε1 to ε4, instead of two site calls and a
+  phase call. The diplotype quality is the probability of the whole diplotype; genotype and phase
+  qualities follow from it. Same copies at quality 20: 11 certain wrong calls (5x 9 of 3 519, 3x 2 of
+  1 909). New phase source `reads_and_population` and note `phase_from_reads_and_population`;
+  `PREFIX.details.json` has the `posterior` of all ten diplotypes.
+- A call needs quality 30 instead of 20 (`APOE_MIN_GQ`; 20 with `APOE_JOINT=0`): 1 certain wrong
+  call in 11 124 on the copies (5x: 1 of 1 852; 15x 4 430, 10x 4 275 and 3x 567 certain, none
+  wrong), bcftools 759 wrong of 17 694. At 30x nothing changes (lowest diplotype quality 70 on 280
+  genomes). Quality 40 left no wrong call in 8 982.
+- Both sites heterozygous, simulated from 140 e3/e3 genomes (`validation/scripts/simulate_phase.py`,
+  `validation/results/sim`): SIMLINE
+- BAM/CRAM: only the APOE window is read through the index; the unplaced reads at the end of the
+  file are no longer scanned (`APOE_WINDOW_ONLY=0` scans them again). On five 1000 Genomes 30x
+  genomes with 84 000 to 347 000 unplaced reads none carried an anchor and the result was the same
+  (preliminary measurement, not in `validation/results`); a BAM with 30 million unplaced reads took
+  22.7 s instead of under a second on the reference computer.
+- Reads equal to the window outside the two sites skip the dynamic programming (`APOE_EXACT=0`:
+  always full alignment). Byte-identical TSV, JSON and details on 280 genomes at 30x.
+- Result page: boxplots of the base quality per allele, and in the tab "Details" the matrix of the
+  nine genotype pairs with the diplotype each gives and its probability for this sample.
 - Software report `docs/paper/apoe-wgs-report.pdf` and `.html` (4 pages), typeset with Typst by
   `apoe-wgs-validate paper` (feature `paper`) from `validation/results`; the CI rebuilds it and
   compares byte for byte.

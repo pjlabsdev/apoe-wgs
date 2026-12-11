@@ -3,8 +3,8 @@
 //! typed without a reference FASTA.
 //!
 //! A CRAM record stores its bases as differences to the reference, so decoding needs the
-//! reference at the record's place. apoe-wgs only reads the regions of `bamin::regions` and the
-//! unmapped reads (stored in full, no reference needed). The pack holds exactly these regions,
+//! reference at the record's place. apoe-wgs only reads the regions of `bamin::regions` (and, with
+//! APOE_WINDOW_ONLY=0, the unmapped reads, stored in full, no reference needed). The pack holds exactly these regions,
 //! plus MARGIN on each side, and the MD5 of every whole contig, so the contigs of a CRAM header
 //! are recognised by their M5 tag (or by name and length when the tag is missing).
 //!

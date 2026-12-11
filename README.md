@@ -10,7 +10,7 @@ Not released yet. What is new is in the section "Unreleased" of [CHANGELOG.md](C
 
 - **Input:** paired FASTQ, one FASTQ (single-end, interleaved or standard input), or an indexed
   BAM/CRAM on GRCh38 or GRCh37, with or without the reference FASTA (only the APOE window of
-  chromosome 19 and the unmapped reads are read). All give the same result.
+  chromosome 19 is read, through the index). All give the same result.
 - **Placing reads:** 31-mers that occur in the 7-kb APOE window and nowhere else in GRCh38 find
   the reads; each is aligned to the window with both sites masked, so neither base is preferred.
 - **Genotypes:** likelihoods from the base qualities, one vote per fragment (duplicates and
@@ -18,7 +18,7 @@ Not released yet. What is new is in the section "Unreleased" of [CHANGELOG.md](C
 - **Phase:** when both sites are heterozygous, fragments over both sites (138 bases apart) decide
   between ε2/ε4 and ε1/ε3. Without them the diplotype stays uncertain; the population frequency
   only gives the best guess.
-- **Certain or uncertain:** a genotype or diplotype below quality 20 is reported as uncertain with
+- **Certain or uncertain:** a diplotype or genotype below quality 30 (more than 0.1 % probability of being wrong) is reported as uncertain with
   its best guess, never as a call.
 - **Output:** `PREFIX.tsv`, `PREFIX.json` (`genome.apoe.v1`), the measurements behind it
   `PREFIX.details.json` (`genome.apoe.details.v1`), a result page `PREFIX.html` in German and
@@ -46,14 +46,30 @@ Diplotypes (right, wrong, uncertain; bcftools right and wrong):
 | check | 111 | 111 | 0 | 0 | 111 | 0 |
 | unseen | 58 | 58 | 0 | 0 | 58 | 0 |
 | depth15 | 222 | 222 | 0 | 0 | 221 | 1 |
-| depth10 | 222 | 219 | 0 | 3 | 219 | 3 |
-| depth5 | 222 | 183 | 0 | 39 | 213 | 9 |
+| depth10 | 222 | 209 | 0 | 13 | 219 | 3 |
+| depth5 | 222 | 92 | 0 | 130 | 213 | 9 |
 
 `depth15`, `depth10` and `depth5` are the 222 HPRC genomes thinned to 15x, 10x and 5x (the same
-pairs for both tools). apoe-wgs made no wrong call at any depth: all 904 certain calls in the table are
+pairs for both tools). apoe-wgs made no wrong call at any depth: all 803 certain calls in the table are
 right. Where the reads are too few (at 5x often 3 or 4 reads at rs429358), it says uncertain
 instead of guessing; bcftools guesses and is wrong 13 times at 15x, 10x and 5x. The four double
 heterozygotes (ε2/ε4) at 30x were phased from the reads.
+
+Stress test for calls that are certain but wrong: every HPRC genome thinned 20 times with
+different seeds to 15x, 10x, 5x and 3x (17 760 copies, `validation/results/replicates.txt`;
+certain = quality 30 or more for apoe-wgs, every call for bcftools):
+
+| depth | copies | apoe-wgs certain | of them wrong | bcftools wrong |
+|---|---|---|---|---|
+| 15x | 4440 | 4430 | 0 | 4 |
+| 10x | 4440 | 4275 | 0 | 28 |
+| 5x | 4440 | 1852 | 1 | 219 |
+| 3x | 4440 | 567 | 0 | 508 |
+
+The one wrong call is a heterozygous site that showed the same allele in all 11 reads; a quality
+is a probability, and `APOE_MIN_GQ=40` left no wrong call in these copies. Both sites
+heterozygous was also simulated on 140 genomes for ε2/ε4 and ε1/ε3
+([validation](validation/README.md), `validation/results/sim`).
 
 Other inputs: FASTQ, BAM and CRAM with the same reads give byte-identical results, also with 1, 2
 or 8 threads and with or without the reference FASTA; the same reads on GRCh37 give the same

@@ -12,9 +12,11 @@ pub fn min_bq() -> u8 {
     std::env::var("APOE_MIN_BQ").ok().and_then(|v| v.parse().ok()).unwrap_or(13)
 }
 
-/// smallest genotype quality (and diplotype quality) that counts as a call
+/// smallest diplotype quality (and genotype and phase quality) that counts as a call. 30 = at most
+/// 0.1 % wrong: on 17 760 thinned copies (validation/results/replicates.txt) 1 of 11 124 certain calls
+/// was wrong, with 20 it was 11 of 14 282; at 30x nothing changes (lowest quality 70).
 pub fn min_gq() -> u32 {
-    std::env::var("APOE_MIN_GQ").ok().and_then(|v| v.parse().ok()).unwrap_or(20)
+    std::env::var("APOE_MIN_GQ").ok().and_then(|v| v.parse().ok()).unwrap_or(if joint_on() { 30 } else { 20 })
 }
 
 /// APOE_DEDUP=0 keeps fragments with the same outer ends (PCR and optical duplicates)
@@ -44,6 +46,17 @@ const MAX_Q: u32 = 99;
 /// reads do not show the phase: e2 7 %, e3 78 %, e4 14 %, e1 0.03 % (worldwide ranges of the
 /// 1000 Genomes and gnomAD v4 haplotypes; e1 is seen in about 1 of 3 000 haplotypes)
 const FREQ: [(&str, f64); 4] = [("e1", 0.0003), ("e2", 0.07), ("e3", 0.78), ("e4", 0.14)];
+
+/// APOE_JOINT=0: the first model (each site called on its own with ALT_FREQ, diplotype quality =
+/// the smallest of the two genotype qualities and the phase quality). Default: one posterior over
+/// the ten diplotypes of e1 to e4 (joint()).
+pub fn joint_on() -> bool {
+    std::env::var("APOE_JOINT").as_deref() != Ok("0")
+}
+
+/// haplotypes as (base at rs429358, base at rs7412) with the frequencies of the joint model:
+/// rs429358 C = e4 + e1 = 0.15 and rs7412 T = e2 + e1 = 0.08 as in ALT_FREQ, e1 as in FREQ
+const HAPS: [(&str, u8, u8, f64); 4] = [("e1", b'C', b'T', 0.0003), ("e2", b'T', b'T', 0.0797), ("e3", b'T', b'C', 0.7703), ("e4", b'C', b'C', 0.1497)];
 
 fn freq(a: &str) -> f64 {
     FREQ.iter().find(|x| x.0 == a).map_or(1e-6, |x| x.1)
@@ -91,7 +104,9 @@ pub struct Phase {
     /// reads alone, and the Phred quality of the decision with the population prior
     pub read_lod: Option<f64>,
     pub quality: Option<u32>,
-    /// "reads" (the fragments decide), "population" (too few fragments: the prior decides), or null
+    /// "reads" (the fragments decide), "reads_and_population" (the fragments reach the quality
+    /// only together with the population frequencies), "population" (no or too few fragments:
+    /// the prior decides, never a certain call), or null
     pub decided_by: Option<&'static str>,
 }
 
@@ -122,6 +137,9 @@ pub struct Result {
     pub used: Vec<[Option<Obs>; 2]>,
     /// window starts and ends of the kept reads (coverage along the window)
     pub spans: Vec<(u32, u32)>,
+    /// probability of each of the ten diplotypes ("e1/e1" ... "e4/e4") after the reads (joint
+    /// model; empty with APOE_JOINT=0)
+    pub posterior: Vec<(String, f64)>,
 }
 
 /// outer ends of a pair with both mates on the window: (reverse, 5' end) of each mate, sorted
@@ -244,6 +262,54 @@ fn haps(n1: usize, n2: usize, cis24: bool) -> (String, Option<String>) {
     (d, alt)
 }
 
+/// One posterior over the ten diplotypes (pairs of the haplotypes e1 to e4) from all fragments.
+/// A fragment comes from one of the two haplotypes with probability 1/2 and shows that haplotype's
+/// bases at the sites it covers; with FRAG_ERR a fragment over both sites carries no linkage
+/// (chimera), then each site is drawn on its own. Prior: Hardy-Weinberg on HAPS. Unlike two
+/// separate site calls, the prior knows that C at rs429358 and T at rs7412 almost never sit on
+/// one chromosome (e1), and the quality is the probability of the whole diplotype, not the
+/// smaller of two site qualities.
+/// Returns the posterior of each diplotype as (haplotype index a <= b, probability).
+fn joint(used: &[[Option<Obs>; 2]]) -> Vec<((usize, usize), f64)> {
+    let mut dips = vec![];
+    for a in 0..4 {
+        for b in a..4 {
+            dips.push((a, b));
+        }
+    }
+    let pb = |o: &Obs, base: u8| p_base(o.base, base, o.qual);
+    let lp: Vec<f64> = dips
+        .iter()
+        .map(|&(a, b)| {
+            let (ha, hb) = (HAPS[a], HAPS[b]);
+            let prior = if prior_on() { (if a == b { 1.0 } else { 2.0 }) * ha.3 * hb.3 } else { 1.0 };
+            let mut l = prior.log10();
+            for o in used {
+                l += match (&o[0], &o[1]) {
+                    (Some(x), None) => (0.5 * pb(x, ha.1) + 0.5 * pb(x, hb.1)).log10(),
+                    (None, Some(y)) => (0.5 * pb(y, ha.2) + 0.5 * pb(y, hb.2)).log10(),
+                    (Some(x), Some(y)) => {
+                        let linked = 0.5 * pb(x, ha.1) * pb(y, ha.2) + 0.5 * pb(x, hb.1) * pb(y, hb.2);
+                        let free = (0.5 * pb(x, ha.1) + 0.5 * pb(x, hb.1)) * (0.5 * pb(y, ha.2) + 0.5 * pb(y, hb.2));
+                        ((1.0 - FRAG_ERR) * linked + FRAG_ERR * free).log10()
+                    }
+                    (None, None) => 0.0,
+                };
+            }
+            l
+        })
+        .collect();
+    let m = lp.iter().cloned().fold(f64::MIN, f64::max);
+    let w: Vec<f64> = lp.iter().map(|x| 10f64.powf(x - m)).collect();
+    let z: f64 = w.iter().sum();
+    dips.into_iter().zip(w.into_iter().map(|x| x / z)).collect()
+}
+
+/// Phred of the probability `wrong`, at most MAX_Q
+fn phred(wrong: f64) -> u32 {
+    ((-10.0 * wrong.max(1e-30).log10()).round().max(0.0) as u32).min(MAX_Q)
+}
+
 pub fn call(frags: &[crate::reads::Frag]) -> Result {
     let bq = min_bq();
     let dd = dedup_on();
@@ -324,11 +390,74 @@ pub fn call(frags: &[crate::reads::Frag]) -> Result {
         note = if by_reads { "phase_from_reads" } else { "phase_from_population" };
         q = q.min(pq);
     }
-    let (best, alternative) = haps(n1, n2, cis24);
+    let (mut best, mut alternative) = haps(n1, n2, cis24);
+    let mut sites = sites;
+    let mut posterior = vec![];
+    if joint_on() {
+        let post = joint(&used);
+        posterior = post.iter().map(|&((x, y), p)| (format!("{}/{}", HAPS[x].0, HAPS[y].0), p)).collect();
+        let bi = (0..post.len()).max_by(|&a, &b| post[a].1.total_cmp(&post[b].1).then(b.cmp(&a))).unwrap();
+        let ((a, b), pbest) = post[bi];
+        best = format!("{}/{}", HAPS[a].0, HAPS[b].0);
+        q = phred(1.0 - pbest);
+        // genotype of each site: the diplotype posterior summed over the diplotypes with 0, 1, 2
+        // alternative alleles there
+        for (k, sc) in sites.iter_mut().enumerate() {
+            if sc.depth == 0 {
+                continue;
+            }
+            let alt_of = |h: usize| if k == 0 { (HAPS[h].1 == b'C') as usize } else { (HAPS[h].2 == b'T') as usize };
+            let mut g = [0f64; 3];
+            for &((x, y), p) in &post {
+                g[alt_of(x) + alt_of(y)] += p;
+            }
+            let gi = alt_of(a) + alt_of(b);
+            let (rb, ab) = (sc.ref_base.clone(), sc.alt_base.clone());
+            let gts = [format!("{rb}/{rb}"), format!("{rb}/{ab}"), format!("{ab}/{ab}")];
+            sc.gq = phred(1.0 - g[gi]);
+            sc.best = gts[gi].clone();
+            sc.best_alt = gi;
+            sc.genotype = if sc.gq >= min_gq() { gts[gi].clone() } else { "uncertain".into() };
+        }
+        let (n1, n2) = (sites[0].best_alt, sites[1].best_alt);
+        ph.read_lod = None;
+        ph.quality = None;
+        ph.decided_by = None;
+        alternative = None;
+        note = "phase_not_needed";
+        if n1 == 1 && n2 == 1 {
+            // e2/e4 (haplotypes 1 and 3) against e1/e3 (0 and 2): from the fragments over both
+            // sites alone (read_lod) and with the prior (quality), as in the first model
+            let lik = |h: [(u8, u8); 2]| -> f64 {
+                both.iter()
+                    .map(|(x, y)| {
+                        let p = |hh: (u8, u8)| p_base(x.base, hh.0, x.qual) * p_base(y.base, hh.1, y.qual);
+                        ((1.0 - FRAG_ERR) * (0.5 * p(h[0]) + 0.5 * p(h[1])) + FRAG_ERR * 0.25).log10()
+                    })
+                    .sum()
+            };
+            let lod = lik([(b'T', b'T'), (b'C', b'C')]) - lik([(b'C', b'T'), (b'T', b'C')]);
+            let p24 = post.iter().find(|x| x.0 == (1, 3)).unwrap().1;
+            let p13 = post.iter().find(|x| x.0 == (0, 2)).unwrap().1;
+            let is24 = (a, b) == (1, 3);
+            let pq = phred(if is24 { p13 } else { p24 } / (p24 + p13));
+            let read_q = (10.0 * lod.abs()).round() as u32;
+            let by_reads = read_q >= min_gq() && (lod >= 0.0) == is24;
+            ph.read_lod = Some((lod * 1000.0).round() / 1000.0);
+            ph.quality = Some(pq);
+            // reads alone, reads that reach the quality only together with the population
+            // frequencies, or the population (no fragment over both sites, or too few)
+            let helped = !by_reads && pq >= min_gq() && lod != 0.0 && (lod > 0.0) == is24;
+            ph.decided_by = Some(if by_reads { "reads" } else if helped { "reads_and_population" } else { "population" });
+            note = if by_reads { "phase_from_reads" } else if helped { "phase_from_reads_and_population" } else { "phase_from_population" };
+            alternative = Some(if is24 { "e1/e3".to_string() } else { "e2/e4".to_string() });
+        }
+    }
     if sites.iter().any(|s| s.depth == 0) {
         note = "no_reads";
     } else if q < min_gq() {
-        note = if sites.iter().any(|s| s.gq < min_gq()) { "low_genotype_quality" } else { "low_phase_quality" };
+        let phase_low = ph.quality.is_some_and(|p| p < min_gq());
+        note = if sites.iter().any(|s| s.gq < min_gq()) || !phase_low { "low_genotype_quality" } else { "low_phase_quality" };
     }
     let called = q >= min_gq() && sites.iter().all(|s| s.depth > 0);
     crate::runlog::decision(
@@ -345,6 +474,7 @@ pub fn call(frags: &[crate::reads::Frag]) -> Result {
         frags: fs,
         used,
         spans,
+        posterior,
     }
 }
 
@@ -399,6 +529,30 @@ mod tests {
         let r = call(&many(&[(Some(b'C'), Some(b'C'), 8), (Some(b'T'), Some(b'T'), 8)]));
         assert_eq!(r.diplotype.call, "e2/e4");
         assert_eq!(r.phase.decided_by, Some("reads"));
+    }
+
+    #[test]
+    fn a_rare_e1_needs_more_than_ten_reads() {
+        // rs429358 shows only C in 10 fragments, rs7412 is heterozygous: e1/e4, or e2/e4 with the
+        // T allele of rs429358 missed by chance (1 in 1024). e2/e4 is 260 times as frequent as
+        // e1/e4, so the reads do not decide; two separate site calls gave C/C with GQ 20 here.
+        let spec = |n: usize| many(&[(Some(b'C'), None, n), (None, Some(b'C'), 8), (None, Some(b'T'), 8)]);
+        let r = call(&spec(10));
+        assert_eq!((r.diplotype.call.as_str(), r.diplotype.best.as_str()), ("uncertain", "e1/e4"));
+        assert_eq!(r.sites[0].genotype, "uncertain");
+        assert_eq!(r.sites[1].genotype, "C/T");
+        // with 25 fragments the missed allele is no explanation any more
+        let r = call(&spec(25));
+        assert_eq!(r.diplotype.call, "e1/e4");
+    }
+
+    #[test]
+    fn diplotype_quality_counts_both_sites() {
+        // 5 reference fragments at each site: each site alone is nearly certain, but the chance
+        // that one of the two is heterozygous after all is the sum of both
+        let r = call(&many(&[(Some(b'T'), None, 5), (None, Some(b'C'), 5)]));
+        assert_eq!(r.diplotype.best, "e3/e3");
+        assert!(r.diplotype.quality < r.sites[0].gq.min(r.sites[1].gq), "{} {:?}", r.diplotype.quality, (r.sites[0].gq, r.sites[1].gq));
     }
 
     #[test]

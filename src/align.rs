@@ -102,8 +102,71 @@ pub fn place(db: &Db, s: &[u8]) -> Option<(bool, i64, u32)> {
     Some((best.0, best.1, votes.len() as u32))
 }
 
+/// APOE_EXACT=0: every read goes through the full alignment, as before
+fn exact_on() -> bool {
+    std::env::var("APOE_EXACT").as_deref() != Ok("0")
+}
+
+/// Short cut for a read that equals the window along its diagonal at every base outside the two
+/// sites (most reads): the local alignment is then the whole read on that diagonal, with the
+/// score of its bases outside the sites, so the matrices are not needed. The result is the same
+/// as that of the full alignment; it is not used when the full alignment could differ: a site at
+/// the first or last base of the read (a base scoring 0 at the end is left out of a local
+/// alignment), or the same read sequence once more within the band (a repeat; the full alignment
+/// then takes the first place in its scan order).
+fn exact(s: &[u8], q: &[u8], w: &[u8], diag: i64, rev: bool, lo: usize, hi: usize) -> Option<Aln> {
+    if diag < 0 {
+        return None;
+    }
+    let d = diag as usize;
+    if d + s.len() > w.len() {
+        return None;
+    }
+    let site_pos: Vec<usize> = SITES.iter().map(|x| x.pos - OFFSET).collect();
+    let mut score = 0;
+    for (i, &b) in s.iter().enumerate() {
+        if site_pos.contains(&(d + i)) {
+            if i == 0 || i + 1 == s.len() {
+                return None;
+            }
+            continue;
+        }
+        if b != w[d + i] || b == b'N' {
+            return None;
+        }
+        score += MATCH;
+    }
+    if score < min_score() {
+        return None;
+    }
+    // the same bases at another start within the band: leave it to the full alignment
+    for o in lo..=hi.saturating_sub(s.len()) {
+        if o != d && (0..s.len()).all(|i| site_pos.contains(&(o + i)) || s[i] == w[o + i]) {
+            return None;
+        }
+    }
+    let fl = flank();
+    let mut sites = [None, None];
+    for (k, &p) in site_pos.iter().enumerate() {
+        if p < d || p >= d + s.len() {
+            continue;
+        }
+        let r = p - d;
+        // aligned pairs left and right of the site, as counted on the full alignment
+        if r < fl || s.len() - 1 - r < fl {
+            continue;
+        }
+        sites[k] = Some(Obs { base: s[r], qual: if q.len() == s.len() { q[r] } else { NO_QUAL } });
+    }
+    Some(Aln { start: d as u32, end: (d + s.len()) as u32, reverse: rev, score, edits: 0, sites })
+}
+
 /// align a read (sequencing orientation; qual is Phred without offset, may be empty) to the window
 pub fn align(db: &Db, seq: &[u8], qual: &[u8]) -> Option<Aln> {
+    align_with(db, seq, qual, exact_on())
+}
+
+fn align_with(db: &Db, seq: &[u8], qual: &[u8], short_cut: bool) -> Option<Aln> {
     if seq.len() > MAX_LEN {
         return None;
     }
@@ -122,6 +185,11 @@ pub fn align(db: &Db, seq: &[u8], qual: &[u8]) -> Option<Aln> {
     let refseg = &w[lo..hi];
     let site_at: Vec<Option<usize>> = SITES.iter().map(|x| (x.pos - OFFSET).checked_sub(lo).filter(|&i| i < refseg.len())).collect();
     let masked = |j: usize| site_at.iter().any(|&x| x == Some(j));
+    if short_cut {
+        if let Some(a) = exact(&s, &q, w, diag, rev, lo, hi) {
+            return Some(a);
+        }
+    }
     // Gotoh local alignment, read along rows, window segment along columns
     let (n, m) = (s.len(), refseg.len());
     let neg = i32::MIN / 4;
@@ -281,6 +349,52 @@ mod tests {
         let a = align(&db, &r, &[]).unwrap();
         assert_eq!(a.sites[0].unwrap().base, b'T');
         assert_eq!(a.edits, 3);
+    }
+
+    #[test]
+    fn short_cut_equals_full_alignment() {
+        // reads without a difference to the window, at every start around the two sites, several
+        // lengths, both strands, with reference, alternative and N bases at the sites: the short
+        // cut and the full alignment give the same alignment, also where a site is the first or
+        // the last base of the read
+        let db = Db::load();
+        let sites: Vec<usize> = SITES.iter().map(|x| x.pos).collect();
+        let (mut n, mut cut) = (0, 0);
+        for len in [36usize, 75, 100, 150, 151, 250] {
+            for start in (sites[0] - len - 3)..(sites[1] + 4) {
+                let base = read_at(&db, start, len);
+                for variant in 0..4 {
+                    let mut r = base.clone();
+                    for (k, &p) in sites.iter().enumerate() {
+                        if p >= start && p < start + len {
+                            match (variant, k) {
+                                (1, 0) | (3, 0) => r[p - start] = SITES[0].alt,
+                                (2, 1) | (3, 1) => r[p - start] = SITES[1].alt,
+                                _ => {}
+                            }
+                            if variant == 3 && (start + len) % 5 == 0 {
+                                r[p - start] = b'N';
+                            }
+                        }
+                    }
+                    let q: Vec<u8> = (0..len).map(|i| 20 + (i % 20) as u8).collect();
+                    for rc in [false, true] {
+                        let (rr, qq) = if rc { (revcomp(&r), q.iter().rev().copied().collect::<Vec<u8>>()) } else { (r.clone(), q.clone()) };
+                        let full = align_with(&db, &rr, &qq, false);
+                        let fast = align_with(&db, &rr, &qq, true);
+                        assert_eq!(fast, full, "start {start} len {len} variant {variant} reverse {rc}");
+                        n += 1;
+                        let w = &db.window;
+                        if let Some(a) = &full {
+                            let d = a.start as usize;
+                            let s = if rc { revcomp(&rr) } else { rr.clone() };
+                            cut += exact(&s, &qq, w, d as i64, rc, d.saturating_sub(40), (d + len + 40).min(w.len())).is_some() as u32;
+                        }
+                    }
+                }
+            }
+        }
+        assert!(n > 5000 && cut > n / 2, "{cut} of {n} reads took the short cut");
     }
 
     #[test]
