@@ -31,6 +31,13 @@ pub const VALIDATION: [Val; 6] = [
     Val { id: "depth5", samples: 222, right: 92, wrong: 0, uncertain: 130, bcf_right: 213, bcf_wrong: 9 },
 ];
 
+/// rare variants at 30x: real carriers in the HPRC genomes (validation/results/rare_30x.txt) and
+/// simulated carriers (validation/results/sim_rare/30x.txt); (carriers, found), then the sites of
+/// non-carriers in both together and how many of them were reported as found. A test compares.
+pub const RARE_REAL: (u64, u64) = (4, 4);
+pub const RARE_SIM: (u64, u64) = (708, 708);
+pub const RARE_NON_CARRIER: (u64, u64) = (3898, 0);
+
 /// lowest depth at the sites (fragments with a usable base) the validation covers: the 10x set of
 /// validation/results/depth10.txt
 pub const MIN_DEPTH: u64 = 8;
@@ -76,20 +83,35 @@ const MSG: &[(&str, &str, &str)] = &[
     ("qc-depth", "Reads an beiden Stellen (kleinere Zahl)", "Reads at both sites (smaller number)"),
     ("qc-depth-req", "mindestens 8 (etwa 10x); darunter bleiben Aussagen richtig, sind aber öfter unsicher", "at least 8 (about 10x); below, calls stay right but more often uncertain"),
     ("qc-gq", "Beide Genotypen sicher", "Both genotypes certain"),
-    ("qc-gq-req", "Qualität mindestens 20", "quality at least 20"),
+    ("qc-gq-req", "Qualität mindestens { $q }", "quality at least { $q }"),
     ("qc-other", "Reads mit dritter Base", "Reads with a third base"),
     ("qc-other-req", "höchstens 10 % der Reads; mehr deutet auf Fehler oder eine seltene Variante", "at most 10 % of the reads; more points to errors or a rare variant"),
     ("qc-dup", "Duplikate entfernt", "Duplicates removed"),
     ("qc-info", "zur Information", "for information"),
-    ("method-text", "apoe-wgs sucht in allen Reads nach 31-meren, die im APOE-Fenster von GRCh38 (7 kb, chr19:44 904 001-44 911 000) und sonst nirgends im Genom vorkommen, und richtet jeden gefundenen Read mit einer lokalen Ausrichtung (affine Lücken, Werte wie bwa-mem) auf das Fenster aus; rs429358 und rs7412 sind dabei maskiert, damit keine Base bevorzugt wird. Duplikate (gleiche äußere Enden) zählen einmal, überlappende Mates an einer Stelle einmal. Aus den Basen mit Qualität ab 13 folgen die Genotyp-Wahrscheinlichkeiten und die Qualität (GQ, Phred). Sind beide Stellen heterozygot, entscheiden Fragmente, die beide Stellen abdecken (138 bp Abstand), zwischen ε2/ε4 und ε1/ε3; fehlen sie, entscheidet die Häufigkeit in der Bevölkerung, und das Ergebnis wird so gekennzeichnet.", "apoe-wgs looks in all reads for 31-mers that occur in the APOE window of GRCh38 (7 kb, chr19:44,904,001-44,911,000) and nowhere else in the genome, and aligns every read found to the window with a local alignment (affine gaps, scores as bwa-mem); rs429358 and rs7412 are masked, so that no base is preferred. Duplicates (same outer ends) count once, overlapping mates at a site once. The bases with quality 13 or more give the genotype likelihoods and the quality (GQ, Phred). When both sites are heterozygous, fragments that cover both sites (138 bp apart) decide between ε2/ε4 and ε1/ε3; without them the population frequency decides, and the result is marked so."),
+    ("method-text", "apoe-wgs sucht in allen Reads nach 31-meren, die im APOE-Fenster von GRCh38 (7 kb, chr19:44 904 001-44 911 000) und sonst nirgends im Genom vorkommen, und richtet jeden gefundenen Read mit einer lokalen Ausrichtung (affine Lücken, Werte wie bwa-mem) auf das Fenster aus; rs429358 und rs7412 sind dabei maskiert, damit keine Base bevorzugt wird. Duplikate (gleiche äußere Enden) zählen einmal, überlappende Mates an einer Stelle einmal. Aus den Basen mit Qualität ab 13 folgt eine gemeinsame Wahrscheinlichkeit für die zehn möglichen ε-Genotypen (Vorwissen: Häufigkeit der ε-Allele in der Bevölkerung) und daraus die Qualität (Phred). Sind beide Stellen heterozygot, entscheiden Fragmente, die beide Stellen abdecken (138 bp Abstand), zwischen ε2/ε4 und ε1/ε3; fehlen sie, entscheidet die Häufigkeit in der Bevölkerung, und das Ergebnis wird so gekennzeichnet.", "apoe-wgs looks in all reads for 31-mers that occur in the APOE window of GRCh38 (7 kb, chr19:44,904,001-44,911,000) and nowhere else in the genome, and aligns every read found to the window with a local alignment (affine gaps, scores as bwa-mem); rs429358 and rs7412 are masked, so that no base is preferred. Duplicates (same outer ends) count once, overlapping mates at a site once. The bases with quality 13 or more give one joint probability for the ten possible ε genotypes (prior: frequency of the ε alleles in the population) and from it the quality (Phred). When both sites are heterozygous, fragments that cover both sites (138 bp apart) decide between ε2/ε4 and ε1/ε3; without them the population frequency decides, and the result is marked so."),
+    ("method-text-rare", "apoe-wgs sucht in allen Reads nach 31-meren, die im APOE-Fenster von GRCh38 (7 kb, chr19:44 904 001-44 911 000) und sonst nirgends im Genom vorkommen, und richtet jeden gefundenen Read mit einer lokalen Ausrichtung (affine Lücken, Werte wie bwa-mem) auf das Fenster aus; rs429358 und rs7412 sind dabei maskiert, damit keine Base bevorzugt wird. Duplikate (gleiche äußere Enden) zählen einmal, überlappende Mates an einer Stelle einmal. Aus den Basen mit Qualität ab 13 folgt eine gemeinsame Wahrscheinlichkeit für die zehn möglichen ε-Genotypen (Vorwissen: Häufigkeit der ε-Allele in der Bevölkerung) und daraus die Qualität (Phred). Sind beide Stellen heterozygot, entscheiden Fragmente, die beide Stellen abdecken (138 bp Abstand), zwischen ε2/ε4 und ε1/ε3; fehlen sie, entscheidet die Häufigkeit in der Bevölkerung, und das Ergebnis wird so gekennzeichnet. Fünf seltene Varianten werden an denselben Reads gelesen, jede für sich: gefunden heißt, mindestens 2 Fragmente tragen die Variante und ein Genotyp ohne sie ist mit der Qualitätsgrenze ausgeschlossen; nicht gefunden heißt, die Reads schließen einen Träger mit derselben Grenze aus.", "apoe-wgs looks in all reads for 31-mers that occur in the APOE window of GRCh38 (7 kb, chr19:44,904,001-44,911,000) and nowhere else in the genome, and aligns every read found to the window with a local alignment (affine gaps, scores as bwa-mem); rs429358 and rs7412 are masked, so that no base is preferred. Duplicates (same outer ends) count once, overlapping mates at a site once. The bases with quality 13 or more give one joint probability for the ten possible ε genotypes (prior: frequency of the ε alleles in the population) and from it the quality (Phred). When both sites are heterozygous, fragments that cover both sites (138 bp apart) decide between ε2/ε4 and ε1/ε3; without them the population frequency decides, and the result is marked so. Five rare variants are read from the same reads, each on its own: found means that at least 2 fragments carry the variant and a genotype without it is excluded at the quality threshold; not found means that the reads exclude a carrier at the same threshold."),
     ("method-paper", "Forschungsbericht und Software: { $link }", "Research report and software: { $link }"),
     ("val-dev", "{ $samples } Genome mit assemblierten Haplotypen (HPRC, 1000-Genomes-30x, Entwicklung): APOE-Genotyp { $right } richtig, { $wrong } falsch, { $uncertain } unsicher; bcftools { $bcf_right } richtig, { $bcf_wrong } falsch", "{ $samples } genomes with assembled haplotypes (HPRC, 1000 Genomes 30x, development): APOE genotype { $right } right, { $wrong } wrong, { $uncertain } uncertain; bcftools { $bcf_right } right, { $bcf_wrong } wrong"),
     ("val-check", "{ $samples } weitere Genome (HPRC, Prüfsatz): APOE-Genotyp { $right } richtig, { $wrong } falsch, { $uncertain } unsicher; bcftools { $bcf_right } richtig, { $bcf_wrong } falsch", "{ $samples } further genomes (HPRC, check set): APOE genotype { $right } right, { $wrong } wrong, { $uncertain } uncertain; bcftools { $bcf_right } right, { $bcf_wrong } wrong"),
     ("val-unseen", "{ $samples } ungesehene Genome (HGSVC3-Assemblies, 1000-Genomes-30x), einmal mit eingefrorener Version gemessen: { $right } richtig, { $wrong } falsch, { $uncertain } unsicher; bcftools { $bcf_right } richtig, { $bcf_wrong } falsch", "{ $samples } unseen genomes (HGSVC3 assemblies, 1000 Genomes 30x), measured once with a frozen version: { $right } right, { $wrong } wrong, { $uncertain } uncertain; bcftools { $bcf_right } right, { $bcf_wrong } wrong"),
+    ("val-rare", "Seltene Varianten bei 30x: { $real_found } von { $real } echten Trägern (HPRC) und { $sim_found } von { $sim } simulierten Trägern gefunden; an { $nc } Stellen von Nicht-Trägern { $nc_wrong } fälschlich gefunden", "Rare variants at 30x: { $real_found } of { $real } real carriers (HPRC) and { $sim_found } of { $sim } simulated carriers found; { $nc_wrong } wrongly found at { $nc } sites of non-carriers"),
     ("val-depth15", "Die { $samples } HPRC-Genome auf 15x ausgedünnt: { $right } richtig, { $wrong } falsch, { $uncertain } unsicher; bcftools { $bcf_right } richtig, { $bcf_wrong } falsch", "The { $samples } HPRC genomes thinned to 15x: { $right } right, { $wrong } wrong, { $uncertain } uncertain; bcftools { $bcf_right } right, { $bcf_wrong } wrong"),
     ("val-depth5", "Auf 5x ausgedünnt: { $right } richtig, { $wrong } falsch, { $uncertain } unsicher (zu wenige Reads für eine sichere Aussage); bcftools { $bcf_right } richtig, { $bcf_wrong } falsch", "Thinned to 5x: { $right } right, { $wrong } wrong, { $uncertain } uncertain (too few reads for a certain call); bcftools { $bcf_right } right, { $bcf_wrong } wrong"),
     ("val-depth10", "Auf 10x ausgedünnt: { $right } richtig, { $wrong } falsch, { $uncertain } unsicher; bcftools { $bcf_right } richtig, { $bcf_wrong } falsch", "Thinned to 10x: { $right } right, { $wrong } wrong, { $uncertain } uncertain; bcftools { $bcf_right } right, { $bcf_wrong } wrong"),
     ("limit-two-sites", "apoe-wgs liest nur rs429358 und rs7412. Seltene weitere Varianten in APOE (z. B. Christchurch R136S, APOE3-Jacksonville) werden nicht bestimmt.", "apoe-wgs reads only rs429358 and rs7412. Rare further variants in APOE (e.g. Christchurch R136S, APOE3-Jacksonville) are not determined."),
+    ("limit-seven-sites", "apoe-wgs liest rs429358, rs7412 und fünf seltene Varianten (Leu28Pro, Arg136Ser, Arg145Cys, Val236Glu, Arg251Gly). Andere seltene Varianten in APOE, Deletionen und Kopienzahländerungen werden nicht bestimmt.", "apoe-wgs reads rs429358, rs7412 and five rare variants (Leu28Pro, Arg136Ser, Arg145Cys, Val236Glu, Arg251Gly). Other rare variants in APOE, deletions and copy number changes are not determined."),
+    ("table-rare", "Seltene Varianten in APOE", "Rare variants in APOE"),
+    ("col-variant", "Variante", "Variant"),
+    ("col-rsid", "rs-Nummer", "rs number"),
+    ("col-status", "Ergebnis", "Result"),
+    ("rare-found", "gefunden", "found"),
+    ("rare-not_found", "nicht gefunden", "not found"),
+    ("rare-uncertain", "unsicher (zu wenige Reads)", "uncertain (too few reads)"),
+    ("rare-not_covered", "keine Reads", "no reads"),
+    ("rare-none", "Seltene Varianten: keine der { $n } geprüften gefunden.", "Rare variants: none of the { $n } checked was found."),
+    ("rare-some", "Seltene Variante gefunden: { $list }.", "Rare variant found: { $list }."),
+    ("rare-open", "Seltene Varianten: { $m } von { $n } nicht beurteilbar (zu wenige Reads): { $list }.", "Rare variants: { $m } of { $n } could not be judged (too few reads): { $list }."),
+    ("mean-rare", "Eine gefundene seltene Variante kann die Wirkung des ε-Allels verändern, auf dem sie liegt (für Arg136Ser, Val236Glu und Arg251Gly ist in Studien ein geringeres Alzheimer-Risiko beschrieben). Die üblichen Risikoangaben zum ε-Genotyp gelten dann nicht ohne Weiteres; auf welchem Chromosom die Variante liegt, bestimmt apoe-wgs nicht.", "A rare variant that was found can change the effect of the ε allele it lies on (for Arg136Ser, Val236Glu and Arg251Gly studies describe a lower risk of Alzheimer disease). The usual risk statements for the ε genotype then do not simply apply; apoe-wgs does not determine on which chromosome the variant lies."),
     ("limit-gc", "Exon 4 von APOE ist sehr GC-reich (etwa 75 %); kurze Reads decken es oft schwächer ab als den Rest des Genoms.", "Exon 4 of APOE is very GC-rich (about 75 %); short reads often cover it less than the rest of the genome."),
     ("limit-short", "Für kurze Reads gebaut (bis 1000 Basen); Long Reads werden nicht ausgerichtet.", "Built for short reads (up to 1000 bases); long reads are not aligned."),
     ("limit-low-depth", "Die Zahl der Reads an einer Stelle liegt unter dem geprüften Bereich; das Ergebnis ist unsicherer als angegeben.", "The number of reads at a site lies below the validated range; the result is less certain than stated."),
@@ -197,6 +219,22 @@ pub fn build(prefix: &str) -> Result<Value, String> {
             "n": u(&x["depth"]), "ref": u(&x["ref_count"]), "rb": s(&x["ref_base"]), "alt": u(&x["alt_count"]), "ab": s(&x["alt_base"]), "gq": u(&x["gq"])})),
             "certainty": {"level": if gt == "uncertain" { "none" } else { "certain" }}, "source": {"file": file, "path": format!("sites[{i}]")}}));
     }
+    // rare variants (absent in a result written with APOE_RARE=0)
+    let rare = rep["rare_variants"].as_array().unwrap_or(&empty);
+    let rare_found: Vec<&Value> = rare.iter().filter(|x| x["status"] == "found").collect();
+    let rare_open: Vec<&Value> = rare.iter().filter(|x| x["status"] == "uncertain" || x["status"] == "not_covered").collect();
+    let names = |v: &[&Value], gt: bool| v.iter().map(|x| if gt { format!("{} ({}, {})", s(&x["name"]), s(&x["id"]), s(&x["best"])) } else { s(&x["name"]) }).collect::<Vec<_>>().join(", ");
+    if !rare.is_empty() {
+        if rare_found.is_empty() && rare_open.is_empty() {
+            findings.push(json!({"id": "rare", "text": tx("rare-none", json!({"n": rare.len()})), "certainty": {"level": "certain"}, "source": {"file": file, "path": "rare_variants"}}));
+        }
+        if !rare_found.is_empty() {
+            findings.push(json!({"id": "rare", "text": tx("rare-some", json!({"list": names(&rare_found, true)})), "certainty": {"level": "certain"}, "source": {"file": file, "path": "rare_variants"}}));
+        }
+        if !rare_open.is_empty() {
+            findings.push(json!({"id": "rare_open", "text": tx("rare-open", json!({"m": rare_open.len(), "n": rare.len(), "list": names(&rare_open, false)})), "certainty": {"level": "none"}, "source": {"file": file, "path": "rare_variants"}}));
+        }
+    }
     let span = u(&ph["tt"]) + u(&ph["tc"]) + u(&ph["cc"]) + u(&ph["ct"]);
     let other = ap["alternative"].as_str().map(eps).unwrap_or_default();
     let phase_text = match ph["decided_by"].as_str() {
@@ -214,7 +252,8 @@ pub fn build(prefix: &str) -> Result<Value, String> {
         .map(|(i, x)| json!([x["id"], x["pos_grch38"], crate::db::SITES[i].change, if s(&x["genotype"]) == "uncertain" { format!("{} ?", s(&x["best"])) } else { s(&x["genotype"]) }, x["depth"], x["ref_count"], x["alt_count"], x["gq"]]))
         .collect();
     let prows = vec![json!(["T-T", "ε2", ph["tt"]]), json!(["T-C", "ε3", ph["tc"]]), json!(["C-C", "ε4", ph["cc"]]), json!(["C-T", "ε1", ph["ct"]])];
-    let results = json!([
+    let rrows: Vec<Value> = rare.iter().map(|x| json!([x["name"], x["id"], x["change"], tx(&format!("rare-{}", s(&x["status"])), json!({})), x["best"], x["depth"], x["ref_count"], x["alt_count"], x["gq"]])).collect();
+    let mut results = json!([
         {"id": "sites", "kind": "table", "title": tx("table-sites", json!({})), "columns": col(&["col-site", "col-pos", "col-change", "col-gt", "col-depth", "col-ref", "col-alt", "col-gq"]), "rows": srows},
         {"id": "phase", "kind": "table", "title": tx("table-phase", json!({})), "columns": col(&["col-hap", "col-allele", "col-frags"]), "rows": prows},
         {"id": "reads", "kind": "chart", "title": tx("chart-reads", json!({})), "chart": {"type": "stacked_bar",
@@ -222,22 +261,29 @@ pub fn build(prefix: &str) -> Result<Value, String> {
             "y": {"label": tx("col-site", json!({})), "values": sites.iter().map(|x| x["id"].clone()).collect::<Vec<_>>()}}},
     ]);
 
+    if !rare.is_empty() {
+        let t = json!({"id": "rare", "kind": "table", "title": tx("table-rare", json!({})), "columns": col(&["col-variant", "col-rsid", "col-change", "col-status", "col-gt", "col-depth", "col-ref", "col-alt", "col-gq"]), "rows": rrows});
+        results.as_array_mut().unwrap().insert(1, t);
+    }
     let mind = sites.iter().map(|x| u(&x["depth"])).min().unwrap_or(0);
     let gq_ok = sites.iter().all(|x| s(&x["genotype"]) != "uncertain");
     let oth = sites.iter().map(|x| u(&x["other_count"])).sum::<u64>();
     let all = sites.iter().map(|x| u(&x["depth"])).sum::<u64>().max(1);
     let quality = vec![
         json!({"id": "depth", "label": tx("qc-depth", json!({})), "value": mind, "ok": mind >= MIN_DEPTH, "requirement": tx("qc-depth-req", json!({}))}),
-        json!({"id": "genotypes", "label": tx("qc-gq", json!({})), "value": gq_ok, "ok": gq_ok, "requirement": tx("qc-gq-req", json!({}))}),
+        json!({"id": "genotypes", "label": tx("qc-gq", json!({})), "value": gq_ok, "ok": gq_ok, "requirement": tx("qc-gq-req", json!({"q": crate::call::min_gq()}))}),
         json!({"id": "third_base", "label": tx("qc-other", json!({})), "value": oth, "ok": oth * 10 <= all, "requirement": tx("qc-other-req", json!({}))}),
         json!({"id": "duplicates", "label": tx("qc-dup", json!({})), "value": rep["fragments"]["duplicates"], "ok": Value::Null, "requirement": tx("qc-info", json!({}))}),
     ];
     let all_ok = quality.iter().all(|q| q["ok"].as_bool() != Some(false));
-    let validation: Vec<Value> = VALIDATION
+    let mut validation: Vec<Value> = VALIDATION
         .iter()
         .map(|v| json!({"id": v.id, "text": tx(&format!("val-{}", v.id), json!({"samples": v.samples, "right": v.right, "wrong": v.wrong, "uncertain": v.uncertain, "bcf_right": v.bcf_right, "bcf_wrong": v.bcf_wrong})), "source": format!("validation/results/{}.txt", v.id)}))
         .collect();
-    let mut limits: Vec<Value> = ["limit-two-sites", "limit-gc", "limit-short"].iter().map(|k| json!({"text": tx(k, json!({})), "sample": false})).collect();
+    if !rare.is_empty() {
+        validation.push(json!({"id": "rare", "text": tx("val-rare", json!({"real": RARE_REAL.0, "real_found": RARE_REAL.1, "sim": RARE_SIM.0, "sim_found": RARE_SIM.1, "nc": RARE_NON_CARRIER.0, "nc_wrong": RARE_NON_CARRIER.1})), "source": "validation/results/rare_30x.txt, validation/results/sim_rare/30x.txt"}));
+    }
+    let mut limits: Vec<Value> = [if rare.is_empty() { "limit-two-sites" } else { "limit-seven-sites" }, "limit-gc", "limit-short"].iter().map(|k| json!({"text": tx(k, json!({})), "sample": false})).collect();
     if mind < MIN_DEPTH {
         limits.push(json!({"text": tx("limit-low-depth", json!({})), "sample": true}));
     }
@@ -254,6 +300,9 @@ pub fn build(prefix: &str) -> Result<Value, String> {
             meaning.push(tx(k, json!({})));
         }
     }
+    if !rare_found.is_empty() {
+        meaning.push(tx("mean-rare", json!({})));
+    }
     if best == "e3/e3" {
         meaning.push(tx("mean-e3", json!({})));
     }
@@ -263,7 +312,7 @@ pub fn build(prefix: &str) -> Result<Value, String> {
     } else {
         json!({"id": "apoe-wgs", "apa": format!("Jungwirth, P. (2026). apoe-wgs: APOE genotype from whole-genome sequencing (Version {}) [Computer software]. Zenodo.", s(&rep["version"])), "doi": DOI})
     };
-    let refs = vec![
+    let mut refs = vec![
         tool_ref,
         json!({"id": "farrer1997", "apa": "Farrer, L. A., Cupples, L. A., Haines, J. L., et al. (1997). Effects of age, sex, and ethnicity on the association between apolipoprotein E genotype and Alzheimer disease: a meta-analysis. JAMA, 278(16), 1349–1356.", "doi": "10.1001/jama.1997.03550160069041"}),
         json!({"id": "belloy2023", "apa": "Belloy, M. E., Andrews, S. J., Le Guen, Y., et al. (2023). APOE genotype and Alzheimer disease risk across age, sex, and population ancestry. JAMA Neurology, 80(12), 1284–1294.", "doi": "10.1001/jamaneurol.2023.3599"}),
@@ -272,6 +321,10 @@ pub fn build(prefix: &str) -> Result<Value, String> {
         json!({"id": "hprc", "apa": "Liao, W.-W., Asri, M., Ebler, J., et al. (2023). A draft human pangenome reference. Nature, 617, 312–324.", "doi": "10.1038/s41586-023-05896-x"}),
         json!({"id": "kg30x", "apa": "Byrska-Bishop, M., Evani, U. S., Zhao, X., et al. (2022). High-coverage whole-genome sequencing of the expanded 1000 Genomes Project cohort including 602 trios. Cell, 185(18), 3426–3440.", "doi": "10.1016/j.cell.2022.08.004"}),
     ];
+    if !rare.is_empty() {
+        refs.push(json!({"id": "leguen2022", "apa": "Le Guen, Y., Belloy, M. E., Grenier-Boley, B., et al. (2022). Association of rare APOE missense variants V236E and R251G with risk of Alzheimer disease. JAMA Neurology, 79(7), 652–663.", "doi": "10.1001/jamaneurol.2022.1166"}));
+        refs.push(json!({"id": "arboleda2019", "apa": "Arboleda-Velasquez, J. F., Lopera, F., O'Hare, M., et al. (2019). Resistance to autosomal dominant Alzheimer's disease in an APOE3 Christchurch homozygote: a case report. Nature Medicine, 25, 1680–1683.", "doi": "10.1038/s41591-019-0611-3"}));
+    }
     let link = if DOI.is_empty() { REPO.to_string() } else { format!("https://doi.org/{DOI}") };
     let mut part = Map::new();
     part.insert("schema".into(), json!(SCHEMA));
@@ -280,7 +333,7 @@ pub fn build(prefix: &str) -> Result<Value, String> {
     part.insert("results".into(), results);
     part.insert("quality".into(), json!({"ok": all_ok, "items": quality}));
     part.insert("meaning".into(), json!(meaning));
-    part.insert("method".into(), json!({"text": tx("method-text", json!({})), "paper": {"text": tx("method-paper", json!({"link": link})), "doi": DOI, "url": REPO}}));
+    part.insert("method".into(), json!({"text": tx(if rare.is_empty() { "method-text" } else { "method-text-rare" }, json!({})), "paper": {"text": tx("method-paper", json!({"link": link})), "doi": DOI, "url": REPO}}));
     part.insert("validation".into(), json!(validation));
     part.insert("limits".into(), json!(limits));
     part.insert("references".into(), json!(refs));
@@ -413,6 +466,26 @@ mod tests {
             assert_eq!((n(field(a, "n ")), n(field(a, "right ")), n(field(a, "wrong ")), n(field(a, "uncertain "))), (v.samples, v.right, v.wrong, v.uncertain), "{}", v.id);
             let b = line("bcftools\t");
             assert_eq!((n(field(b, "right ")), n(field(b, "wrong "))), (v.bcf_right, v.bcf_wrong), "{}", v.id);
+        }
+    }
+
+    /// the rare-variant numbers of the page and the README table are those of validation/results
+    #[test]
+    fn rare_numbers() {
+        let root = env!("CARGO_MANIFEST_DIR");
+        let n = |x: &str| x.parse::<u64>().unwrap();
+        let all = |f: &str| std::fs::read_to_string(format!("{root}/validation/results/{f}.txt")).unwrap().lines().find(|l| l.starts_with("all\t")).unwrap().to_string();
+        let (a, b) = (all("rare_30x"), all("sim_rare/30x"));
+        assert_eq!((n(field(&a, "carriers ")), n(field(&a, "found "))), RARE_REAL);
+        assert_eq!((n(field(&b, "carriers ")), n(field(&b, "found "))), RARE_SIM);
+        assert_eq!((n(field(&a, "non_carriers ")) + n(field(&b, "non_carriers ")), n(field(&a, "wrongly_found ")) + n(field(&b, "wrongly_found "))), RARE_NON_CARRIER);
+        let r = std::fs::read_to_string(format!("{root}/README.md")).unwrap().replace("\r\n", "\n");
+        for d in ["30x", "15x", "10x", "5x"] {
+            for (set, f) in [("HPRC", format!("rare_{d}")), ("simulated", format!("sim_rare/{d}"))] {
+                let l = all(&f);
+                let want = format!("| {set} | {d} | {} | {} | {} | {} | {} | {} |", field(&l, "carriers "), field(&l, "found "), field(&l, "uncertain "), field(&l, "missed "), field(&l, "non_carriers "), field(&l, "wrongly_found "));
+                assert!(r.contains(&want), "README lacks {want:?}");
+            }
         }
     }
 

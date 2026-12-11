@@ -1,0 +1,38 @@
+#!/usr/bin/env python3
+"""simulate_rare.py IN.cram HG38.fa OUT_PREFIX
+
+Heterozygous carriers of each rare APOE variant that apoe-wgs reports, from the reads of a real
+genome. Every fragment is put on haplotype A or B by a hash of its name (both mates together);
+on haplotype A the reference base at the variant is changed to the variant base, qualities
+unchanged. One BAM per variant: OUT_PREFIX.<rs number>.bam
+
+Depth, base qualities, read ends and errors stay those of the real genome. Needs pysam and
+samtools (for the index).
+"""
+import sys, zlib, subprocess
+import pysam
+
+RARE = (("rs769452", 44907853, "T", "C"), ("rs121918393", 44908756, "C", "A"), ("rs769455", 44908783, "C", "T"),
+        ("rs199768005", 44909057, "T", "A"), ("rs267606661", 44909101, "C", "G"))
+
+
+def main():
+    src, fasta, out = sys.argv[1:4]
+    for rs, pos, ref, alt in RARE:
+        with pysam.AlignmentFile(src, reference_filename=fasta) as inp, pysam.AlignmentFile(f"{out}.{rs}.bam", "wb", template=inp) as o:
+            for read in inp:
+                if not read.is_unmapped and read.query_sequence is not None and zlib.crc32(read.query_name.encode()) & 1 == 0 \
+                        and read.reference_start < pos <= read.reference_end:
+                    for qi, ri in read.get_aligned_pairs(matches_only=True):
+                        if ri == pos - 1:
+                            if read.query_sequence[qi] == ref:
+                                q = read.query_qualities
+                                s = read.query_sequence
+                                read.query_sequence = s[:qi] + alt + s[qi + 1:]
+                                read.query_qualities = q
+                            break
+                o.write(read)
+        subprocess.run(["samtools", "index", f"{out}.{rs}.bam"], check=True)
+
+
+main()

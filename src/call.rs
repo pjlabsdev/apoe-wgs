@@ -128,6 +128,87 @@ pub struct FragStats {
     pub kept: usize,
 }
 
+/// alternative allele frequency assumed for every rare variant: one value for all, not that of
+/// a population (they differ between populations and are below 1 % in most)
+const RARE_FREQ: f64 = 0.001;
+/// fragments with the variant base needed to report it
+const RARE_MIN_ALT: u32 = 2;
+
+#[derive(Serialize, Clone, Debug)]
+pub struct RareCall {
+    pub id: &'static str,
+    pub name: &'static str,
+    pub change: &'static str,
+    pub pos_grch38: usize,
+    pub ref_base: String,
+    pub alt_base: String,
+    /// "found" (the variant is there, heterozygous or homozygous: the reference genotype is
+    /// excluded with the quality needed and at least RARE_MIN_ALT fragments show the variant), "not_found" (the reads alone exclude a heterozygous carrier with the quality
+    /// needed), "uncertain" (too few reads for either) or "not_covered" (no read)
+    pub status: &'static str,
+    /// most likely genotype ("C/C", "C/A", "A/A") and its quality with the prior RARE_FREQ
+    pub best: String,
+    pub gq: u32,
+    /// Phred-scaled genotype likelihoods of ref/ref, ref/alt, alt/alt (best = 0)
+    pub pl: [u32; 3],
+    pub depth: u32,
+    pub ref_count: u32,
+    pub alt_count: u32,
+    pub other_count: u32,
+}
+
+/// One rare variant from the kept fragments: the same counting as at the two sites (one base per
+/// fragment, mates must agree, bases from min_bq). "found" needs the posterior, "not_found" the
+/// reads alone (about ten reference reads), so the rarity never stands in for reads.
+fn rare_call(k: usize, kept: &[&Frag], bq: u8) -> RareCall {
+    let s = &crate::db::RARE[k];
+    let mut ll = [0f64; 3];
+    let (mut r, mut a, mut o) = (0u32, 0u32, 0u32);
+    for f in kept {
+        let v: Vec<Obs> = f.mates.iter().flatten().filter_map(|m| m.rare[k]).filter(|x| x.base != b'-' && x.base != b'N' && x.qual >= bq).collect();
+        let x = match v.as_slice() {
+            [x] => *x,
+            [x, y] if x.base == y.base => if x.qual >= y.qual { *x } else { *y },
+            _ => continue,
+        };
+        let (pr, pa) = (p_base(x.base, s.refb, x.qual), p_base(x.base, s.alt, x.qual));
+        ll[0] += pr.log10();
+        ll[1] += (0.5 * pr + 0.5 * pa).log10();
+        ll[2] += pa.log10();
+        if x.base == s.refb {
+            r += 1
+        } else if x.base == s.alt {
+            a += 1
+        } else {
+            o += 1
+        }
+    }
+    let top = ll.iter().cloned().fold(f64::MIN, f64::max);
+    let pl = ll.map(|l| ((-10.0 * (l - top)).round() as u32).min(9999));
+    let p = RARE_FREQ;
+    let pri = [(1.0 - p) * (1.0 - p), 2.0 * p * (1.0 - p), p * p];
+    let lp: Vec<f64> = (0..3).map(|i| ll[i] + pri[i].log10()).collect();
+    let m = lp.iter().cloned().fold(f64::MIN, f64::max);
+    let post: Vec<f64> = lp.iter().map(|x| 10f64.powf(x - m)).collect();
+    let z: f64 = post.iter().sum();
+    let bi = (0..3).max_by(|&a, &b| post[a].total_cmp(&post[b]).then(b.cmp(&a))).unwrap();
+    let gq = phred((z - post[bi]) / z);
+    let (rb, ab) = (s.refb as char, s.alt as char);
+    let gts = [format!("{rb}/{rb}"), format!("{rb}/{ab}"), format!("{ab}/{ab}")];
+    let depth = r + a + o;
+    let status = if depth == 0 {
+        "not_covered"
+    } else if bi > 0 && phred(post[0] / z) >= min_gq() && a >= RARE_MIN_ALT {
+        // the variant is there (heterozygous or homozygous); which of the two is `best` with `gq`
+        "found"
+    } else if bi == 0 && pl[1].min(pl[2]) >= min_gq() {
+        "not_found"
+    } else {
+        "uncertain"
+    };
+    RareCall { id: s.id, name: s.name, change: s.change, pos_grch38: s.pos, ref_base: rb.to_string(), alt_base: ab.to_string(), status, best: gts[bi].clone(), gq, pl, depth, ref_count: r, alt_count: a, other_count: o }
+}
+
 pub struct Result {
     pub sites: Vec<SiteCall>,
     pub phase: Phase,
@@ -140,6 +221,8 @@ pub struct Result {
     /// probability of each of the ten diplotypes ("e1/e1" ... "e4/e4") after the reads (joint
     /// model; empty with APOE_JOINT=0)
     pub posterior: Vec<(String, f64)>,
+    /// the rare variants of db::RARE (empty with APOE_RARE=0)
+    pub rare: Vec<RareCall>,
 }
 
 /// outer ends of a pair with both mates on the window: (reverse, 5' end) of each mate, sorted
@@ -359,6 +442,7 @@ pub fn call(frags: &[crate::reads::Frag]) -> Result {
         used.push(o);
     }
     spans.sort_unstable();
+    let rare: Vec<RareCall> = if crate::db::rare_on() { (0..crate::db::RARE.len()).map(|k| rare_call(k, &kept, bq)).collect() } else { vec![] };
     let sites: Vec<SiteCall> = (0..2).map(|k| site_call(k, &obs[k], conflicts[k], low[k])).collect();
     let (n1, n2) = (alt_n(&sites[0]), alt_n(&sites[1]));
     let mut q = sites[0].gq.min(sites[1].gq);
@@ -475,6 +559,7 @@ pub fn call(frags: &[crate::reads::Frag]) -> Result {
         used,
         spans,
         posterior,
+        rare,
     }
 }
 
@@ -483,9 +568,38 @@ mod tests {
     use super::*;
     use crate::align::Aln;
 
+    /// a fragment with only the rare variant k covered
+    fn rfrag(name: &str, start: u32, k: usize, base: u8) -> Frag {
+        let mut rare: [Option<Obs>; crate::db::RARE.len()] = Default::default();
+        rare[k] = Some(Obs { base, qual: 30 });
+        let a = Aln { start, end: start + 150, reverse: false, score: 150, edits: 0, sites: [None, None], rare };
+        Frag { name: name.into(), mates: [Some(a), None], paired: true }
+    }
+
+    /// found needs two fragments with the variant; not found needs the reads alone (ten
+    /// reference fragments), never the rarity; in between it is uncertain
+    #[test]
+    fn rare_variant_found_not_found_or_uncertain() {
+        let st = |refs: usize, alts: usize| {
+            let r = &crate::db::RARE[1];
+            let fr: Vec<Frag> = (0..refs).map(|i| rfrag(&format!("r{i}"), i as u32, 1, r.refb)).chain((0..alts).map(|i| rfrag(&format!("a{i}"), 200 + i as u32, 1, r.alt))).collect();
+            let kept: Vec<&Frag> = fr.iter().collect();
+            let c = rare_call(1, &kept, 13);
+            assert_eq!((c.ref_count, c.alt_count), (refs as u32, alts as u32));
+            (c.status, c.best)
+        };
+        assert_eq!(st(0, 0).0, "not_covered");
+        assert_eq!(st(9, 0).0, "uncertain");
+        assert_eq!(st(10, 0), ("not_found", "C/C".to_string()));
+        assert_eq!(st(12, 1).0, "uncertain", "one fragment with the variant is not enough");
+        assert_eq!(st(12, 10), ("found", "C/A".to_string()));
+        assert_eq!(st(3, 4), ("found", "C/A".to_string()));
+        assert_eq!(st(0, 12), ("found", "A/A".to_string()));
+    }
+
     fn frag(name: &str, start: u32, b1: Option<u8>, b2: Option<u8>) -> Frag {
         let o = |b: Option<u8>| b.map(|base| Obs { base, qual: 30 });
-        let a = Aln { start, end: start + 150, reverse: false, score: 150, edits: 0, sites: [o(b1), o(b2)] };
+        let a = Aln { start, end: start + 150, reverse: false, score: 150, edits: 0, sites: [o(b1), o(b2)], rare: Default::default() };
         Frag { name: name.into(), mates: [Some(a), None], paired: true }
     }
 
@@ -569,7 +683,7 @@ mod tests {
         let mut v = vec![];
         for i in 0..6 {
             let mut f = frag(&format!("d{i}"), 100, Some(b'C'), None);
-            f.mates[1] = Some(Aln { start: 400, end: 550, reverse: true, score: 150, edits: 0, sites: [None, None] });
+            f.mates[1] = Some(Aln { start: 400, end: 550, reverse: true, score: 150, edits: 0, sites: [None, None], rare: Default::default() });
             v.push(f);
         }
         let r = call(&v);

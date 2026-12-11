@@ -502,6 +502,7 @@ el('line',{x1,y1,x2,y2,stroke:'currentColor','stroke-width':1.2,'marker-end':'ur
 <tr><td>Anker</td><td>Jedes 31-mer, das im Fenster genau einmal vorkommt, auf beiden Strängen.</td></tr>
 <tr><td>Genomfilter</td><td>31-mere, die auch anderswo in GRCh38 vorkommen (alle Contigs mit ALT, Decoy und HLA), fallen weg (<code>APOE_GENOME_FILTER</code>); keines davon liegt in Exon 4.</td></tr>
 <tr><td>Stellen</td><td>rs429358 (chr19:44.908.684 T&gt;C, Cys112Arg) und rs7412 (chr19:44.908.822 C&gt;T, Arg158Cys), 138 Basen auseinander.</td></tr>
+<tr><td>Seltene Varianten</td><td>Leu28Pro (rs769452, chr19:44.907.853 T&gt;C), Arg136Ser Christchurch (rs121918393, 44.908.756 C&gt;A), Arg145Cys (rs769455, 44.908.783 C&gt;T), Val236Glu Jacksonville (rs199768005, 44.909.057 T&gt;A), Arg251Gly (rs267606661, 44.909.101 C&gt;G). Sie werden an denselben Reads mitgelesen, aber nicht maskiert (<code>APOE_RARE=0</code>: aus).</td></tr>
 </table>
 
 <h2 id="lauf">Lauf je Probe</h2>
@@ -519,11 +520,14 @@ el('line',{x1,y1,x2,y2,stroke:'currentColor','stroke-width':1.2,'marker-end':'ur
 <h2 id="phase">Diplotyp, Genotypen und Phase</h2>
 <p>Die vier Haplotypen sind ε2 = T, T; ε3 = T, C; ε4 = C, C; ε1 = C, T (rs429358, rs7412). Für jeden der zehn Diplotypen wird die Wahrscheinlichkeit aller Fragmente berechnet: Ein Fragment stammt mit je 1/2 von einem der beiden Chromosomen und zeigt dessen Basen, mit dem Fehler aus der Basenqualität; ein Fragment über beide Stellen kann mit Wahrscheinlichkeit 0,05 als Ganzes falsch sein. Dazu kommt die Häufigkeit des Diplotyps nach Hardy-Weinberg (ε1 0,03 %, ε2 7,97 %, ε3 77,03 %, ε4 14,97 %; <code>APOE_PRIOR</code>). Die Qualität des Diplotyps ist die Phred-skalierte Wahrscheinlichkeit, dass er falsch ist; unter 30 heißt er „unsicher“ und die beste Schätzung wird genannt (<code>APOE_MIN_GQ</code>). Genotyp und Qualität je Stelle sind die Summen über die passenden Diplotypen. Sind beide Stellen heterozygot, entscheiden die Fragmente über beide Stellen zwischen ε2/ε4 und ε1/ε3; die Häufigkeit allein (52:1 für ε2/ε4, Qualität 17) reicht nie für einen sicheren Aufruf. <code>APOE_JOINT=0</code> rechnet wie die erste Fassung jede Stelle für sich.</p>
 
+<h2 id="selten">Seltene Varianten</h2>
+<p>Jede der fünf Varianten wird für sich gerechnet, mit denselben Fragmenten wie die beiden Hauptstellen und einer Häufigkeit von 0,1 % als Vorwissen. „Gefunden“ heißt: mindestens 2 Fragmente tragen die Variante, und ein Genotyp ohne sie ist mit Qualität 30 ausgeschlossen. „Nicht gefunden“ heißt: die Reads allein schließen einen Träger mit Qualität 30 aus (etwa 10 Fragmente mit der Referenzbase). Sonst lautet das Ergebnis „unsicher“ oder, ohne Reads, „nicht abgedeckt“. Auf welchem Chromosom eine Variante liegt, wird nicht bestimmt; der ε-Genotyp bleibt unverändert. Bei 30x wurden <span data-v="rare_30x.txt:all:found">4</span> von <span data-v="rare_30x.txt:all:carriers">4</span> echten Trägern (HPRC) und <span data-v="sim_rare/30x.txt:all:found">708</span> von <span data-v="sim_rare/30x.txt:all:carriers">708</span> simulierten Trägern gefunden, an <span data-v="sim_rare/30x.txt:all:non_carriers">2792</span> Stellen von Nicht-Trägern der Simulation <span data-v="sim_rare/30x.txt:all:wrongly_found">0</span> fälschlich.</p>
+
 <h2 id="ausgabe">Ausgabe</h2>
 <table>
 <tr><th>Datei</th><th>Inhalt</th></tr>
-<tr><td><code>PREFIX.tsv</code></td><td>eine Zeile: Diplotyp, beste Schätzung, Qualität, Phase mit Fragmenten, je Stelle Genotyp, Qualität, Tiefe und Reads je Base</td></tr>
-<tr><td><code>PREFIX.json</code></td><td>dasselbe als JSON (Schema genome.apoe.v1) mit Likelihoods, Assembly und Duplikaten</td></tr>
+<tr><td><code>PREFIX.tsv</code></td><td>eine Zeile: Diplotyp, beste Schätzung, Qualität, Phase mit Fragmenten, je Stelle Genotyp, Qualität, Tiefe und Reads je Base, zuletzt die seltenen Varianten (gefunden oder unsicher)</td></tr>
+<tr><td><code>PREFIX.json</code></td><td>dasselbe als JSON (Schema genome.apoe.v1) mit Likelihoods, Assembly, Duplikaten und den fünf seltenen Varianten (<code>rare_variants</code>)</td></tr>
 <tr><td><code>PREFIX.details.json</code></td><td>Messwerte hinter dem Ergebnis (Schema genome.apoe.details.v1): Tiefe entlang des Fensters, Exons, Basenqualitäten je Allel, Reads</td></tr>
 <tr><td><code>PREFIX.report.json</code></td><td>Berichtsteil für Genome (genome.report.v1), Deutsch und Englisch</td></tr>
 <tr><td><code>PREFIX.html</code></td><td>Ergebnisseite mit den Reitern Ergebnis und Details und Grafiken zu jedem Kernergebnis; Deutsch/Englisch und Reiter umschaltbar auch ohne JavaScript; druckbar mit Seitenzahlen</td></tr>

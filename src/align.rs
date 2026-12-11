@@ -5,7 +5,7 @@
 //! Both sites are masked in the window during alignment: any base there scores 0. So the
 //! alignment never prefers the reference allele (a read ending close to an alternative base is not
 //! clipped in front of it), and both alleles are read the same way.
-use crate::db::{Db, K, OFFSET, SITES, kmers2};
+use crate::db::{Db, K, OFFSET, RARE, SITES, kmers2};
 
 /// a 31-mer is looked up at every STRIDE-th read position (and at the last one); a read covering a
 /// site overlaps the anchor-only exon 4 by far more than STRIDE + 31 bases
@@ -51,6 +51,9 @@ pub struct Aln {
     /// mismatches and indel bases outside the two sites
     pub edits: u32,
     pub sites: [Option<Obs>; 2],
+    /// the base at each rare variant of db::RARE (these positions are not masked: a variant base
+    /// is a mismatch like any other), read with the same flank rule; all None with APOE_RARE=0
+    pub rare: [Option<Obs>; RARE.len()],
 }
 
 fn revcomp(s: &[u8]) -> Vec<u8> {
@@ -158,7 +161,21 @@ fn exact(s: &[u8], q: &[u8], w: &[u8], diag: i64, rev: bool, lo: usize, hi: usiz
         }
         sites[k] = Some(Obs { base: s[r], qual: if q.len() == s.len() { q[r] } else { NO_QUAL } });
     }
-    Some(Aln { start: d as u32, end: (d + s.len()) as u32, reverse: rev, score, edits: 0, sites })
+    let mut rare = [None; RARE.len()];
+    if crate::db::rare_on() {
+        for (k, x) in RARE.iter().enumerate() {
+            let p = x.pos - OFFSET;
+            if p < d || p >= d + s.len() {
+                continue;
+            }
+            let r = p - d;
+            if r < fl || s.len() - 1 - r < fl {
+                continue;
+            }
+            rare[k] = Some(Obs { base: s[r], qual: if q.len() == s.len() { q[r] } else { NO_QUAL } });
+        }
+    }
+    Some(Aln { start: d as u32, end: (d + s.len()) as u32, reverse: rev, score, edits: 0, sites, rare })
 }
 
 /// align a read (sequencing orientation; qual is Phred without offset, may be empty) to the window
@@ -293,7 +310,23 @@ fn align_with(db: &Db, seq: &[u8], qual: &[u8], short_cut: bool) -> Option<Aln> 
             None => Obs { base: b'-', qual: 0 },
         });
     }
-    Some(Aln { start: (lo + start) as u32, end: (lo + end) as u32, reverse: rev, score: best, edits, sites })
+    let mut rare = [None; RARE.len()];
+    if crate::db::rare_on() {
+        for (k, x) in RARE.iter().enumerate() {
+            let Some(sa) = (x.pos - OFFSET).checked_sub(lo).filter(|&i| i < refseg.len()) else { continue };
+            let Some(idx) = pairs.iter().position(|p| p.1 == Some(sa)) else { continue };
+            let left = pairs[..idx].iter().filter(|p| p.0.is_some() && p.1.is_some()).count();
+            let right = pairs[idx + 1..].iter().filter(|p| p.0.is_some() && p.1.is_some()).count();
+            if left < fl || right < fl {
+                continue;
+            }
+            rare[k] = Some(match pairs[idx].0 {
+                Some(r) => Obs { base: s[r], qual: if q.len() == s.len() { q[r] } else { NO_QUAL } },
+                None => Obs { base: b'-', qual: 0 },
+            });
+        }
+    }
+    Some(Aln { start: (lo + start) as u32, end: (lo + end) as u32, reverse: rev, score: best, edits, sites, rare })
 }
 
 /// quality assumed for a read without base qualities (FASTA-like FASTQ, BAM without QUAL)

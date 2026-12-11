@@ -36,6 +36,31 @@ pub const SITES: [Site; 2] = [
     Site { id: "rs7412", pos: 44_908_822, refb: b'C', alt: b'T', change: "Arg158Cys (c.526C>T)" },
 ];
 
+/// Rare protein-changing APOE variants that change what an e2/e3/e4 result means (APOE_RARE=0:
+/// not read). Positions follow from the coding sequence of NM_000041.4 in the window (test
+/// `rare_variants_are_the_named_codon_changes`); names are the usual ones without signal peptide.
+pub struct Rare {
+    pub id: &'static str,
+    pub name: &'static str,
+    pub pos: usize,
+    pub refb: u8,
+    pub alt: u8,
+    pub change: &'static str,
+}
+
+pub const RARE: [Rare; 5] = [
+    Rare { id: "rs769452", name: "Leu28Pro", pos: 44_907_853, refb: b'T', alt: b'C', change: "p.Leu46Pro (c.137T>C)" },
+    Rare { id: "rs121918393", name: "Arg136Ser (Christchurch)", pos: 44_908_756, refb: b'C', alt: b'A', change: "p.Arg154Ser (c.460C>A)" },
+    Rare { id: "rs769455", name: "Arg145Cys", pos: 44_908_783, refb: b'C', alt: b'T', change: "p.Arg163Cys (c.487C>T)" },
+    Rare { id: "rs199768005", name: "Val236Glu (Jacksonville)", pos: 44_909_057, refb: b'T', alt: b'A', change: "p.Val254Glu (c.761T>A)" },
+    Rare { id: "rs267606661", name: "Arg251Gly", pos: 44_909_101, refb: b'C', alt: b'G', change: "p.Arg269Gly (c.805C>G)" },
+];
+
+/// APOE_RARE=0: only rs429358 and rs7412 are read and reported (the output of the version before)
+pub fn rare_on() -> bool {
+    std::env::var("APOE_RARE").as_deref() != Ok("0")
+}
+
 /// APOE allele of a haplotype from its bases at rs429358 and rs7412
 pub fn allele(b1: u8, b2: u8) -> &'static str {
     match (b1, b2) {
@@ -146,6 +171,37 @@ impl Db {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// the coding sequence of NM_000041.4 from the window (ATG in exon 2 at 44 906 625) gives the
+    /// named amino acids at the two sites and at every rare variant
+    #[test]
+    fn rare_variants_are_the_named_codon_changes() {
+        let w = window();
+        let exons = [(44_906_625usize, 44_906_667usize), (44_907_760, 44_907_952), EXON4];
+        let pos: Vec<usize> = exons.iter().flat_map(|&(a, b)| a..=b).collect();
+        let cds: Vec<u8> = pos.iter().map(|&p| w[p - OFFSET]).collect();
+        assert_eq!(&cds[..3], b"ATG");
+        let aa = |c: &[u8]| match c {
+            b"CTG" => "Leu", b"CCG" => "Pro", b"CGC" | b"CGT" => "Arg", b"AGC" => "Ser", b"TGC" | b"TGT" => "Cys", b"GTG" => "Val", b"GAG" => "Glu", b"GGC" => "Gly",
+            _ => "?",
+        };
+        // (position, alternative base, protein position with signal peptide, amino acids)
+        let mut all: Vec<(usize, u8, usize, &str, &str)> = vec![(SITES[0].pos, SITES[0].alt, 130, "Cys", "Arg"), (SITES[1].pos, SITES[1].alt, 176, "Arg", "Cys")];
+        for (r, want) in RARE.iter().zip([(46, "Leu", "Pro"), (154, "Arg", "Ser"), (163, "Arg", "Cys"), (254, "Val", "Glu"), (269, "Arg", "Gly")]) {
+            assert_eq!(w[r.pos - OFFSET], r.refb, "{}", r.id);
+            assert!(r.change.contains(&format!("p.{}{}{}", want.1, want.0, want.2)), "{}", r.change);
+            assert!(r.name.starts_with(&format!("{}{}{}", want.1, want.0 - 18, want.2)), "{}", r.name);
+            all.push((r.pos, r.alt, want.0, want.1, want.2));
+        }
+        for (p, alt, codon, from, to) in all {
+            let c = pos.iter().position(|&x| x == p).unwrap();
+            assert_eq!(c / 3 + 1, codon, "codon of {p}");
+            let mut cd = cds[c - c % 3..c - c % 3 + 3].to_vec();
+            assert_eq!(aa(&cd), from, "reference codon at {p}");
+            cd[c % 3] = alt;
+            assert_eq!(aa(&cd), to, "changed codon at {p}");
+        }
+    }
 
     #[test]
     fn window_and_sites() {

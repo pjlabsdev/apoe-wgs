@@ -78,8 +78,41 @@ about the second haplotype; and a result that needs the rare ε1 (for example C/
 with C/T at rs7412) must beat the far more frequent explanation that one allele was missed by
 chance. Measured on thinned replicates: see [validate](validate.md).
 
+## Rare variants
+
+Five rare missense variants that change what an ε allele does are read from the same fragments
+(`APOE_RARE=0` switches this off; the output is then as before):
+
+| Name | rsID | GRCh38 | Change (NM_000041.4) |
+|---|---|---|---|
+| Leu28Pro | rs769452 | chr19:44907853 T>C | c.137T>C, p.Leu46Pro |
+| Arg136Ser (Christchurch) | rs121918393 | chr19:44908756 C>A | c.460C>A, p.Arg154Ser |
+| Arg145Cys | rs769455 | chr19:44908783 C>T | c.487C>T, p.Arg163Cys |
+| Val236Glu (Jacksonville) | rs199768005 | chr19:44909057 T>A | c.761T>A, p.Val254Glu |
+| Arg251Gly | rs267606661 | chr19:44909101 C>G | c.805C>G, p.Arg269Gly |
+
+The names count from the mature protein (18 residues less than HGVS). A unit test translates the
+coding sequence from the built-in window and checks every codon change of this table.
+
+Each variant is called on its own: fragments as at the two main sites (duplicates once, mates must
+agree, base quality 13 or more), likelihoods of ref/ref, ref/alt and alt/alt, and a prior of 0.1 %
+for the variant allele (the five have population frequencies between about 0.001 % and 1 %, one
+value keeps the rule simple). The positions are not masked in the alignment: one mismatch costs
+far less than the smallest score needed.
+
+- `found`: at least 2 fragments carry the variant and the genotype without it is excluded at
+  quality 30 (`APOE_MIN_GQ`). `best` says whether it looks heterozygous or homozygous.
+- `not_found`: the most likely genotype is ref/ref and the reads alone (without prior) exclude a
+  carrier at the same quality; this needs about 10 fragments with the reference base.
+- `uncertain`: neither; `not_covered`: no fragment.
+
+apoe-wgs does not say on which chromosome a variant lies. Christchurch was described on ε3,
+Jacksonville on ε3, Arg251Gly and Leu28Pro on ε4, Arg145Cys on ε3. The ε diplotype itself is
+called as without them. Measured on real carriers and on simulated ones: see
+[validation](../../validation/README.md).
+
 ## What the result does not cover
 
-- Only rs429358 and rs7412. Rare APOE variants (for example APOE3-Christchurch, rs121918393, or
-  APOE-Jacksonville) are not typed.
+- Only rs429358, rs7412 and the five rare variants above. Other rare APOE variants, deletions
+  and copy number changes are not typed.
 - The result is research use only and not a diagnosis.

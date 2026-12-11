@@ -345,8 +345,10 @@ fn main() {
         Some("truth-vcf") if a.len() == 3 => truth_vcf(&a[1], &a[2]),
         Some("truth-pileup") if a.len() == 3 => truth_pileup(&a[1], &a[2]),
         Some("reps") if a.len() == 5 => reps(&a[1..]),
+        Some("truth-rare") if a.len() == 3 => truth_rare(&a[1], &a[2]),
+        Some("rare") if a.len() == 5 => rare(&a[1..]),
         Some("paper") => paper::main(&a[1..].iter().map(|s| s.as_str()).collect::<Vec<_>>()),
-        _ => die("usage: apoe-wgs-validate outside GENOME.fa OUT.txt.gz | eval TRUTH.tsv SAMPLES.txt APOE BCF OUT.txt [POINTS.tsv] | collect SAMPLES.txt APOE_DIR BCF_DIR OUT_PREFIX | truth-vcf PHASED.vcf.gz OUT.tsv | truth-pileup DIR OUT.tsv | reps TRUTH.tsv APOE_REPS.tsv.gz BCF_REPS.tsv.gz OUT.txt | paper"),
+        _ => die("usage: apoe-wgs-validate outside GENOME.fa OUT.txt.gz | eval TRUTH.tsv SAMPLES.txt APOE BCF OUT.txt [POINTS.tsv] | collect SAMPLES.txt APOE_DIR BCF_DIR OUT_PREFIX | truth-vcf PHASED.vcf.gz OUT.tsv | truth-pileup DIR OUT.tsv | reps TRUTH.tsv APOE_REPS.tsv.gz BCF_REPS.tsv.gz OUT.txt | truth-rare PHASED.vcf.gz OUT.tsv | rare TRUTH.tsv SAMPLES.txt APOE OUT.txt | paper"),
     }
 }
 
@@ -438,6 +440,103 @@ fn truth_vcf(vcf: &str, out: &str) {
     }
     std::fs::write(out, &o).unwrap_or_else(|e| die(&format!("{out}: {e}")));
     eprintln!("{} of {} samples complete", o.lines().count(), names.len());
+}
+
+/// `truth-rare PHASED.vcf.gz OUT.tsv`: per sample the rare variants of db::RARE it carries
+/// ("sample<TAB>rs1,rs2" or "sample<TAB>none"), from the same assembly VCF as `truth-vcf`. A
+/// sample with a missing allele at one of the positions is left out.
+fn truth_rare(vcf: &str, out: &str) {
+    let t = read_text(vcf);
+    let mut names: Vec<String> = vec![];
+    let mut carried: Vec<Vec<&'static str>> = vec![];
+    let mut missing: Vec<bool> = vec![];
+    for l in t.lines() {
+        if l.starts_with("##") {
+            continue;
+        }
+        let f: Vec<&str> = l.split('\t').collect();
+        if l.starts_with('#') {
+            names = f[9..].iter().map(|x| x.to_string()).collect();
+            carried = vec![vec![]; names.len()];
+            missing = vec![false; names.len()];
+            continue;
+        }
+        let Some(r) = apoewgs::db::RARE.iter().find(|r| f[1] == r.pos.to_string()) else { continue };
+        if !f[7].split(';').any(|x| x == "LV=0") {
+            continue;
+        }
+        let alts: Vec<&str> = f[4].split(',').collect();
+        for (i, g) in f[9..].iter().enumerate() {
+            for x in g.split(':').next().unwrap().split(['|', '/']) {
+                match x {
+                    "." => missing[i] = true,
+                    "0" => {}
+                    n => {
+                        if alts[n.parse::<usize>().unwrap() - 1] == (r.alt as char).to_string() && f[3] == (r.refb as char).to_string() {
+                            if !carried[i].contains(&r.id) {
+                                carried[i].push(r.id);
+                            }
+                        } else {
+                            missing[i] = true;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    let mut rows: Vec<String> = names.iter().enumerate().filter(|(i, _)| !missing[*i]).map(|(i, s)| format!("{s}\t{}\n", if carried[i].is_empty() { "none".to_string() } else { carried[i].join(",") })).collect();
+    rows.sort();
+    std::fs::write(out, rows.concat()).unwrap_or_else(|e| die(&format!("{out}: {e}")));
+    eprintln!("{} of {} samples, {} carriers", rows.len(), names.len(), rows.iter().filter(|r| !r.ends_with("\tnone\n")).count());
+}
+
+/// `rare TRUTH.tsv SAMPLES.txt APOE OUT.txt`: the rare variants of apoe-wgs against the truth
+/// ("sample<TAB>rs numbers or none"). Per variant and in total: carriers found, uncertain or
+/// missed ("not_found"), and non-carriers not found, uncertain or wrongly found.
+fn rare(a: &[String]) {
+    let tr: std::collections::HashMap<String, Vec<String>> = read_text(&a[0]).lines().filter_map(|l| l.split_once('\t')).map(|(s, v)| (s.to_string(), v.trim().split(',').filter(|x| *x != "none").map(|x| x.to_string()).collect())).collect();
+    let samples: Vec<String> = read_text(&a[1]).lines().map(|l| l.trim().to_string()).filter(|l| !l.is_empty() && !l.starts_with('#')).collect();
+    let calls = apoe_calls(&a[2]);
+    let ids: Vec<&str> = apoewgs::db::RARE.iter().map(|r| r.id).collect();
+    // [carrier: found, uncertain, missed], [non-carrier: not found, uncertain, wrongly found]
+    let mut n = vec![[[0u64; 3]; 2]; ids.len()];
+    let mut wrong = vec![];
+    for s in &samples {
+        let Some(t) = tr.get(s) else { die(&format!("{s}: no truth")) };
+        let Some(j) = calls.get(s) else { die(&format!("{s}: no apoe-wgs result")) };
+        let Some(rv) = j["rare_variants"].as_array() else { die(&format!("{s}: result without rare_variants")) };
+        for (k, id) in ids.iter().enumerate() {
+            let Some(x) = rv.iter().find(|x| x["id"] == *id) else { die(&format!("{s}: no {id}")) };
+            let st = x["status"].as_str().unwrap_or("");
+            let carrier = t.iter().any(|c| c == id);
+            let col = match (carrier, st) {
+                (true, "found") | (false, "not_found") => 0,
+                (true, "not_found") | (false, "found") => 2,
+                _ => 1,
+            };
+            n[k][if carrier { 0 } else { 1 }][col] += 1;
+            if col == 2 {
+                wrong.push(format!("wrong\t{s}\t{id}\t{}\t{st}\t{} reads\t{} ref\t{} alt\n", if carrier { "carrier" } else { "non-carrier" }, x["depth"], x["ref_count"], x["alt_count"]));
+            }
+        }
+    }
+    let base = |p: &str| std::path::Path::new(p).file_name().map(|x| x.to_string_lossy().into_owned()).unwrap_or_default();
+    let mut o = format!("# apoe-wgs-validate rare {} {} {}\n", base(&a[0]), base(&a[1]), base(&a[2]));
+    let line = |name: &str, c: &[[u64; 3]; 2]| format!("{name}\tcarriers {}\tfound {}\tuncertain {}\tmissed {}\tnon_carriers {}\tnot_found {}\tnc_uncertain {}\twrongly_found {}\n", c[0].iter().sum::<u64>(), c[0][0], c[0][1], c[0][2], c[1].iter().sum::<u64>(), c[1][0], c[1][1], c[1][2]);
+    let mut all = [[0u64; 3]; 2];
+    for (k, id) in ids.iter().enumerate() {
+        o += &line(id, &n[k]);
+        for i in 0..2 {
+            for c in 0..3 {
+                all[i][c] += n[k][i][c];
+            }
+        }
+    }
+    o = o.replacen('\n', &format!("\n{}", line("all", &all)), 1);
+    wrong.sort();
+    o += &wrong.concat();
+    std::fs::write(&a[3], &o).unwrap_or_else(|e| die(&format!("{}: {e}", a[3])));
+    print!("{o}");
 }
 
 /// `truth-pileup DIR OUT.tsv`: truth from assembly contigs aligned to GRCh38 (HGSVC3), one file

@@ -42,7 +42,24 @@ First version.
   wrong), bcftools 759 wrong of 17 694. At 30x nothing changes (lowest diplotype quality 70 on 280
   genomes). Quality 40 left no wrong call in 8 982.
 - Both sites heterozygous, simulated from 140 e3/e3 genomes (`validation/scripts/simulate_phase.py`,
-  `validation/results/sim`): SIMLINE
+  `validation/results/sim`): ε2/ε4 right at 30x/15x/10x/5x 140/137/125/89 of 140, ε1/ε3
+  137/103/59/17, the rest uncertain; one certain wrong call in all 1 120 runs (an ε1/ε3 genome at
+  10x called ε3/ε3).
+- Rare variants (`APOE_RARE=0`: not read and not reported, every file as before): Leu28Pro
+  (rs769452), Arg136Ser Christchurch (rs121918393), Arg145Cys (rs769455), Val236Glu Jacksonville
+  (rs199768005) and Arg251Gly (rs267606661) are read from the same fragments and reported as
+  `found`, `not_found`, `uncertain` or `not_covered`: key `rare_variants` in `PREFIX.json`, last
+  column `rare_variants` in `PREFIX.tsv`, one decision each in the run log, a table on the result
+  page. A unit test checks the five codon changes on the built-in window. New commands
+  `apoe-wgs-validate truth-rare` and `rare`. 222 HPRC genomes at 30x
+  (`validation/results/rare_30x.txt`): 4 of 4 real carriers found (1 Leu28Pro, 3 Arg145Cys), 1 106
+  sites of non-carriers all not found. Simulated carriers of all five from 140 e3/e3 genomes
+  (`validation/results/sim_rare`, 708 carriers with the real ones among them): found at
+  30x/15x/10x/5x 708/704/683/529, the rest uncertain, one carrier at 10x reported as not found
+  (12 reads, none with the variant); no variant wrongly found at 2 792 sites of non-carriers at
+  any depth. The ε diplotypes and every earlier result file are unchanged.
+- Result page: the quality check said "quality at least 20" after the threshold became 30; it now
+  shows the threshold in use, and the method text describes the joint model.
 - BAM/CRAM: only the APOE window is read through the index; the unplaced reads at the end of the
   file are no longer scanned (`APOE_WINDOW_ONLY=0` scans them again). On five 1000 Genomes 30x
   genomes with 84 000 to 347 000 unplaced reads none carried an anchor and the result was the same

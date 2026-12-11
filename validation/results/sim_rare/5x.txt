@@ -1,0 +1,7 @@
+# apoe-wgs-validate rare sim_rare.tsv sim_rare.txt 5x.apoe.jsonl.gz
+all	carriers 708	found 529	uncertain 179	missed 0	non_carriers 2792	not_found 760	nc_uncertain 2032	wrongly_found 0
+rs769452	carriers 140	found 96	uncertain 44	missed 0	non_carriers 560	not_found 56	nc_uncertain 504	wrongly_found 0
+rs121918393	carriers 140	found 106	uncertain 34	missed 0	non_carriers 560	not_found 184	nc_uncertain 376	wrongly_found 0
+rs769455	carriers 148	found 112	uncertain 36	missed 0	non_carriers 552	not_found 184	nc_uncertain 368	wrongly_found 0
+rs199768005	carriers 140	found 111	uncertain 29	missed 0	non_carriers 560	not_found 196	nc_uncertain 364	wrongly_found 0
+rs267606661	carriers 140	found 104	uncertain 36	missed 0	non_carriers 560	not_found 140	nc_uncertain 420	wrongly_found 0

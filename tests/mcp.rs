@@ -75,7 +75,9 @@ fn every_tool_answers() {
     assert_eq!(j["sites"].as_array().unwrap().len(), 1);
     assert_eq!(j["sites"][0]["genotype"], "C/C");
     let l = tool(&mut call, "log_read", json!({"prefix": prefix, "kind": "decision"}));
-    assert_eq!(l["structuredContent"]["matched"], 3);
+    assert_eq!(l["structuredContent"]["matched"], 8);
+    let e = tool(&mut call, "explain", json!({"prefix": prefix, "subject": "rs121918393"}));
+    assert!(e["structuredContent"]["decisions"][0]["decision"].is_string(), "{e}");
     let e = tool(&mut call, "explain", json!({"prefix": prefix, "subject": "rs429358"}));
     assert_eq!(e["structuredContent"]["decisions"][0]["decision"], "T/T");
     assert_eq!(e["structuredContent"]["trace"].as_array().unwrap().len(), 1);

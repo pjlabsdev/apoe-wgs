@@ -37,7 +37,7 @@ Events of PREFIX.log.jsonl filtered by `kind`, `step`, `contains` and `after_seq
 
 ## explain
 
-All decisions and trace events of one subject (`APOE`, `phase`, or an rsID) with a one-line
+All decisions and trace events of one subject (`APOE`, `phase`, or an rsID, also of a rare variant) with a one-line
 summary each, the errors of the run, and the matching part of the result.
 
 ## version

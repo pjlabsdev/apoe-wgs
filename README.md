@@ -1,8 +1,9 @@
 # apoe-wgs
 
 APOE genotype from whole-genome sequencing reads: the genotypes of rs429358 and rs7412 with their
-quality and read depth, the phase of the two sites from the reads, and the APOE diplotype (ε2/ε2,
-ε2/ε3, ε2/ε4, ε3/ε3, ε3/ε4, ε4/ε4, and the rare ε1). A single Rust program, no external tool at
+quality and read depth, the phase of the two sites from the reads, the APOE diplotype (ε2/ε2,
+ε2/ε3, ε2/ε4, ε3/ε3, ε3/ε4, ε4/ε4, and the rare ε1), and five rare variants that change what an
+ε allele does (Christchurch, Jacksonville, Arg251Gly, Arg145Cys, Leu28Pro). A single Rust program, no external tool at
 run time, no reference genome needed (the APOE window of GRCh38 and GRCh37 is built into the
 program). It replaces genotyping the two sites with bcftools. Research use only; not a diagnosis.
 
@@ -20,6 +21,9 @@ Not released yet. What is new is in the section "Unreleased" of [CHANGELOG.md](C
   only gives the best guess.
 - **Certain or uncertain:** a diplotype or genotype below quality 30 (more than 0.1 % probability of being wrong) is reported as uncertain with
   its best guess, never as a call.
+- **Rare variants:** Leu28Pro (rs769452), Arg136Ser Christchurch (rs121918393), Arg145Cys
+  (rs769455), Val236Glu Jacksonville (rs199768005) and Arg251Gly (rs267606661) are each reported
+  as found, not found or uncertain, with the reads behind it (`APOE_RARE=0` switches this off).
 - **Output:** `PREFIX.tsv`, `PREFIX.json` (`genome.apoe.v1`), the measurements behind it
   `PREFIX.details.json` (`genome.apoe.details.v1`), a result page `PREFIX.html` in German and
   English with the tabs "Result" and "Details" and figures of every core result (the switches work
@@ -70,6 +74,27 @@ The one wrong call is a heterozygous site that showed the same allele in all 11 
 is a probability, and `APOE_MIN_GQ=40` left no wrong call in these copies. Both sites
 heterozygous was also simulated on 140 genomes for ε2/ε4 and ε1/ε3
 ([validation](validation/README.md), `validation/results/sim`).
+
+Rare variants (`validation/results/rare_*.txt` and `sim_rare/`): the HPRC truth holds four
+carriers with reads (one of Leu28Pro, three of Arg145Cys); for all five variants 140 e3/e3
+genomes were also given the variant in half of their fragments (simulated carriers, together with
+the real ones among them 708). "Missed" is a carrier reported as not found, "wrongly found" a
+finding at one of the sites of non-carriers:
+
+| set | depth | carriers | found | uncertain | missed | sites of non-carriers | wrongly found |
+|---|---|---|---|---|---|---|---|
+| HPRC | 30x | 4 | 4 | 0 | 0 | 1106 | 0 |
+| HPRC | 15x | 4 | 4 | 0 | 0 | 1106 | 0 |
+| HPRC | 10x | 4 | 3 | 1 | 0 | 1106 | 0 |
+| HPRC | 5x | 4 | 2 | 2 | 0 | 1106 | 0 |
+| simulated | 30x | 708 | 708 | 0 | 0 | 2792 | 0 |
+| simulated | 15x | 708 | 704 | 4 | 0 | 2792 | 0 |
+| simulated | 10x | 708 | 683 | 24 | 1 | 2792 | 0 |
+| simulated | 5x | 708 | 529 | 179 | 0 | 2792 | 0 |
+
+No variant was wrongly found at any depth. At 30x and 15x no carrier was missed; with fewer reads
+carriers become uncertain, and one simulated carrier at 10x was reported as not found (all 12
+reads at the site came from the chromosome without the variant).
 
 Other inputs: FASTQ, BAM and CRAM with the same reads give byte-identical results, also with 1, 2
 or 8 threads and with or without the reference FASTA; the same reads on GRCh37 give the same

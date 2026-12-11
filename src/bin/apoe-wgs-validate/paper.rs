@@ -23,7 +23,7 @@ const ABLAUF: &str = include_str!("../../../docs/ablauf.html");
 
 const TITLE: &str = "apoe-wgs: APOE genotype and diplotype from whole-genome sequencing, certain or marked as uncertain";
 
-const REFS: [(&str, &str); 9] = [
+const REFS: [(&str, &str); 11] = [
     ("farrer", "Farrer LA, Cupples LA, Haines JL, et al. Effects of age, sex, and ethnicity on the association between apolipoprotein E genotype and Alzheimer disease. A meta-analysis. JAMA. 1997;278(16):1349–1356."),
     ("mahley", "Mahley RW. Apolipoprotein E: from cardiovascular disease to neurodegenerative disorders. J Mol Med. 2016;94(7):739–746."),
     ("belloy", "Belloy ME, Andrews SJ, Le Guen Y, et al. APOE genotype and Alzheimer disease risk across age, sex, and population ancestry. JAMA Neurol. 2023;80(12):1284–1294."),
@@ -31,6 +31,8 @@ const REFS: [(&str, &str); 9] = [
     ("hprc", "Liao WW, Asri M, Ebler J, et al. A draft human pangenome reference. Nature. 2023;617:312–324."),
     ("hgsvc", "Logsdon GA, Ebert P, Audano PA, et al. Complex genetic variation in nearly complete human genomes. Nature. 2025;644:430–441."),
     ("kgp", "Byrska-Bishop M, Evani US, Zhao X, et al. High-coverage whole-genome sequencing of the expanded 1000 Genomes Project cohort including 602 trios. Cell. 2022;185(18):3426–3440."),
+    ("leguen", "Le Guen Y, Belloy ME, Grenier-Boley B, et al. Association of rare APOE missense variants V236E and R251G with risk of Alzheimer disease. JAMA Neurol. 2022;79(7):652–663."),
+    ("arboleda", "Arboleda-Velasquez JF, Lopera F, O'Hare M, et al. Resistance to autosomal dominant Alzheimer's disease in an APOE3 Christchurch homozygote: a case report. Nat Med. 2019;25(11):1680–1683."),
     ("gotoh", "Gotoh O. An improved algorithm for matching biological sequences. J Mol Biol. 1982;162(3):705–708."),
     ("lpawgs", "Jungwirth P. lpa-wgs: KIV-2 copy number and Lp(a) variants of LPA from whole-genome sequencing. PJ Labs software report. 2026. doi:10.5281/zenodo.24794403."),
 ];
@@ -491,6 +493,22 @@ pub fn main(a: &[&str]) {
     put("sim_wrong", sim_wrong.to_string());
     put("sim_n", sim[0].1.g("apoe-wgs", "n").to_string());
     put("sim_table", sim_table(&sim));
+    // rare variants: real carriers (validation/results/rare_DEPTH.txt) and simulated ones (sim_rare/DEPTH.txt), line "all"
+    let (mut missed, mut wrongly, mut missed_sim10) = (0u64, 0u64, 0u64);
+    for d in ["30x", "15x", "10x", "5x"] {
+        for (pre, f) in [("rr", format!("{res}/rare_{d}.txt")), ("rs", format!("{res}/sim_rare/{d}.txt"))] {
+            let t = read(&f);
+            let l = t.lines().find(|l| l.starts_with("all\t")).unwrap_or_else(|| panic!("{f}: no line all"));
+            for x in l.split('\t').skip(1) {
+                let (k, n) = x.rsplit_once(' ').unwrap();
+                put(&format!("{pre}{}_{k}", d.replace('x', "")), thousands(n.parse().unwrap()));
+                if k == "missed" { missed += n.parse::<u64>().unwrap(); }
+                if k == "missed" && pre == "rs" && d == "10x" { missed_sim10 = n.parse().unwrap(); }
+                if k == "wrongly_found" { wrongly += n.parse::<u64>().unwrap(); }
+            }
+        }
+    }
+    assert!(missed == 1 && wrongly == 0 && missed_sim10 == 1, "the text names one missed simulated carrier at 10x and no wrong finding");
     let rows = [("Development (30×)", "dev", &dev), ("Check (30×)", "check", &chk), ("Unseen (30×)", "unseen", &uns)];
     put("table", table(&rows.iter().map(|(a, b, c)| (*a, *b, *c)).collect::<Vec<_>>()));
     let src = cite(&fill(MAIN, &v));

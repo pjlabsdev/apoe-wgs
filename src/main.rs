@@ -170,8 +170,20 @@ fn main() {
     for s in &r.sites {
         tsv += &format!("\t{}\t{}\t{}\t{}\t{}\t{}\t{}", s.genotype, s.best, s.gq, s.depth, s.ref_count, s.alt_count, s.other_count);
     }
+    // found variants as "name:genotype", variants that could not be judged as "name:?"
+    let rare_col = {
+        let v: Vec<String> = r.rare.iter().filter(|x| x.status != "not_found").map(|x| format!("{}:{}", x.id, if x.status == "found" { x.best.as_str() } else { "?" })).collect();
+        if v.is_empty() { "none".to_string() } else { v.join(",") }
+    };
+    if db::rare_on() {
+        tsv = tsv.replacen('\n', "\trare_variants\n", 1);
+        tsv += &format!("\t{rare_col}");
+        for x in &r.rare {
+            runlog::decision("genotypes", x.id, x.status, &format!("{} {}: {} reads: {} {}, {} {}, {} other; best {} GQ {}", x.name, x.change, x.depth, x.ref_count, x.ref_base, x.alt_count, x.alt_base, x.other_count, x.best, x.gq), json!(x));
+        }
+    }
     tsv += "\n";
-    let j = json!({
+    let mut j = json!({
         "schema": "genome.apoe.v1",
         "tool": "apoe-wgs", "version": env!("CARGO_PKG_VERSION"),
         "sample": sample, "input": input_desc, "assembly": bamin::assembly(),
@@ -179,6 +191,10 @@ fn main() {
         "apoe": d, "sites": r.sites, "phase": ph, "fragments": r.frags,
         "seconds": t0.elapsed().as_secs_f64(),
     });
+    if db::rare_on() {
+        // before "seconds" would be nicer to read; serde_json keeps keys sorted, so the place does not matter
+        j["rare_variants"] = json!(r.rare);
+    }
     let step = runlog::begin("write");
     let w = |p: String, s: String| std::fs::write(&p, s).unwrap_or_else(|e| errors::fail("AW-E020", &format!("{p}: {e}")));
     w(format!("{out}.tsv"), tsv);

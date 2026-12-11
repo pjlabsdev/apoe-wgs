@@ -30,5 +30,5 @@ apoe-wgs html PREFIX.json                    # page and report part
 ```
 
 Run quality: at least 8 reads at each site (about 10x; below that the method is not validated),
-both genotypes with quality at least 20, at most 10 % of the reads with a third base at a site;
+both genotypes with quality at least 30 (`APOE_MIN_GQ`), at most 10 % of the reads with a third base at a site;
 the duplicates removed are shown for information. Missing result file: AW-E021.

@@ -156,6 +156,11 @@ fn names_match_code() {
     assert!(call.contains("unwrap_or(13)") && p.contains("Qualität 13"));
     assert!(call.contains("const FRAG_ERR: f64 = 0.05;") && p.contains("Wahrscheinlichkeit 0,05"));
     assert!(call.contains(r#"("e1", b'C', b'T', 0.0003), ("e2", b'T', b'T', 0.0797), ("e3", b'T', b'C', 0.7703), ("e4", b'C', b'C', 0.1497)"#) && p.contains("ε1 0,03 %, ε2 7,97 %, ε3 77,03 %, ε4 14,97 %"));
+    assert!(call.contains("const RARE_FREQ: f64 = 0.001;") && call.contains("const RARE_MIN_ALT: u32 = 2;") && p.contains("Häufigkeit von 0,1 %") && p.contains("mindestens 2 Fragmente tragen die Variante"));
+    for r in apoe_wgs::db::RARE.iter() {
+        let pos = r.pos.to_string();
+        assert!(p.contains(r.id) && p.contains(&format!("{}.{}.{}", &pos[..2], &pos[2..5], &pos[5..])), "{} missing on the page", r.id);
+    }
     assert!(call.contains("unwrap_or(if joint_on() { 30 } else { 20 })") && p.contains("unter 30 heißt er „unsicher“") && p.contains("Qualität unter 30: unsicher"));
 }
 

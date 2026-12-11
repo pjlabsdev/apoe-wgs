@@ -50,7 +50,8 @@ last line.
 - `reads`, subject `reference`: the assembly of a BAM/CRAM (GRCh38 or GRCh37) and the window read,
   with the length of chromosome 19 in the header that decided it.
 - `genotypes`, subject the rsID: the genotype and why (quality and the quality needed, the
-  fragments with each base).
+  fragments with each base). The same for each rare variant, with the decision `found`,
+  `not_found`, `uncertain` or `not_covered`.
 - `diplotype`, subject `APOE`: the diplotype and the reason (`phase_not_needed`,
   `phase_from_reads`, `phase_from_reads_and_population`, `phase_from_population`, `no_reads`, `low_genotype_quality`,
   `low_phase_quality`).

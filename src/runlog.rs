@@ -189,6 +189,7 @@ pub const KNOBS: &[(&str, &str)] = &[
     ("APOE_JOINT", "on (0: each site called on its own, diplotype quality = smallest of the site and phase qualities, as before)"),
     ("APOE_EXACT", "on (0: also reads that equal the window go through the full alignment, as before; same result)"),
     ("APOE_WINDOW_ONLY", "on (0: a BAM/CRAM is also scanned for unplaced reads, as before)"),
+    ("APOE_RARE", "on (0: the five rare APOE variants are not read and not reported, as before)"),
     ("APOE_BUILTIN_REF", "on (0: a CRAM needs the reference FASTA again)"),
     ("APOE_TRACE", "none (subjects followed in detail: rs429358, rs7412, phase, reads)"),
     ("APOE_WGS_LANG", "from LANG (first language of the page PREFIX.html: de or en)"),

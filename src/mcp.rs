@@ -200,7 +200,7 @@ impl Server {
                     _ => j["sites"].as_array().and_then(|a| a.iter().find(|x| x["id"].as_str().map(|s| s.to_ascii_lowercase()) == Some(key.clone())).cloned()).unwrap_or(Value::Null),
                 });
                 if decisions.is_empty() && traces.is_empty() {
-                    return Err(format!("nothing recorded about {g}; subjects are APOE, phase, rs429358, rs7412"));
+                    return Err(format!("nothing recorded about {g}; subjects are APOE, phase, rs429358, rs7412 and the rs numbers of the rare variants"));
                 }
                 let summary: Vec<String> = decisions.iter().map(|d| format!("{}: {} because {}", d["subject"].as_str().unwrap_or(""), d["decision"].as_str().unwrap_or(""), d["reason"].as_str().unwrap_or(""))).collect();
                 Ok(json!({"subject": g, "summary": summary, "decisions": decisions, "trace": traces, "errors": errors, "result": result}))

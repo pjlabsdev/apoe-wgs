@@ -17,6 +17,10 @@ Haplotype-resolved assemblies, independent of any read-based caller:
   (`sources/hgsvc3_bam.tsv`) at both sites into `truth/hgsvc3_pileup/`;
   `apoe-wgs-validate truth-pileup truth/hgsvc3_pileup truth/hgsvc3.tsv` gives 64 samples.
 - The four samples in both truths agree.
+- Rare variants: `apoe-wgs-validate truth-rare truth/hprc2_apoe.vcf.gz truth/hprc_rare.tsv` reads
+  the carriers of the five rare variants from the same HPRC VCF (231 samples): one carrier of
+  Leu28Pro (HG00329) and four of Arg145Cys (HG00738, HG02109, HG02257, NA19043; HG02109 has no
+  reads in the sample list). No genome carries Arg136Ser, Val236Glu or Arg251Gly.
 
 ## Samples
 
@@ -58,6 +62,18 @@ ends stay real. `scripts/simulate_set.sh` runs both tools at 30x and on one thin
 10x and 5x; `apoe-wgs-validate eval truth/sim_phase.tsv samples/sim_e2e4.txt DIR/30x/a DIR/30x/b results/sim/30x_e2e4.txt`
 (and so on) gives `results/sim/`.
 
+## Simulated carriers of the rare variants
+
+Real carriers exist for two of the five variants only, so each variant is also written into the
+reads of the 140 e3/e3 genomes (`scripts/simulate_rare.py`, one half of the fragments chosen by a
+hash of the name, as above): 700 simulated heterozygous carriers. `scripts/simulate_rare_set.sh`
+runs apoe-wgs at 30x and on one thinned copy at 15x, 10x and 5x. The truth
+(`scripts/sim_rare_truth.py samples/sim_e3.txt truth/hprc_rare.tsv truth/sim_rare.tsv samples/sim_rare.txt`)
+holds the simulated variant and the variants the source genome really carries.
+`apoe-wgs-validate rare truth/sim_rare.tsv samples/sim_rare.txt results/calls/sim_rare/30x.apoe.jsonl.gz results/sim_rare/30x.txt`
+(and so on) gives `results/sim_rare/`. Every run also tests the other four positions as
+non-carrier sites.
+
 ## Baseline
 
 bcftools 1.19 with the GRCh38 reference: `mpileup -f GRCh38.fa -T sites -a AD,DP | call -m -f GQ`
@@ -72,6 +88,8 @@ as ε2/ε4, the usual convention.
 | `apoe-wgs-validate collect SAMPLES OUT/a OUT/b results/calls/NAME` | the results of a run as two gzip files |
 | `scripts/replicates.sh APOE_WGS SAMPLE IN.cram OUT GRCh38.fa` | 80 thinned copies of one genome, both tools |
 | `scripts/simulate_set.sh APOE_WGS SAMPLE IN.cram OUT GRCh38.fa` | simulated e2/e4 and e1/e3 genome of one e3/e3 genome, both tools |
+| `scripts/simulate_rare_set.sh APOE_WGS SAMPLE IN.cram OUT GRCh38.fa` | simulated carrier of each rare variant from one e3/e3 genome |
+| `apoe-wgs-validate rare truth/hprc_rare.tsv samples/hprc.txt results/calls/30x.apoe.jsonl.gz results/rare_30x.txt` | rare variants: carriers found, uncertain, missed; non-carriers wrongly found |
 | `apoe-wgs-validate eval truth/hprc.tsv samples/check.txt results/calls/30x.apoe.jsonl.gz results/calls/30x.bcftools.tsv.gz results/check.txt results/check_points.tsv` | right, wrong and uncertain for both tools, each site, each wrong call |
 
 ## Results
@@ -84,6 +102,8 @@ as ε2/ε4, the usual convention.
 | `results/depth/{15x,10x,5x}_{dev,check}.txt` | the same per set, with one line per sample in `*_points.tsv` |
 | `results/replicates.txt` | 20 thinned copies per genome at 15x, 10x, 5x and 3x |
 | `results/sim/{30x,15x,10x,5x}_{e2e4,e1e3}.txt` | simulated double heterozygotes |
+| `results/rare_{30x,15x,10x,5x}.txt` | rare variants on the 222 HPRC genomes, 30x and thinned |
+| `results/sim_rare/{30x,15x,10x,5x}.txt` | simulated carriers of the rare variants |
 | `results/calls/` | every result of both tools (apoe-wgs JSON lines, bcftools query lines) |
 
 ## GRCh37
