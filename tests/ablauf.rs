@@ -141,23 +141,21 @@ fn names_match_code() {
     let html = std::fs::read_to_string(format!("{ROOT}/src/html.rs")).unwrap();
     let report = std::fs::read_to_string(format!("{ROOT}/src/report.rs")).unwrap();
     assert!(main.contains("{out}.tsv") && main.contains("{out}.json") && report.contains("{prefix}.report.json") && html.contains("{prefix}.html"));
-    for step in ["panel", "reads", "copy_number", "genotypes", "alleles", "write"] {
+    for step in ["panel", "reads", "genotypes", "write"] {
         assert!(main.contains(&format!("begin(\"{step}\")")), "step {step} not in src/main.rs");
         assert!(p.contains(&format!("<tr><td><code>{step}</code>")), "step {step} missing on the page");
     }
-    let bamin = std::fs::read_to_string(format!("{ROOT}/src/bamin.rs")).unwrap();
-    assert!(bamin.contains("(160_450_000, 160_700_000)") && p.contains("160.450.000-160.700.000"));
-    assert!(bamin.contains("GRCH37_SHIFT: usize = 421_032") && p.contains("160.871.032-161.121.032"));
-    let cn = std::fs::read_to_string(format!("{ROOT}/src/cn.rs")).unwrap();
-    assert!(cn.contains("const W: f64 = 0.03;") && p.contains("± 0,03"));
-    assert!(cn.contains("const MIN: u32 = 40;") && p.contains("mindestens 40"));
-    assert!(cn.contains("x > 0.08 && x < 0.92") && p.contains("zwischen 0,08 und 0,92"));
-    assert!(cn.contains("let e: f64 = 0.01;") && p.contains("Fehlerrate 0,01"));
-    assert!(cn.contains("1.96 * cn * cv") && p.contains("1,96"));
-    assert!(cn.contains("*n >= 2000") && p.contains("mindestens 2000 31-meren"));
-    let markers = std::fs::read_to_string(format!("{ROOT}/data/kiv2_allele_markers.txt")).unwrap();
-    assert_eq!(markers.lines().filter(|l| !l.starts_with('#') && !l.trim().is_empty()).count(), 580);
-    assert!(p.contains("580 31-mere"));
+    let db = std::fs::read_to_string(format!("{ROOT}/src/db.rs")).unwrap();
+    assert!(db.contains("pub const OFFSET: usize = 44_904_001;") && p.contains("chr19:44.904.001-44.911.000"));
+    assert!(db.contains("pub const GRCH37_SHIFT: usize = 503_257;") && p.contains("503.257"));
+    let align = std::fs::read_to_string(format!("{ROOT}/src/align.rs")).unwrap();
+    assert!(align.contains("pub const STRIDE: usize = 4;") && p.contains("jedes 4. 31-mer"));
+    assert!(align.contains("APOE_MIN_SCORE\").ok().and_then(|v| v.parse().ok()).unwrap_or(30)") && p.contains("mindestens Wert 30"));
+    assert!(align.contains("APOE_FLANK\").ok().and_then(|v| v.parse().ok()).unwrap_or(1)") && p.contains("mindestens 1 ausgerichtete Base"));
+    let call = std::fs::read_to_string(format!("{ROOT}/src/call.rs")).unwrap();
+    assert!(call.contains("unwrap_or(13)") && p.contains("Qualität 13"));
+    assert!(call.contains("const FRAG_ERR: f64 = 0.05;") && p.contains("Wahrscheinlichkeit 0,05"));
+    assert!(call.contains("const ALT_FREQ: [f64; 2] = [0.15, 0.08];") && p.contains("C 0,15, rs7412 T 0,08"));
 }
 
 /// every number with a data-v source ("file:line label:field") is the value in validation/results
