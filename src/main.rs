@@ -182,6 +182,11 @@ fn main() {
             runlog::decision("genotypes", x.id, x.status, &format!("{} {}: {} reads: {} {}, {} {}, {} other; best {} GQ {}", x.name, x.change, x.depth, x.ref_count, x.ref_base, x.alt_count, x.alt_base, x.other_count, x.best, x.gq), json!(x));
         }
     }
+    if let Some(m) = &r.mixture {
+        tsv = tsv.replacen('\n', "\tmixture_quality\tmixture_fraction\n", 1);
+        tsv += &format!("\t{}\t{}", m.quality, m.fraction.map(|g| format!("{g}")).unwrap_or_else(|| "NA".into()));
+        runlog::decision("mixture", "window", if m.quality >= call::min_gq() { "mixed" } else { "one_genome" }, &format!("{} known variants with at least {} fragments of each allele; quality {} that the counts do not come from one diploid genome; fraction of the rarer allele {}", m.tested, call::MIX_MIN_READS, m.quality, m.fraction.map(|g| format!("{g}")).unwrap_or_else(|| "NA".into())), json!(m));
+    }
     tsv += "\n";
     let mut j = json!({
         "schema": "genome.apoe.v1",
@@ -194,6 +199,9 @@ fn main() {
     if db::rare_on() {
         // before "seconds" would be nicer to read; serde_json keeps keys sorted, so the place does not matter
         j["rare_variants"] = json!(r.rare);
+    }
+    if let Some(m) = &r.mixture {
+        j["mixture"] = json!(m);
     }
     let step = runlog::begin("write");
     let w = |p: String, s: String| std::fs::write(&p, s).unwrap_or_else(|e| errors::fail("AW-E020", &format!("{p}: {e}")));

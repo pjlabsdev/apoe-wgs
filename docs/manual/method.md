@@ -92,7 +92,32 @@ diplotype of the model stays in `apoe_best`. The same check keeps a rare variant
 
 Measured on 222 genomes with 2, 5, 10 and 20 % of their read pairs replaced by those of another
 genome: see [validation](../../validation/README.md). The check does not find every mixture: a
-homozygous genome with 20 % reads of the other allele can look like a heterozygous one.
+homozygous genome with 20 % reads of the other allele can look like a heterozygous one; the
+mixture test below closes this gap.
+
+## Mixture test over the window
+
+Reads of a second person show at every position where the two people differ, not only at the two
+sites. apoe-wgs therefore counts the fragments of both alleles at 50 known variants of the window
+(the biallelic single-base variants of the 1000 Genomes phased panel with an allele frequency of
+at least 0.1 %, without the two sites and the five rare variants; two positions next to a repeat
+are left out because they are unequal in clean genomes). Positions with at least 3 fragments of
+each allele are tested together: the likelihood ratio of the observed split against an even split,
+summed over the positions, is compared with a chi-square distribution with one degree of freedom
+per position (`mixture.quality`, Phred-scaled). The share of the rarer allele, pooled over the
+tested positions where it is below 35 %, estimates the fraction of the second genome
+(`mixture.fraction`).
+
+When the mixture quality reaches 30 (`APOE_MIN_GQ`), every heterozygous best genotype of the two
+sites and of the rare variants is asked which explains its two allele counts better: an even split
+or the pooled fraction (`mixture_lr`, log10 of the ratio). From -1 (the mixture explains the
+counts at least a tenth as well) the genotype and the diplotype are `uncertain` with the note
+`mixture`. A heterozygous site with an even split stays certain in a mixed sample, and homozygous
+genotypes are not touched. `APOE_MIXTURE=0` switches the test off.
+
+Measured on the same mixed samples: see [validation](../../validation/README.md). The test needs
+positions where the two genomes differ; two people with the same alleles in the whole window
+cannot be told apart, and then the two sites are the same as well.
 
 ## Rare variants
 

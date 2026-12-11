@@ -61,6 +61,76 @@ pub fn rare_on() -> bool {
     std::env::var("APOE_RARE").as_deref() != Ok("0")
 }
 
+/// Known single-base variants of the window, for the mixture test (call::mixture): the biallelic
+/// SNVs of the 1000 Genomes phased panel (3202 genomes, 30x) in the window with an allele frequency
+/// of at least 0.1 %, without the two sites and the rare variants above. (GRCh38 position, reference
+/// base, other base). Reads of a second genome show here as unequal allele counts.
+pub const PANEL: [(usize, u8, u8); 52] = [
+    (44_904_069, b'G', b'A'),
+    (44_904_087, b'G', b'A'),
+    (44_904_152, b'C', b'T'),
+    (44_904_180, b'G', b'T'),
+    (44_904_232, b'C', b'T'),
+    (44_904_398, b'C', b'T'),
+    (44_904_418, b'C', b'T'),
+    (44_904_463, b'C', b'G'),
+    (44_904_531, b'G', b'A'),
+    (44_904_688, b'C', b'T'),
+    (44_904_820, b'C', b'T'),
+    (44_904_920, b'A', b'G'),
+    (44_905_055, b'C', b'T'),
+    (44_905_218, b'A', b'G'),
+    (44_905_241, b'C', b'T'),
+    (44_905_307, b'A', b'T'),
+    (44_905_371, b'T', b'C'),
+    (44_905_579, b'T', b'G'),
+    (44_905_755, b'G', b'C'),
+    (44_905_856, b'C', b'T'),
+    (44_905_910, b'C', b'G'),
+    (44_905_978, b'G', b'A'),
+    (44_906_026, b'C', b'A'),
+    (44_906_225, b'A', b'G'),
+    (44_906_286, b'A', b'G'),
+    (44_906_322, b'C', b'T'),
+    (44_906_351, b'A', b'C'),
+    (44_906_745, b'G', b'A'),
+    (44_906_819, b'G', b'A'),
+    (44_907_016, b'G', b'A'),
+    (44_907_187, b'G', b'A'),
+    (44_907_291, b'A', b'G'),
+    (44_907_338, b'T', b'A'),
+    (44_907_414, b'T', b'C'),
+    (44_907_654, b'T', b'G'),
+    (44_908_301, b'G', b'T'),
+    (44_908_420, b'C', b'G'),
+    (44_908_421, b'G', b'A'),
+    (44_909_484, b'C', b'G'),
+    (44_909_598, b'C', b'A'),
+    (44_909_698, b'A', b'C'),
+    (44_909_867, b'T', b'A'),
+    (44_909_971, b'G', b'C'),
+    (44_909_976, b'G', b'T'),
+    (44_909_979, b'T', b'G'),
+    (44_910_109, b'T', b'C'),
+    (44_910_319, b'C', b'T'),
+    (44_910_687, b'T', b'C'),
+    (44_910_688, b'T', b'C'),
+    (44_910_852, b'T', b'C'),
+    (44_910_884, b'C', b'T'),
+    (44_910_967, b'G', b'A'),
+];
+
+/// Panel positions that are not used: in two or more of the 111 HPRC development genomes at 30x
+/// they showed at least three fragments of each allele with the rarer one below a quarter
+/// (44 909 979 in 2 genomes, 44 910 688 in 6; next to a repeat), which one genome does not explain.
+pub const PANEL_SKIP: [usize; 2] = [44_909_979, 44_910_688];
+
+/// APOE_MIXTURE=0: the known variants of the window are not read and the mixture test is off (the
+/// output of the version before)
+pub fn mixture_on() -> bool {
+    std::env::var("APOE_MIXTURE").as_deref() != Ok("0")
+}
+
 /// APOE allele of a haplotype from its bases at rs429358 and rs7412
 pub fn allele(b1: u8, b2: u8) -> &'static str {
     match (b1, b2) {

@@ -120,6 +120,11 @@ pub struct SiteCall {
     /// with APOE_BALANCE=0.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub balance: Option<u32>,
+    /// in a mixed sample (mixture quality from min_gq), for a heterozygous best genotype: log10 of
+    /// how much better the fraction of the second genome explains the two allele counts than an
+    /// even split; from MIX_MIN_LR the genotype is uncertain. Absent otherwise.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mixture_lr: Option<f64>,
     /// alternative alleles of the best genotype (0, 1, 2)
     #[serde(skip)]
     pub best_alt: usize,
@@ -191,10 +196,147 @@ pub struct RareCall {
     pub other_count: u32,
 }
 
+/// Known variants of the window with unequal alleles: the sign of reads from a second genome
+/// (contamination, sample mix). APOE_MIXTURE=0 switches the test off.
+#[derive(Serialize, Clone, Debug, Default)]
+pub struct Mixture {
+    /// Phred of the chance that the allele counts of all tested positions come from one diploid
+    /// genome (chi-square of the summed likelihood ratios against an even split, one degree of
+    /// freedom per position)
+    pub quality: u32,
+    /// positions with at least MIX_MIN_READS fragments of each allele
+    pub tested: u32,
+    /// share of the rarer allele, pooled over the tested positions where it is below MIX_MINOR
+    pub fraction: Option<f64>,
+    /// every panel position with a second allele: (GRCh38 position, reference fragments, other fragments)
+    pub sites: Vec<(usize, u32, u32)>,
+}
+
+/// fragments of each allele that a panel position needs to be tested (measured on the HPRC
+/// development genomes: with 3, single sequencing errors do not reach the test)
+pub const MIX_MIN_READS: u32 = 3;
+/// a rarer allele below this share counts for the pooled fraction of the second genome
+pub const MIX_MINOR: f64 = 0.35;
+/// a heterozygous site is uncertain in a mixed sample when the pooled fraction explains its allele
+/// counts at least a tenth as well as an even split (log10 likelihood ratio from -1)
+pub const MIX_MIN_LR: f64 = -1.0;
+
+/// upper tail of the chi-square distribution with k degrees of freedom (regularised incomplete
+/// gamma function: series below a + 1, continued fraction above)
+pub fn chi2_sf(x: f64, k: u32) -> f64 {
+    let (a, x) = (k as f64 / 2.0, x / 2.0);
+    if x <= 0.0 || k == 0 {
+        return 1.0;
+    }
+    let lg = ln_gamma(a);
+    if x < a + 1.0 {
+        let (mut sum, mut t, mut n) = (1.0 / a, 1.0 / a, a);
+        for _ in 0..10_000 {
+            n += 1.0;
+            t *= x / n;
+            sum += t;
+            if t.abs() < sum.abs() * 1e-15 {
+                break;
+            }
+        }
+        (1.0 - sum * (-x + a * x.ln() - lg).exp()).max(0.0)
+    } else {
+        let tiny = 1e-300;
+        let mut b = x + 1.0 - a;
+        let mut c = 1.0 / tiny;
+        let mut d = 1.0 / b;
+        let mut h = d;
+        for i in 1..10_000 {
+            let an = -(i as f64) * (i as f64 - a);
+            b += 2.0;
+            d = an * d + b;
+            if d.abs() < tiny { d = tiny; }
+            c = b + an / c;
+            if c.abs() < tiny { c = tiny; }
+            d = 1.0 / d;
+            let del = d * c;
+            h *= del;
+            if (del - 1.0).abs() < 1e-15 {
+                break;
+            }
+        }
+        (-x + a * x.ln() - lg).exp() * h
+    }
+}
+
+/// ln of the gamma function (Lanczos, g = 7)
+fn ln_gamma(x: f64) -> f64 {
+    const C: [f64; 9] = [0.999_999_999_999_809_9, 676.520_368_121_885_1, -1_259.139_216_722_402_8, 771.323_428_777_653_1, -176.615_029_162_140_6, 12.507_343_278_686_905, -0.138_571_095_265_720_12, 9.984_369_578_019_572e-6, 1.505_632_735_149_311_6e-7];
+    let x = x - 1.0;
+    let mut a = C[0];
+    let t = x + 7.5;
+    for (i, c) in C.iter().enumerate().skip(1) {
+        a += c / (x + i as f64);
+    }
+    0.5 * (2.0 * std::f64::consts::PI).ln() + (x + 0.5) * t.ln() - t + a.ln()
+}
+
+/// log10 of how much better the pooled fraction `g` of a second genome explains `a` and `b`
+/// fragments of the two alleles of a heterozygous site than an even split
+pub fn mix_lr(a: u32, b: u32, g: f64) -> f64 {
+    let (m, n) = (a.min(b) as f64, (a + b) as f64);
+    (m * g.ln() + (n - m) * (1.0 - g).ln() - n * 0.5f64.ln()) / std::f64::consts::LN_10
+}
+
+/// the mixture test from (reference, other) fragments per panel position
+pub fn mixture_of(counts: &[(usize, u32, u32)]) -> Mixture {
+    let (mut x, mut k, mut mi, mut to) = (0f64, 0u32, 0u32, 0u32);
+    let mut sites = vec![];
+    for &(pos, r, a) in counts {
+        if a > 0 {
+            sites.push((pos, r, a));
+        }
+        if r < MIX_MIN_READS || a < MIX_MIN_READS {
+            continue;
+        }
+        let (n, f) = ((r + a) as f64, a as f64 / (r + a) as f64);
+        x += 2.0 * (a as f64 * (f / 0.5).ln() + r as f64 * ((1.0 - f) / 0.5).ln());
+        k += 1;
+        if (r.min(a) as f64) < MIX_MINOR * n {
+            mi += r.min(a);
+            to += r + a;
+        }
+    }
+    let quality = if k == 0 { 0 } else { phred(chi2_sf(x, k)) };
+    Mixture { quality, tested: k, fraction: if to > 0 { Some((mi as f64 / to as f64 * 10_000.0).round() / 10_000.0) } else { None }, sites }
+}
+
+/// fragments per allele at every used panel position: one base per fragment, mates must agree,
+/// bases from min_bq (as at the two sites)
+fn panel_counts(kept: &[&Frag], bq: u8) -> Vec<(usize, u32, u32)> {
+    crate::db::PANEL
+        .iter()
+        .enumerate()
+        .filter(|(_, p)| !crate::db::PANEL_SKIP.contains(&p.0))
+        .map(|(k, &(pos, refb, alt))| {
+            let (mut r, mut a) = (0u32, 0u32);
+            for f in kept {
+                let v: Vec<Obs> = f.mates.iter().flatten().filter_map(|m| m.panel.get(k).copied().flatten()).filter(|x| x.qual >= bq).collect();
+                let b = match v.as_slice() {
+                    [x] => x.base,
+                    [x, y] if x.base == y.base => x.base,
+                    _ => continue,
+                };
+                if b == refb {
+                    r += 1
+                } else if b == alt {
+                    a += 1
+                }
+            }
+            (pos, r, a)
+        })
+        .collect()
+}
+
 /// One rare variant from the kept fragments: the same counting as at the two sites (one base per
 /// fragment, mates must agree, bases from min_bq). "found" needs the posterior, "not_found" the
 /// reads alone (about ten reference reads), so the rarity never stands in for reads.
-fn rare_call(k: usize, kept: &[&Frag], bq: u8) -> RareCall {
+fn rare_call(k: usize, kept: &[&Frag], bq: u8, mix: Option<&Mixture>) -> RareCall {
     let s = &crate::db::RARE[k];
     let mut ll = [0f64; 3];
     let (mut r, mut a, mut o) = (0u32, 0u32, 0u32);
@@ -236,6 +378,9 @@ fn rare_call(k: usize, kept: &[&Frag], bq: u8) -> RareCall {
         // far too few fragments with the variant for a heterozygous carrier, far too many for
         // errors: reads of another genome, or an artefact
         "uncertain"
+    } else if bi == 1 && mix.is_some_and(|m| m.quality >= min_gq() && m.fraction.is_some_and(|g| mix_lr(r, a, g) >= MIX_MIN_LR)) {
+        // a mixed sample, and the second genome explains these fragments about as well as a carrier
+        "uncertain"
     } else if bi > 0 && phred(post[0] / z) >= min_gq() && a >= RARE_MIN_ALT {
         // the variant is there (heterozygous or homozygous); which of the two is `best` with `gq`
         "found"
@@ -261,6 +406,8 @@ pub struct Result {
     pub posterior: Vec<(String, f64)>,
     /// the rare variants of db::RARE (empty with APOE_RARE=0)
     pub rare: Vec<RareCall>,
+    /// the mixture test over the known variants of the window (None with APOE_MIXTURE=0 or APOE_JOINT=0)
+    pub mixture: Option<Mixture>,
 }
 
 /// outer ends of a pair with both mates on the window: (reverse, 5' end) of each mate, sorted
@@ -358,6 +505,7 @@ fn site_call(k: usize, obs: &[Obs], conflicts: u32, low: u32) -> SiteCall {
         low_quality: low,
         mean_qual: (mq * 10.0).round() / 10.0,
         balance: None,
+        mixture_lr: None,
         best_alt: bi,
     }
 }
@@ -481,7 +629,8 @@ pub fn call(frags: &[crate::reads::Frag]) -> Result {
         used.push(o);
     }
     spans.sort_unstable();
-    let rare: Vec<RareCall> = if crate::db::rare_on() { (0..crate::db::RARE.len()).map(|k| rare_call(k, &kept, bq)).collect() } else { vec![] };
+    let mixture: Option<Mixture> = if crate::db::mixture_on() && joint_on() { Some(mixture_of(&panel_counts(&kept, bq))) } else { None };
+    let rare: Vec<RareCall> = if crate::db::rare_on() { (0..crate::db::RARE.len()).map(|k| rare_call(k, &kept, bq, mixture.as_ref())).collect() } else { vec![] };
     let sites: Vec<SiteCall> = (0..2).map(|k| site_call(k, &obs[k], conflicts[k], low[k])).collect();
     let (n1, n2) = (alt_n(&sites[0]), alt_n(&sites[1]));
     let mut q = sites[0].gq.min(sites[1].gq);
@@ -517,6 +666,7 @@ pub fn call(frags: &[crate::reads::Frag]) -> Result {
     let mut sites = sites;
     let mut posterior = vec![];
     let mut unbalanced = false;
+    let mut mixed = false;
     if joint_on() {
         let post = joint(&used);
         posterior = post.iter().map(|&((x, y), p)| (format!("{}/{}", HAPS[x].0, HAPS[y].0), p)).collect();
@@ -548,6 +698,16 @@ pub fn call(frags: &[crate::reads::Frag]) -> Result {
                 if bal >= min_gq() {
                     sc.genotype = "uncertain".into();
                     unbalanced = true;
+                }
+            }
+            if gi == 1 {
+                if let Some(g) = mixture.as_ref().filter(|m| m.quality >= min_gq()).and_then(|m| m.fraction) {
+                    let lr = mix_lr(sc.ref_count, sc.alt_count, g);
+                    sc.mixture_lr = Some((lr * 100.0).round() / 100.0);
+                    if lr >= MIX_MIN_LR {
+                        sc.genotype = "uncertain".into();
+                        mixed = true;
+                    }
                 }
             }
         }
@@ -595,13 +755,19 @@ pub fn call(frags: &[crate::reads::Frag]) -> Result {
         // the reads do not look like one diploid genome: no call, whatever the model quality
         note = "allele_imbalance";
     }
-    let called = q >= min_gq() && sites.iter().all(|s| s.depth > 0) && !unbalanced;
+    if mixed && !unbalanced && sites.iter().all(|s| s.depth > 0) {
+        // known variants of the window show a second genome, and it explains a heterozygous site
+        note = "mixture";
+    }
+    let called = q >= min_gq() && sites.iter().all(|s| s.depth > 0) && !unbalanced && !mixed;
     crate::runlog::decision(
         "diplotype",
         "APOE",
         if called { &best } else { "uncertain" },
         note,
-        if balance_on() {
+        if let Some(m) = &mixture {
+            json!({"best": best, "quality": q, "rs429358_gq": sites[0].gq, "rs7412_gq": sites[1].gq, "rs429358_balance": sites[0].balance, "rs7412_balance": sites[1].balance, "mixture_quality": m.quality, "mixture_fraction": m.fraction, "mixture_positions": m.tested, "rs429358_mixture_lr": sites[0].mixture_lr, "rs7412_mixture_lr": sites[1].mixture_lr, "phase": &ph, "min_gq": min_gq()})
+        } else if balance_on() {
             json!({"best": best, "quality": q, "rs429358_gq": sites[0].gq, "rs7412_gq": sites[1].gq, "rs429358_balance": sites[0].balance, "rs7412_balance": sites[1].balance, "phase": &ph, "min_gq": min_gq()})
         } else {
             json!({"best": best, "quality": q, "rs429358_gq": sites[0].gq, "rs7412_gq": sites[1].gq, "phase": &ph, "min_gq": min_gq()})
@@ -616,12 +782,28 @@ pub fn call(frags: &[crate::reads::Frag]) -> Result {
         spans,
         posterior,
         rare,
+        mixture,
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// chi-square tail against table values, and the mixture test on counts of one and of two genomes
+    #[test]
+    fn mixture_from_counts() {
+        assert!((chi2_sf(3.841, 1) - 0.05).abs() < 1e-4 && (chi2_sf(18.307, 10) - 0.05).abs() < 1e-4 && (chi2_sf(23.209, 10) - 0.01).abs() < 1e-4);
+        assert!(chi2_sf(0.0, 3) == 1.0 && chi2_sf(400.0, 4) < 1e-80);
+        // one genome: heterozygous positions near an even split, homozygous ones, a single error
+        let one = mixture_of(&[(1, 20, 22), (2, 0, 40), (3, 18, 15), (4, 39, 1), (5, 41, 0)]);
+        assert!(one.quality < 10 && one.tested == 2 && one.fraction.is_none() && one.sites.len() == 4, "{one:?}");
+        // 20 % of a second genome: its alleles at a fifth to a tenth of the fragments
+        let two = mixture_of(&[(1, 36, 6), (2, 33, 9), (3, 20, 22), (4, 5, 38), (5, 41, 0)]);
+        assert!(two.quality >= 30 && two.tested == 4 && (two.fraction.unwrap() - 20.0 / 127.0).abs() < 1e-3, "{two:?}");
+        // the second genome explains 13 of 49 far better than an even split, and 25 of 50 far worse
+        assert!(mix_lr(36, 13, 0.2) > 0.0 && mix_lr(25, 25, 0.2) < -3.0 && mix_lr(13, 36, 0.2) == mix_lr(36, 13, 0.2));
+    }
 
     /// allele balance: an even split is fine, 4 of 40 is not a heterozygous site of one genome
     #[test]
@@ -640,7 +822,7 @@ mod tests {
     fn rfrag(name: &str, start: u32, k: usize, base: u8) -> Frag {
         let mut rare: [Option<Obs>; crate::db::RARE.len()] = Default::default();
         rare[k] = Some(Obs { base, qual: 30 });
-        let a = Aln { start, end: start + 150, reverse: false, score: 150, edits: 0, sites: [None, None], rare };
+        let a = Aln { start, end: start + 150, reverse: false, score: 150, edits: 0, sites: [None, None], rare, panel: vec![] };
         Frag { name: name.into(), mates: [Some(a), None], paired: true }
     }
 
@@ -652,7 +834,7 @@ mod tests {
             let r = &crate::db::RARE[1];
             let fr: Vec<Frag> = (0..refs).map(|i| rfrag(&format!("r{i}"), i as u32, 1, r.refb)).chain((0..alts).map(|i| rfrag(&format!("a{i}"), 200 + i as u32, 1, r.alt))).collect();
             let kept: Vec<&Frag> = fr.iter().collect();
-            let c = rare_call(1, &kept, 13);
+            let c = rare_call(1, &kept, 13, None);
             assert_eq!((c.ref_count, c.alt_count), (refs as u32, alts as u32));
             (c.status, c.best)
         };
@@ -667,7 +849,7 @@ mod tests {
 
     fn frag(name: &str, start: u32, b1: Option<u8>, b2: Option<u8>) -> Frag {
         let o = |b: Option<u8>| b.map(|base| Obs { base, qual: 30 });
-        let a = Aln { start, end: start + 150, reverse: false, score: 150, edits: 0, sites: [o(b1), o(b2)], rare: Default::default() };
+        let a = Aln { start, end: start + 150, reverse: false, score: 150, edits: 0, sites: [o(b1), o(b2)], rare: Default::default(), panel: vec![] };
         Frag { name: name.into(), mates: [Some(a), None], paired: true }
     }
 
@@ -695,6 +877,32 @@ mod tests {
         assert_eq!(r.diplotype.call, "e4/e4");
         let r = call(&many(&[(Some(b'T'), None, 15), (None, Some(b'T'), 7), (None, Some(b'C'), 7)]));
         assert_eq!(r.diplotype.call, "e2/e3");
+    }
+
+    /// 14 of 49 fragments with the other allele pass the allele balance test; with the same
+    /// fragments carrying the other base at four known variants the sample is mixed and the site uncertain
+    #[test]
+    fn second_genome_at_known_variants_is_uncertain() {
+        let spec = [(Some(b'T'), Some(b'C'), 35), (Some(b'C'), Some(b'C'), 14)];
+        let r = call(&many(&spec));
+        assert_eq!((r.diplotype.call.as_str(), r.diplotype.note_key), ("e3/e4", "phase_not_needed"));
+        assert!(r.mixture.as_ref().is_some_and(|m| m.quality == 0 && m.tested == 0) && r.sites[0].mixture_lr.is_none());
+        let mut v = many(&spec);
+        let used: Vec<usize> = (0..crate::db::PANEL.len()).filter(|k| !crate::db::PANEL_SKIP.contains(&crate::db::PANEL[*k].0)).take(4).collect();
+        for f in v.iter_mut() {
+            let foreign = f.mates[0].as_ref().unwrap().sites[0].unwrap().base == b'C';
+            let m = f.mates[0].as_mut().unwrap();
+            m.panel = vec![None; crate::db::PANEL.len()];
+            for &k in &used {
+                let (_, refb, alt) = crate::db::PANEL[k];
+                m.panel[k] = Some(Obs { base: if foreign { alt } else { refb }, qual: 30 });
+            }
+        }
+        let r = call(&v);
+        let m = r.mixture.as_ref().unwrap();
+        assert!(m.quality >= 30 && m.tested == 4 && (m.fraction.unwrap() - 14.0 / 49.0).abs() < 1e-3, "{m:?}");
+        assert_eq!((r.diplotype.call.as_str(), r.diplotype.best.as_str(), r.diplotype.note_key), ("uncertain", "e3/e4", "mixture"));
+        assert!(r.sites[0].genotype == "uncertain" && r.sites[0].mixture_lr.unwrap() > 0.0 && r.sites[1].genotype == "C/C");
     }
 
     /// 4 of 40 fragments with the other allele: the model says heterozygous, the allele balance
@@ -764,7 +972,7 @@ mod tests {
         let mut v = vec![];
         for i in 0..6 {
             let mut f = frag(&format!("d{i}"), 100, Some(b'C'), None);
-            f.mates[1] = Some(Aln { start: 400, end: 550, reverse: true, score: 150, edits: 0, sites: [None, None], rare: Default::default() });
+            f.mates[1] = Some(Aln { start: 400, end: 550, reverse: true, score: 150, edits: 0, sites: [None, None], rare: Default::default(), panel: vec![] });
             v.push(f);
         }
         let r = call(&v);
