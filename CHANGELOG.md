@@ -113,6 +113,10 @@ First version.
   221/218/192/146 now. Unchanged: all 30x sets, the thinned sets, the 17 760 thinned copies at
   quality 30, 40 and 50 (at 20: 6 and 2 more uncertain at 15x and 10x), the trios (4 of 1 277
   genomes are flagged as mixed, none changes its call), the calibration.
+- Third unseen set, measured once with the frozen version (`unseen-frozen-3`,
+  `validation/results/trio_mix`): the 428 trio children with 2/5/10/20 % read pairs of the father
+  of another trio. Certain wrong calls 0/0/0/0 (bcftools 0/0/3/32), right
+  427/421/379/287 of 428.
 - Calibration `apoe-wgs-validate calibration` (`validation/results/calibration.txt`, figure 4 of
   the report): the 17 716 thinned copies with reads at both sites, counted with their most likely
   diplotype by stated quality. Wrong diplotypes observed / stated by the qualities: 73 / 89.6

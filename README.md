@@ -132,6 +132,21 @@ variants of the window none, at the price of 4 and 15 right calls at 10 and 20 %
 uncertain. Neither test cost a certain call on the clean sets above or on the 17 760 thinned
 copies at the default quality.
 
+Third unseen set (`validation/results/trio_mix`): the rule of the mixture test was set with the
+mixes above in view, so it was frozen (tag `unseen-frozen-3`) and measured once on genomes that no
+rule was set on: each of the 428 trio children with 2, 5, 10 and 20 % of its read pairs replaced
+by those of the father of another trio (248 pairs with different diplotypes); the truth is the
+diplotype of the unmixed child, which agrees with inheritance.
+
+| mix | samples | right | wrong | uncertain | bcf_right | bcf_wrong |
+|---|---|---|---|---|---|---|
+| trio_mix/frozen-3_02 | 428 | 427 | 0 | 1 | 428 | 0 |
+| trio_mix/frozen-3_05 | 428 | 421 | 0 | 7 | 428 | 0 |
+| trio_mix/frozen-3_10 | 428 | 379 | 0 | 49 | 425 | 3 |
+| trio_mix/frozen-3_20 | 428 | 287 | 0 | 141 | 396 | 32 |
+
+apoe-wgs made no certain wrong call in these 1 712 mixed samples; bcftools made 35.
+
 Rare variants (`validation/results/rare_*.txt` and `sim_rare/`): the HPRC truth holds four
 carriers with reads (one of Leu28Pro, three of Arg145Cys); for all five variants 140 e3/e3
 genomes were also given the variant in half of their fragments (simulated carriers, together with

@@ -591,6 +591,19 @@ pub fn main(a: &[&str]) {
         let l = t.lines().find(|l| l.starts_with("samples\t")).unwrap();
         assert!(l.contains("uncertain 1") && !t.contains("\ninconsistent\t"), "the text says the allele balance test made one trio genome uncertain");
     }
+    // third unseen set: mixed trio children (validation/results/trio_mix/frozen-3_PCT.txt)
+    {
+        let (mut n, mut bw) = (0, 0);
+        for pc in ["02", "05", "10", "20"] {
+            let r = Res::load(&format!("{res}/trio_mix/frozen-3_{pc}.txt"));
+            assert_eq!(r.g("apoe-wgs", "wrong"), 0, "the text says no certain wrong call in the unseen mixes");
+            put(&format!("tm{pc}_right"), r.g("apoe-wgs", "right").to_string());
+            n += r.g("apoe-wgs", "n");
+            bw += r.g("bcftools", "wrong");
+        }
+        put("tm_n", thousands(n));
+        put("tm_b", bw.to_string());
+    }
     put("panel_n", (apoewgs::db::PANEL.len() - apoewgs::db::PANEL_SKIP.len()).to_string());
     // trios (validation/results/trios-frozen-2.txt)
     {
