@@ -21,14 +21,14 @@ HG01081	e3/e3	e3/e3	e3/e3	36	14	10	NA	e3/e3
 HG01106	e3/e3	e3/e3	e3/e3	40	13	12	NA	e3/e3
 HG01150	e3/e3	uncertain	e3/e3	28	13	7	NA	e3/e3
 HG01175	e3/e3	uncertain	e3/e3	26	8	8	NA	e3/e3
-HG01243	e2/e3	e2/e3	e2/e3	47	11	4	NA	e2/e3
+HG01243	e2/e3	e2/e3	e2/e3	50	11	4	NA	e2/e3
 HG01255	e3/e3	uncertain	e3/e3	21	9	5	NA	e3/e3
 HG01261	e3/e3	uncertain	e3/e3	19	5	11	NA	e3/e3
 HG01358	e3/e4	e3/e4	e3/e4	40	10	11	NA	e3/e4
 HG01433	e3/e3	e3/e3	e3/e3	37	11	13	NA	e3/e3
 HG01530	e3/e3	e3/e3	e3/e3	33	13	9	NA	e3/e3
 HG01786	e3/e3	e3/e3	e3/e3	49	16	15	NA	e3/e3
-HG01891	e3/e4	uncertain	e3/e4	13	6	10	NA	e3/e3
+HG01891	e3/e4	uncertain	e3/e4	11	6	10	NA	e3/e3
 HG01934	e3/e3	uncertain	e3/e3	22	12	5	NA	e3/e3
 HG01943	e3/e3	e3/e3	e3/e3	36	11	12	NA	e3/e3
 HG01960	e3/e3	uncertain	e3/e3	28	8	12	NA	e3/e3
@@ -52,7 +52,7 @@ HG02523	e3/e3	uncertain	e3/e3	25	8	7	NA	e3/e3
 HG02583	e2/e3	uncertain	e2/e3	16	5	15	NA	e2/e3
 HG02615	e3/e4	e3/e4	e3/e4	43	10	11	NA	e3/e4
 HG02630	e3/e4	e3/e4	e3/e4	47	11	16	NA	e3/e4
-HG02668	e2/e3	e2/e3	e2/e3	36	11	8	NA	e3/e3
+HG02668	e2/e3	e2/e3	e2/e3	40	11	8	NA	e3/e3
 HG02717	e2/e4	uncertain	e2/e4	17	8	7	population	e2/e4
 HG02735	e3/e3	uncertain	e3/e3	10	2	3	NA	e3/e3
 HG02809	e3/e3	uncertain	e3/e3	25	7	9	NA	e3/e3
@@ -75,7 +75,7 @@ HG03710	e3/e3	uncertain	e3/e3	22	6	8	NA	e3/e3
 HG03784	e3/e3	e3/e3	e3/e3	31	9	13	NA	e3/e3
 HG03816	e3/e3	uncertain	e3/e3	13	3	6	NA	e3/e3
 HG03834	e3/e3	e3/e3	e3/e3	34	10	12	NA	e3/e3
-HG03927	e3/e3	uncertain	e3/e3	27	10	7	NA	e3/e3
+HG03927	e3/e3	uncertain	e2/e3	6	10	7	NA	e3/e3
 HG04115	e3/e3	uncertain	e3/e3	25	7	10	NA	e3/e3
 HG04160	e3/e3	uncertain	e3/e3	23	7	7	NA	e3/e3
 HG04187	e3/e3	uncertain	e3/e3	29	9	9	NA	e3/e3
@@ -96,9 +96,9 @@ NA18983	e3/e3	uncertain	e3/e3	28	13	7	NA	e3/e3
 NA19043	e3/e3	uncertain	e3/e3	24	9	6	NA	e3/e3
 NA19159	e3/e3	uncertain	e3/e3	13	3	10	NA	e3/e3
 NA19240	e3/e3	uncertain	e3/e3	19	5	7	NA	e3/e3
-NA19391	e3/e3	uncertain	e3/e3	28	17	7	NA	e3/e3
+NA19391	e3/e3	uncertain	e3/e3	8	17	7	NA	e3/e3
 NA19468	e3/e4	uncertain	e3/e4	22	4	5	NA	e3/e4
-NA19700	e2/e3	e2/e3	e2/e3	44	10	5	NA	e2/e3
+NA19700	e2/e3	e2/e3	e2/e3	46	10	5	NA	e2/e3
 NA19835	e2/e3	e2/e3	e2/e3	39	7	12	NA	e2/e3
 NA20129	e3/e4	e3/e4	e3/e4	47	9	9	NA	e3/e4
 NA20346	e2/e3	e2/e3	e2/e3	37	10	10	NA	e2/e3

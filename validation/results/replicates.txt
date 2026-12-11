@@ -1,44 +1,39 @@
 # apoe-wgs-validate reps hprc.tsv replicates.apoe.tsv.gz replicates.bcftools.tsv.gz
 15x	apoe-wgs	min_quality 20	n 4440	right 4426	wrong 0	uncertain 14
 15x	apoe-wgs	min_quality 30	n 4440	right 4430	wrong 0	uncertain 10
-15x	apoe-wgs	min_quality 40	n 4440	right 4386	wrong 0	uncertain 54
-15x	apoe-wgs	min_quality 50	n 4440	right 4186	wrong 0	uncertain 254
+15x	apoe-wgs	min_quality 40	n 4440	right 4385	wrong 0	uncertain 55
+15x	apoe-wgs	min_quality 50	n 4440	right 4182	wrong 0	uncertain 258
 15x	bcftools	min_depth 1	n 4440	right 4436	wrong 4	uncertain 0
 15x	bcftools	min_depth 8	n 4440	right 4423	wrong 4	uncertain 13
 15x	bcftools	min_depth 10	n 4440	right 4405	wrong 2	uncertain 33
-10x	apoe-wgs	min_quality 20	n 4440	right 4409	wrong 0	uncertain 31
-10x	apoe-wgs	min_quality 30	n 4440	right 4275	wrong 0	uncertain 165
-10x	apoe-wgs	min_quality 40	n 4440	right 3717	wrong 0	uncertain 723
-10x	apoe-wgs	min_quality 50	n 4440	right 2476	wrong 0	uncertain 1964
+10x	apoe-wgs	min_quality 20	n 4440	right 4405	wrong 0	uncertain 35
+10x	apoe-wgs	min_quality 30	n 4440	right 4264	wrong 0	uncertain 176
+10x	apoe-wgs	min_quality 40	n 4440	right 3696	wrong 0	uncertain 744
+10x	apoe-wgs	min_quality 50	n 4440	right 2452	wrong 0	uncertain 1988
 10x	bcftools	min_depth 1	n 4440	right 4412	wrong 28	uncertain 0
 10x	bcftools	min_depth 8	n 4440	right 4248	wrong 18	uncertain 174
 10x	bcftools	min_depth 10	n 4440	right 3864	wrong 13	uncertain 563
-5x	apoe-wgs	min_quality 20	n 4440	right 3510	wrong 9	uncertain 921
-5x	apoe-wgs	min_quality 30	n 4440	right 1851	wrong 1	uncertain 2588
-5x	apoe-wgs	min_quality 40	n 4440	right 708	wrong 0	uncertain 3732
-5x	apoe-wgs	min_quality 50	n 4440	right 241	wrong 0	uncertain 4199
+5x	apoe-wgs	min_quality 20	n 4440	right 3502	wrong 6	uncertain 932
+5x	apoe-wgs	min_quality 30	n 4440	right 1839	wrong 0	uncertain 2601
+5x	apoe-wgs	min_quality 40	n 4440	right 714	wrong 0	uncertain 3726
+5x	apoe-wgs	min_quality 50	n 4440	right 251	wrong 0	uncertain 4189
 5x	bcftools	min_depth 1	n 4440	right 4215	wrong 219	uncertain 6
 5x	bcftools	min_depth 8	n 4440	right 1390	wrong 17	uncertain 3033
 5x	bcftools	min_depth 10	n 4440	right 489	wrong 4	uncertain 3947
-3x	apoe-wgs	min_quality 20	n 4440	right 1907	wrong 2	uncertain 2531
-3x	apoe-wgs	min_quality 30	n 4440	right 567	wrong 0	uncertain 3873
+3x	apoe-wgs	min_quality 20	n 4440	right 1931	wrong 1	uncertain 2508
+3x	apoe-wgs	min_quality 30	n 4440	right 588	wrong 0	uncertain 3852
 3x	apoe-wgs	min_quality 40	n 4440	right 171	wrong 0	uncertain 4269
 3x	apoe-wgs	min_quality 50	n 4440	right 45	wrong 0	uncertain 4395
 3x	bcftools	min_depth 1	n 4440	right 3872	wrong 508	uncertain 60
 3x	bcftools	min_depth 8	n 4440	right 228	wrong 0	uncertain 4212
 3x	bcftools	min_depth 10	n 4440	right 42	wrong 0	uncertain 4398
-wrong	apoe-wgs	3x	HG01361	seed 14	min_quality 20	truth e2/e4	call e3/e4	quality 26	rs429358 5 reads 1 ref 4 alt	rs7412 8 reads 8 ref 0 alt
 wrong	apoe-wgs	3x	HG02055	seed 4	min_quality 20	truth e2/e4	call e3/e4	quality 25	rs429358 5 reads 2 ref 3 alt	rs7412 7 reads 7 ref 0 alt
 wrong	apoe-wgs	5x	HG01252	seed 20	min_quality 20	truth e3/e4	call e3/e3	quality 28	rs429358 8 reads 8 ref 0 alt	rs7412 12 reads 12 ref 0 alt
 wrong	apoe-wgs	5x	HG01358	seed 5	min_quality 20	truth e3/e4	call e3/e3	quality 22	rs429358 6 reads 6 ref 0 alt	rs7412 10 reads 10 ref 0 alt
-wrong	apoe-wgs	5x	HG01361	seed 14	min_quality 20	truth e2/e4	call e3/e4	quality 37	rs429358 12 reads 4 ref 8 alt	rs7412 11 reads 11 ref 0 alt
-wrong	apoe-wgs	5x	HG01361	seed 14	min_quality 30	truth e2/e4	call e3/e4	quality 37	rs429358 12 reads 4 ref 8 alt	rs7412 11 reads 11 ref 0 alt
 wrong	apoe-wgs	5x	HG02055	seed 4	min_quality 20	truth e2/e4	call e3/e4	quality 28	rs429358 6 reads 2 ref 4 alt	rs7412 8 reads 8 ref 0 alt
 wrong	apoe-wgs	5x	HG03041	seed 16	min_quality 20	truth e3/e4	call e3/e3	quality 24	rs429358 7 reads 7 ref 0 alt	rs7412 8 reads 8 ref 0 alt
-wrong	apoe-wgs	5x	NA18570	seed 13	min_quality 20	truth e2/e3	call e3/e3	quality 26	rs429358 9 reads 9 ref 0 alt	rs7412 7 reads 7 ref 0 alt
-wrong	apoe-wgs	5x	NA18940	seed 3	min_quality 20	truth e2/e3	call e3/e3	quality 25	rs429358 12 reads 12 ref 0 alt	rs7412 6 reads 6 ref 0 alt
+wrong	apoe-wgs	5x	NA18940	seed 3	min_quality 20	truth e2/e3	call e3/e3	quality 20	rs429358 12 reads 12 ref 0 alt	rs7412 6 reads 6 ref 0 alt
 wrong	apoe-wgs	5x	NA19443	seed 8	min_quality 20	truth e3/e4	call e3/e3	quality 21	rs429358 6 reads 6 ref 0 alt	rs7412 7 reads 7 ref 0 alt
-wrong	apoe-wgs	5x	NA19700	seed 17	min_quality 20	truth e2/e3	call e3/e3	quality 25	rs429358 8 reads 8 ref 0 alt	rs7412 7 reads 7 ref 0 alt
 wrong	bcftools	10x	HG00097	seed 10	min_depth 1	truth e3/e4	call e3/e3	rs429358 4 reads	rs7412 7 reads
 wrong	bcftools	10x	HG00323	seed 7	min_depth 1	truth e3/e4	call e3/e3	rs429358 7 reads	rs7412 12 reads
 wrong	bcftools	10x	HG00544	seed 11	min_depth 1	truth e3/e4	call e3/e3	rs429358 8 reads	rs7412 12 reads

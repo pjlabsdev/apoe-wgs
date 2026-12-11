@@ -1,0 +1,29 @@
+# Linked variant chr19:44909976 counted fully in both directions (likelihood of every diplotype from the panel
+# haplotype frequencies of T, also raising diplotypes), measured on the 17 760 thinned copies and not built in.
+# The program uses the objection only (results/replicates.txt).
+15x	apoe-wgs	min_quality 20	n 4440	right 4427	wrong 0	uncertain 13
+15x	apoe-wgs	min_quality 30	n 4440	right 4434	wrong 0	uncertain 6
+15x	apoe-wgs	min_quality 40	n 4440	right 4402	wrong 0	uncertain 38
+15x	apoe-wgs	min_quality 50	n 4440	right 4262	wrong 0	uncertain 178
+10x	apoe-wgs	min_quality 20	n 4440	right 4414	wrong 0	uncertain 26
+10x	apoe-wgs	min_quality 30	n 4440	right 4317	wrong 0	uncertain 123
+10x	apoe-wgs	min_quality 40	n 4440	right 3963	wrong 0	uncertain 477
+10x	apoe-wgs	min_quality 50	n 4440	right 3015	wrong 0	uncertain 1425
+5x	apoe-wgs	min_quality 20	n 4440	right 3739	wrong 6	uncertain 695
+5x	apoe-wgs	min_quality 30	n 4440	right 2440	wrong 1	uncertain 1999
+5x	apoe-wgs	min_quality 40	n 4440	right 1190	wrong 1	uncertain 3249
+5x	apoe-wgs	min_quality 50	n 4440	right 469	wrong 0	uncertain 3971
+3x	apoe-wgs	min_quality 20	n 4440	right 2437	wrong 1	uncertain 2002
+3x	apoe-wgs	min_quality 30	n 4440	right 956	wrong 1	uncertain 3483
+3x	apoe-wgs	min_quality 40	n 4440	right 323	wrong 0	uncertain 4117
+3x	apoe-wgs	min_quality 50	n 4440	right 98	wrong 0	uncertain 4342
+wrong	apoe-wgs	3x	HG02055	seed 4	min_quality 20	truth e2/e4	call e3/e4	quality 34	rs429358 5 reads 2 ref 3 alt	rs7412 7 reads 7 ref 0 alt
+wrong	apoe-wgs	3x	HG02055	seed 4	min_quality 30	truth e2/e4	call e3/e4	quality 34	rs429358 5 reads 2 ref 3 alt	rs7412 7 reads 7 ref 0 alt
+wrong	apoe-wgs	5x	HG01252	seed 20	min_quality 20	truth e3/e4	call e3/e3	quality 28	rs429358 8 reads 8 ref 0 alt	rs7412 12 reads 12 ref 0 alt
+wrong	apoe-wgs	5x	HG01358	seed 5	min_quality 20	truth e3/e4	call e3/e3	quality 22	rs429358 6 reads 6 ref 0 alt	rs7412 10 reads 10 ref 0 alt
+wrong	apoe-wgs	5x	HG02055	seed 4	min_quality 20	truth e2/e4	call e3/e4	quality 40	rs429358 6 reads 2 ref 4 alt	rs7412 8 reads 8 ref 0 alt
+wrong	apoe-wgs	5x	HG02055	seed 4	min_quality 30	truth e2/e4	call e3/e4	quality 40	rs429358 6 reads 2 ref 4 alt	rs7412 8 reads 8 ref 0 alt
+wrong	apoe-wgs	5x	HG02055	seed 4	min_quality 40	truth e2/e4	call e3/e4	quality 40	rs429358 6 reads 2 ref 4 alt	rs7412 8 reads 8 ref 0 alt
+wrong	apoe-wgs	5x	HG03041	seed 16	min_quality 20	truth e3/e4	call e3/e3	quality 25	rs429358 7 reads 7 ref 0 alt	rs7412 8 reads 8 ref 0 alt
+wrong	apoe-wgs	5x	NA18940	seed 3	min_quality 20	truth e2/e3	call e3/e3	quality 20	rs429358 12 reads 12 ref 0 alt	rs7412 6 reads 6 ref 0 alt
+wrong	apoe-wgs	5x	NA19443	seed 8	min_quality 20	truth e3/e4	call e3/e3	quality 22	rs429358 6 reads 6 ref 0 alt	rs7412 7 reads 7 ref 0 alt

@@ -306,6 +306,38 @@ pub fn mixture_of(counts: &[(usize, u32, u32)]) -> Mixture {
     Mixture { quality, tested: k, fraction: if to > 0 { Some((mi as f64 / to as f64 * 10_000.0).round() / 10_000.0) } else { None }, sites }
 }
 
+/// The variant linked to rs7412 (db::LINKED) in the result
+#[derive(Serialize, Clone, Debug)]
+pub struct Linked {
+    pub pos_grch38: usize,
+    pub ref_count: u32,
+    pub alt_count: u32,
+    /// log10 of the factor that the fragments at the linked variant put on every diplotype
+    /// without T at rs7412 (0: no objection; -2: such a diplotype is 100 times less likely)
+    pub objection: f64,
+}
+
+/// assumed share of wrong bases at the linked variant
+const LINKED_ERR: f64 = 0.01;
+
+/// log10 factor (at most 0) on the diplotype of haplotypes `a` and `b` from `r` reference and
+/// `al` other fragments at the linked variant: 0 for a diplotype with T at rs7412; otherwise how
+/// much worse it explains the fragments than a carrier of e2 would, never better
+pub fn linked_objection(a: usize, b: usize, r: u32, al: u32) -> f64 {
+    if HAPS[a].2 == b'T' || HAPS[b].2 == b'T' {
+        return 0.0;
+    }
+    let q = crate::db::LINKED_T;
+    let (r, al, e) = (r as f64, al as f64, LINKED_ERR);
+    let lg = [r * (1.0 - e).log10() + al * e.log10(), (r + al) * 0.5f64.log10(), r * e.log10() + al * (1.0 - e).log10()];
+    let m = lg.iter().cloned().fold(f64::MIN, f64::max);
+    let lp = |qa: f64, qb: f64| {
+        let g = [(1.0 - qa) * (1.0 - qb), qa * (1.0 - qb) + qb * (1.0 - qa), qa * qb];
+        m + (0..3).map(|i| g[i] * 10f64.powf(lg[i] - m)).sum::<f64>().log10()
+    };
+    (lp(q[a], q[b]) - lp(q[1], q[2]).max(lp(q[1], q[1]))).min(0.0)
+}
+
 /// fragments per allele at every used panel position: one base per fragment, mates must agree,
 /// bases from min_bq (as at the two sites)
 fn panel_counts(kept: &[&Frag], bq: u8) -> Vec<(usize, u32, u32)> {
@@ -408,6 +440,8 @@ pub struct Result {
     pub rare: Vec<RareCall>,
     /// the mixture test over the known variants of the window (None with APOE_MIXTURE=0 or APOE_JOINT=0)
     pub mixture: Option<Mixture>,
+    /// the variant linked to rs7412 (None with APOE_LINKED=0, APOE_MIXTURE=0 or APOE_JOINT=0)
+    pub linked: Option<Linked>,
 }
 
 /// outer ends of a pair with both mates on the window: (reverse, 5' end) of each mate, sorted
@@ -540,7 +574,7 @@ fn haps(n1: usize, n2: usize, cis24: bool) -> (String, Option<String>) {
 /// one chromosome (e1), and the quality is the probability of the whole diplotype, not the
 /// smaller of two site qualities.
 /// Returns the posterior of each diplotype as (haplotype index a <= b, probability).
-fn joint(used: &[[Option<Obs>; 2]]) -> Vec<((usize, usize), f64)> {
+fn joint(used: &[[Option<Obs>; 2]], linked_counts: Option<(u32, u32)>) -> Vec<((usize, usize), f64)> {
     let mut dips = vec![];
     for a in 0..4 {
         for b in a..4 {
@@ -565,6 +599,13 @@ fn joint(used: &[[Option<Obs>; 2]]) -> Vec<((usize, usize), f64)> {
                     }
                     (None, None) => 0.0,
                 };
+            }
+            if let Some((r, al)) = linked_counts {
+                // the linked variant (db::LINKED) as an objection only: a diplotype without T at
+                // rs7412 loses when the fragments there speak for a carrier of e2; reference
+                // fragments there never speak against e2 (measured: the full use made more calls
+                // certain, but one more wrong at 3x)
+                l += linked_objection(a, b, r, al);
             }
             l
         })
@@ -667,8 +708,14 @@ pub fn call(frags: &[crate::reads::Frag]) -> Result {
     let mut posterior = vec![];
     let mut unbalanced = false;
     let mut mixed = false;
+    let mut linked_out: Option<Linked> = None;
     if joint_on() {
-        let post = joint(&used);
+        let linked = if crate::db::linked_on() { panel_counts(&kept, bq).iter().find(|x| x.0 == crate::db::LINKED).map(|x| (x.1, x.2)) } else { None };
+        let post = joint(&used, linked);
+        if let Some((r, al)) = linked {
+            // what the objection takes from the diplotypes without e2 (log10, 0 = nothing), for the output
+            linked_out = Some(Linked { pos_grch38: crate::db::LINKED, ref_count: r, alt_count: al, objection: (linked_objection(2, 2, r, al) * 100.0).round() / 100.0 });
+        }
         posterior = post.iter().map(|&((x, y), p)| (format!("{}/{}", HAPS[x].0, HAPS[y].0), p)).collect();
         let bi = (0..post.len()).max_by(|&a, &b| post[a].1.total_cmp(&post[b].1).then(b.cmp(&a))).unwrap();
         let ((a, b), pbest) = post[bi];
@@ -783,6 +830,7 @@ pub fn call(frags: &[crate::reads::Frag]) -> Result {
         posterior,
         rare,
         mixture,
+        linked: linked_out,
     }
 }
 
@@ -903,6 +951,30 @@ mod tests {
         assert!(m.quality >= 30 && m.tested == 4 && (m.fraction.unwrap() - 14.0 / 49.0).abs() < 1e-3, "{m:?}");
         assert_eq!((r.diplotype.call.as_str(), r.diplotype.best.as_str(), r.diplotype.note_key), ("uncertain", "e3/e4", "mixture"));
         assert!(r.sites[0].genotype == "uncertain" && r.sites[0].mixture_lr.unwrap() > 0.0 && r.sites[1].genotype == "C/C");
+    }
+
+    /// rs7412 shows C in all 8 fragments (as a heterozygous site does by chance once in 256
+    /// genomes); 5 of 10 fragments with T at the linked variant object, and e3/e4 is not certain
+    #[test]
+    fn linked_variant_objects_to_a_missed_e2() {
+        let spec = [(Some(b'T'), None, 4), (Some(b'C'), None, 6), (None, Some(b'C'), 8)];
+        let r = call(&many(&spec));
+        assert_eq!((r.diplotype.call.as_str(), r.linked.as_ref().map(|l| l.objection)), ("e3/e4", Some(0.0)));
+        let k = crate::db::PANEL.iter().position(|p| p.0 == crate::db::LINKED).unwrap();
+        let mut v = many(&spec);
+        for (i, f) in v.iter_mut().take(10).enumerate() {
+            let m = f.mates[0].as_mut().unwrap();
+            m.panel = vec![None; crate::db::PANEL.len()];
+            m.panel[k] = Some(Obs { base: if i % 2 == 0 { b'T' } else { b'G' }, qual: 30 });
+        }
+        let r = call(&v);
+        let l = r.linked.as_ref().unwrap();
+        assert!((l.ref_count, l.alt_count) == (5, 5) && l.objection < -1.5, "{l:?}");
+        assert_eq!((r.diplotype.call.as_str(), r.diplotype.best.as_str()), ("uncertain", "e3/e4"));
+        // reference fragments only: no objection, and nothing in favour of e3/e4 either
+        assert_eq!(linked_objection(2, 3, 12, 0), 0.0);
+        assert_eq!(linked_objection(1, 3, 0, 12), 0.0);
+        assert!(linked_objection(2, 2, 11, 1) == 0.0 && linked_objection(2, 2, 20, 20) < -1.5);
     }
 
     /// 4 of 40 fragments with the other allele: the model says heterozygous, the allele balance

@@ -1,9 +1,9 @@
 # apoe-wgs-validate calibration hprc.tsv replicates.apoe.tsv.gz
-quality 0-9	n 367	wrong 73	observed 0.198910	low 0.161282	high 0.242776	stated 0.244127	expected_wrong 89.6
-quality 10-19	n 3067	wrong 90	observed 0.029345	low 0.023935	high 0.035932	stated 0.035725	expected_wrong 109.6
-quality 20-29	n 3158	wrong 10	observed 0.003167	low 0.001721	high 0.005819	stated 0.004381	expected_wrong 13.8
-quality 30-39	n 2142	wrong 1	observed 0.000467	low 0.000082	high 0.002640	stated 0.000482	expected_wrong 1.0
-quality 40-49	n 2034	wrong 0	observed 0.000000	low 0.000000	high 0.001885	stated 0.000046	expected_wrong 0.1
-quality 50+	n 6948	wrong 0	observed 0.000000	low 0.000000	high 0.000553	stated 0.000001	expected_wrong 0.0
-quality all	n 17716	wrong 174	observed 0.009822	low 0.008472	high 0.011384	stated 0.012087	expected_wrong 214.1
+quality 0-9	n 432	wrong 92	observed 0.212963	low 0.176974	high 0.254012	stated 0.249120	expected_wrong 107.6
+quality 10-19	n 2992	wrong 69	observed 0.023061	low 0.018264	high 0.029083	stated 0.035714	expected_wrong 106.9
+quality 20-29	n 3171	wrong 7	observed 0.002208	low 0.001070	high 0.004550	stated 0.004368	expected_wrong 13.9
+quality 30-39	n 2155	wrong 0	observed 0.000000	low 0.000000	high 0.001779	stated 0.000483	expected_wrong 1.0
+quality 40-49	n 2036	wrong 0	observed 0.000000	low 0.000000	high 0.001883	stated 0.000046	expected_wrong 0.1
+quality 50+	n 6930	wrong 0	observed 0.000000	low 0.000000	high 0.000554	stated 0.000001	expected_wrong 0.0
+quality all	n 17716	wrong 168	observed 0.009483	low 0.008158	high 0.011020	stated 0.012953	expected_wrong 229.5
 no_reads_at_a_site	n 44
