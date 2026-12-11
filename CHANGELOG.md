@@ -52,7 +52,7 @@ First version.
   always full alignment). Byte-identical TSV, JSON and details on 280 genomes at 30x.
 - Result page: boxplots of the base quality per allele, and in the tab "Details" the matrix of the
   nine genotype pairs with the diplotype each gives and its probability for this sample.
-- Software report `docs/paper/apoe-wgs-report.pdf` and `.html` (4 pages), typeset with Typst by
+- Software report `docs/paper/apoe-wgs-report.pdf` and `.html` (5 pages), typeset with Typst by
   `apoe-wgs-validate paper` (feature `paper`) from `validation/results`; the CI rebuilds it and
   compares byte for byte.
 - Result page `PREFIX.html` (German/English, tabs "Result" and "Details" without JavaScript,

@@ -1,0 +1,15 @@
+# apoe-wgs-validate eval sim_phase.tsv sim_e2e4.txt 10x_e2e4.apoe.jsonl.gz 10x_e2e4.bcftools.tsv.gz
+apoe-wgs	n 140	right 125	wrong 0	uncertain 15	uncertain_best_right 14	double_het 140	double_het_right 125	phase_from_reads 97
+bcftools	n 140	right 132	wrong 8	uncertain 0	double_het 140	double_het_right 132
+site	rs429358	apoe-wgs	right 136	wrong 0	uncertain 4
+site	rs429358	bcftools	right 136	wrong 4	uncertain 0
+site	rs7412	apoe-wgs	right 137	wrong 0	uncertain 3
+site	rs7412	bcftools	right 136	wrong 4	uncertain 0
+wrong	bcftools HG01192_e2e4 truth e2/e4 call e1/e4
+wrong	bcftools HG02015_e2e4 truth e2/e4 call e2/e3
+wrong	bcftools HG04184_e2e4 truth e2/e4 call e3/e4
+wrong	bcftools NA18952_e2e4 truth e2/e4 call e2/e3
+wrong	bcftools NA18976_e2e4 truth e2/e4 call e3/e4
+wrong	bcftools NA19043_e2e4 truth e2/e4 call e1/e2
+wrong	bcftools NA19909_e2e4 truth e2/e4 call e1/e4
+wrong	bcftools NA20806_e2e4 truth e2/e4 call e1/e2

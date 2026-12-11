@@ -134,7 +134,7 @@ impl Reps {
         let mut m = HashMap::new();
         for l in read(path).lines() {
             let c: Vec<&str> = l.split('\t').collect();
-            if c.len() < 7 || !(c[1] == "apoe-wgs" || c[1] == "bcftools") {
+            if c.len() < 7 || c[0] == "wrong" || !(c[1] == "apoe-wgs" || c[1] == "bcftools") {
                 continue;
             }
             let v = |x: &str| -> u64 { x.rsplit_once(' ').unwrap().1.parse().unwrap() };
@@ -147,13 +147,13 @@ impl Reps {
     }
 }
 
-/// 1234 -> "1 234" (thin space is not in the font: a normal space)
+/// 1234 -> "1 234" (thin space is not in the font: a no-break space, so a number stays on one line)
 fn thousands(n: u64) -> String {
     let s = n.to_string();
     let mut o = String::new();
     for (i, c) in s.chars().enumerate() {
         if i > 0 && (s.len() - i) % 3 == 0 {
-            o.push(' ');
+            o.push('\u{a0}');
         }
         o.push(c);
     }
@@ -178,7 +178,7 @@ fn fig_calls(rows: &[(String, Vec<(String, &'static str, [u64; 3])>)], n: u64) -
         o.push(text(x(t as f64), yb + 16.0, &thousands(t), 11.0, "middle", SUB, 400));
         t += 1000;
     }
-    o.push(text(x0 + pw / 2.0, yb + 32.0, &format!("thinned read sets (n = {} at every depth)", thousands(n)), 11.0, "middle", SUB, 400));
+    o.push(text(x0 + pw / 2.0, yb + 32.0, &format!("thinned copies (n = {} at every depth)", thousands(n)), 11.0, "middle", SUB, 400));
     for (i, (lab, tools)) in rows.iter().enumerate() {
         let y = top + rh * i as f64;
         o.push(text(x0 - 10.0, y + 10.0 * bars + 4.0, lab, 12.0, "end", INK, 500));
@@ -291,9 +291,9 @@ const DEPTHS: [&str; 4] = ["15x", "10x", "5x", "3x"];
 /// table 2: thinned replicates, per depth: apoe-wgs at the needed quality, bcftools as called and
 /// with at least 8 and 10 reads at both sites
 fn rep_table(reps: &Reps, minq: u32) -> String {
-    let mut c: Vec<String> = ["Depth", "Tool, filter", "Certain", "of them wrong", "Uncertain"].iter().map(|s| format!("[*{s}*]")).collect();
+    let mut c: Vec<String> = ["Depth", "Tool, filter", "Certain", "Wrong", "Uncertain"].iter().map(|s| format!("[*{s}*]")).collect();
     for d in DEPTHS {
-        for (i, (name, tool, thr)) in [(format!("apoe-wgs, quality {minq}"), "apoe-wgs", minq), ("bcftools, as called".to_string(), "bcftools", 1), ("bcftools, 8 reads".to_string(), "bcftools", 8), ("bcftools, 10 reads".to_string(), "bcftools", 10)].iter().enumerate() {
+        for (i, (name, tool, thr)) in [{ let _ = minq; ("apoe-wgs".to_string(), "apoe-wgs", minq) }, ("bcftools".to_string(), "bcftools", 1), ("bcftools, 8 reads".to_string(), "bcftools", 8), ("bcftools, 10 reads".to_string(), "bcftools", 10)].iter().enumerate() {
             let [r, w, u] = reps.g(d, tool, *thr);
             let dl = d.replace('x', "×");
             c.push(cell(if i == 0 { &dl } else { "" }));
@@ -487,6 +487,7 @@ pub fn main(a: &[&str]) {
         sim.push((d.replace('x', "×"), a, b));
     }
     let sim_wrong: u64 = sim.iter().map(|(_, a, b)| a.g("apoe-wgs", "wrong") + b.g("apoe-wgs", "wrong")).sum();
+    assert!(sim_wrong == 1 && sim[2].2.g("apoe-wgs", "wrong") == 1 && sim[1].1.g("apoe-wgs", "wrong") + sim[1].2.g("apoe-wgs", "wrong") == 0, "the text names one wrong simulated call, e1/e3 at 10x");
     put("sim_wrong", sim_wrong.to_string());
     put("sim_n", sim[0].1.g("apoe-wgs", "n").to_string());
     put("sim_table", sim_table(&sim));
