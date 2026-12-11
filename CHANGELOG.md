@@ -117,6 +117,21 @@ First version.
   `validation/results/trio_mix`): the 428 trio children with 2/5/10/20 % read pairs of the father
   of another trio. Certain wrong calls 0/0/0/0 (bcftools 0/0/3/32), right
   427/421/379/287 of 428.
+- Linked variant as an objection (`APOE_LINKED=0`: as before, byte-identical TSV, JSON and
+  details): chr19:44,909,976 G>T, 1 154 bases from rs7412, carries T on 492 of 494 ε2 haplotypes
+  of the 1000 Genomes panel, on 20 of 4 942 ε3 and on none of 968 ε4. The fragments with G and T
+  there lower the likelihood of every diplotype without ε2 by as much as they speak for an ε2
+  haplotype, and never raise one. A missed ε2 (rs7412 heterozygous, but only one allele among few
+  reads) becomes uncertain instead of a certain ε3 call. New JSON field `linked`, log decision
+  `linked`. Thinned copies (17 760), certain right / wrong at quality 30: 15x 4430 / 0 as before,
+  10x 4275 / 0 -> 4264 / 0, 5x 1851 / 1 -> 1839 / 0, 3x 567 / 0 -> 588 / 0; the last certain wrong
+  call in these copies is gone. Thinned sets: 10x 209 -> 208 right (one ε3/ε3 genome whose ε3
+  carries the T is now uncertain), 15x and 5x as before; 30x sets, unseen set, trios (1 277
+  genomes, 192 with an objection, no call changed) and rare variants unchanged. Calibration: no
+  wrong diplotype from quality 30 (0 / 1.0, 0 / 0.1, 0 / 0.0), 168 observed against 229.5 stated
+  in all. Counting the linked variant fully in both directions was measured and not built in: more
+  certain calls (5x 2440, 3x 956), but the wrong call at 5x stayed and a new one came at 3x
+  (`validation/results/experiments/linked_both_directions.txt`).
 - Calibration `apoe-wgs-validate calibration` (`validation/results/calibration.txt`, figure 4 of
   the report): the 17 716 thinned copies with reads at both sites, counted with their most likely
   diplotype by stated quality. Wrong diplotypes observed / stated by the qualities: 73 / 89.6

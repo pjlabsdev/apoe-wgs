@@ -161,6 +161,7 @@ fn names_match_code() {
     let db = std::fs::read_to_string(format!("{ROOT}/src/db.rs")).unwrap();
     assert!(db.contains("APOE_MIXTURE\").as_deref() != Ok(\"0\")") && p.contains("<code>APOE_MIXTURE=0</code>") && call.contains("note = \"mixture\";") && p.contains("Grund <code>mixture</code>"));
     assert!(apoewgs::db::PANEL.len() - apoewgs::db::PANEL_SKIP.len() == 50 && p.contains("an 50 bekannten Varianten") && call.contains("MIX_MIN_READS: u32 = 3;") && p.contains("mindestens 3 Fragmenten je Allel") && call.contains("MIX_MIN_LR: f64 = -1.0;") && p.contains("mindestens ein Zehntel so gut"));
+    assert!(db.contains("pub const LINKED: usize = 44_909_976;") && db.contains("[0.5, 492.0 / 494.0, 20.0 / 4942.0, 1.0 / 970.0]") && p.contains("chr19:44 909 976 G&gt;T") && p.contains("492 von 494") && p.contains("20 von 4 942") && p.contains("0 von 968") && p.contains("<code>APOE_LINKED=0</code>"));
     for r in apoewgs::db::RARE.iter() {
         let pos = r.pos.to_string();
         assert!(p.contains(r.id) && p.contains(&format!("{}.{}.{}", &pos[..2], &pos[2..5], &pos[5..])), "{} missing on the page", r.id);

@@ -203,6 +203,10 @@ fn main() {
     if let Some(m) = &r.mixture {
         j["mixture"] = json!(m);
     }
+    if let Some(l) = &r.linked {
+        j["linked"] = json!(l);
+        runlog::decision("linked", "chr19:44909976", if l.objection < 0.0 { "objection" } else { "none" }, &format!("{} fragments with G, {} with T at the variant linked to rs7412; factor 10^{} on every diplotype without e2", l.ref_count, l.alt_count, l.objection), json!(l));
+    }
     let step = runlog::begin("write");
     let w = |p: String, s: String| std::fs::write(&p, s).unwrap_or_else(|e| errors::fail("AW-E020", &format!("{p}: {e}")));
     w(format!("{out}.tsv"), tsv);

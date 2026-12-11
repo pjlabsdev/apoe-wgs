@@ -88,7 +88,8 @@ gives every child of the trio set the father of the next trio in the list as sec
 by the list, 248 of 428 pairs with different diplotypes) and takes as truth the certain diplotype
 of the unmixed 30x genome of the child from the frozen trio run, which agrees with inheritance.
 The version was frozen (tag `unseen-frozen-3`), `scripts/mix_set.sh` ran once, and `collect` and
-`eval` gave `results/trio_mix/frozen-3_{02,05,10,20}.txt`. This set is used up now.
+`eval` gave `results/trio_mix/frozen-3_{02,05,10,20}.txt`. This set is used up now. `results/trio_mix/{02,05,10,20}.txt`
+is the same set with the current version (bcftools results as in the frozen run).
 
 ## Trios (second unseen set)
 
@@ -145,6 +146,7 @@ as ε2/ε4, the usual convention.
 | `results/replicates.txt` | 20 thinned copies per genome at 15x, 10x, 5x and 3x |
 | `results/calibration.txt` | the same copies: stated quality against observed wrong diplotypes |
 | `results/experiments/prior_by_region.txt` | the same copies with haplotype frequencies per 1000 Genomes region (measured, not built in: one more certain wrong call at 5x) |
+| `results/experiments/linked_both_directions.txt` | the same copies with the variant linked to rs7412 counted in both directions (measured, not built in: one more certain wrong call at 3x; the program uses it as an objection only) |
 | `results/sim/{30x,15x,10x,5x}_{e2e4,e1e3}.txt` | simulated double heterozygotes |
 | `results/mix/{02,05,10,20}.txt` | 222 genomes with 2 to 20 % reads of another genome (`frozen-2_*`, `balance_*`: earlier versions) |
 | `results/trio_mix/frozen-3_{02,05,10,20}.txt` | third unseen set: 428 trio children with 2 to 20 % reads of another father, frozen version, measured once |

@@ -535,6 +535,17 @@ pub fn main(a: &[&str]) {
     }
     put("rep_certain", thousands(all_c));
     put("rep_wrong", thousands(all_w));
+    assert_eq!(all_w, 0, "the text says that no certain call among the thinned copies is wrong");
+    {
+        // the linked variant of the methods text, from the constants of the program
+        let (l, t) = (apoewgs::db::LINKED, apoewgs::db::LINKED_T);
+        put("link_dist", thousands((l - 44_908_822) as u64));
+        for (k, n, c) in [("e2", 494u64, t[1]), ("e3", 4942, t[2])] {
+            put(&format!("link_{k}_n"), thousands(n));
+            put(&format!("link_{k}_t"), format!("{:.0}", c * n as f64));
+        }
+        put("link_e4_n", "968".into());
+    }
     put("rep_n", thousands(DEPTHS.len() as u64 * reps.g("15x", "apoe-wgs", minq).iter().sum::<u64>()));
     put("rep_table", rep_table(&reps, minq));
     // calibration (validation/results/calibration.txt): stated quality against observed wrong diplotypes

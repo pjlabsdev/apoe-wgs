@@ -52,6 +52,8 @@ last line.
 - `genotypes`, subject the rsID: the genotype and why (quality and the quality needed, the
   fragments with each base). The same for each rare variant, with the decision `found`,
   `not_found`, `uncertain` or `not_covered`.
+- `linked`, subject `chr19:44909976`: `objection` or `none`, with the fragments of both bases at
+  the variant linked to rs7412 (absent with `APOE_LINKED=0`).
 - `mixture`, subject `window`: `one_genome` or `mixed`, with the tested positions, the quality
   and the fraction of the rarer allele (absent with `APOE_MIXTURE=0`).
 - `diplotype`, subject `APOE`: the diplotype and the reason (`phase_not_needed`,

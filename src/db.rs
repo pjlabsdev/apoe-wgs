@@ -125,6 +125,20 @@ pub const PANEL: [(usize, u8, u8); 52] = [
 /// (44 909 979 in 2 genomes, 44 910 688 in 6; next to a repeat), which one genome does not explain.
 pub const PANEL_SKIP: [usize; 2] = [44_909_979, 44_910_688];
 
+/// The panel variant chr19:44 909 976 G>T, 1 154 bases from rs7412 and read by other fragments. In
+/// the 1000 Genomes phased panel (6 404 haplotypes) T is on 492 of 494 e2 haplotypes, on 20 of
+/// 4 942 e3 and on 0 of 968 e4 haplotypes.
+pub const LINKED: usize = 44_909_976;
+/// share of haplotypes with T at LINKED by APOE haplotype e1 to e4 (e1: no carrier in the panel,
+/// so one half; e4: 1 of 970 instead of 0)
+pub const LINKED_T: [f64; 4] = [0.5, 492.0 / 494.0, 20.0 / 4942.0, 1.0 / 970.0];
+
+/// APOE_LINKED=0: the linked variant is not used (the output of the version before). It is read
+/// with the known variants, so APOE_MIXTURE=0 switches it off as well.
+pub fn linked_on() -> bool {
+    mixture_on() && std::env::var("APOE_LINKED").as_deref() != Ok("0")
+}
+
 /// APOE_MIXTURE=0: the known variants of the window are not read and the mixture test is off (the
 /// output of the version before)
 pub fn mixture_on() -> bool {

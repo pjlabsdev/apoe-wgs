@@ -95,6 +95,22 @@ genome: see [validation](../../validation/README.md). The check does not find ev
 homozygous genome with 20 % reads of the other allele can look like a heterozygous one; the
 mixture test below closes this gap.
 
+## The variant linked to rs7412
+
+A heterozygous site shows only one allele in all its fragments by chance: with 8 fragments once
+in 256 genomes. At rs7412 a second, independent look exists: chr19:44 909 976 G>T lies 1 154
+bases away, is read by other fragments, and in the 1000 Genomes phased panel T is on 492 of 494
+ε2 haplotypes, on 20 of 4 942 ε3 and on 0 of 968 ε4 haplotypes. apoe-wgs uses it as an
+objection only: when the fragments there speak for a carrier of ε2, every diplotype without T at
+rs7412 is made less likely by the factor by which it explains these fragments worse than a
+carrier would (`linked.objection`, log10; base error 1 %). Reference fragments at the linked
+variant are never counted against ε2, and nothing is ever added in favour of a diplotype. So the
+objection can turn a call into `uncertain`, or leave ε2 the most likely, but it cannot make a
+call certain that the two sites alone would not make certain. Measured on the thinned copies
+(the full use of the linkage made more calls certain, but one more certain wrong call at 3x): see
+[validation](../../validation/README.md). `APOE_LINKED=0` switches it off. For rs429358 no
+variant of the window is linked closely enough (best r² 0.38).
+
 ## Mixture test over the window
 
 Reads of a second person show at every position where the two people differ, not only at the two

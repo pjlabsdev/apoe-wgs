@@ -1,0 +1,10 @@
+# apoe-wgs-validate eval trio_children.tsv trio_children.txt 10.apoe.jsonl.gz frozen-3_10.bcftools.tsv.gz
+apoe-wgs	n 428	right 379	wrong 0	uncertain 49	uncertain_best_right 25	double_het 21	double_het_right 21	phase_from_reads 20
+bcftools	n 428	right 425	wrong 3	uncertain 0	double_het 21	double_het_right 21
+site	rs429358	apoe-wgs	right 393	wrong 0	uncertain 35
+site	rs429358	bcftools	right 426	wrong 2	uncertain 0
+site	rs7412	apoe-wgs	right 414	wrong 0	uncertain 14
+site	rs7412	bcftools	right 427	wrong 1	uncertain 0
+wrong	bcftools HG01249 truth e2/e2 call e2/e3
+wrong	bcftools HG01490 truth e3/e3 call e3/e4
+wrong	bcftools HG03119 truth e4/e4 call e3/e4
