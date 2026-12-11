@@ -13,6 +13,8 @@ apoe-wgs-validate pack SAMPLES.txt DIR OUT.tsv.gz
 apoe-wgs-validate callers TRUTH.tsv SAMPLES.txt OUT.txt APOE NAME=CALLS...
 apoe-wgs-validate reps TRUTH.tsv APOE_REPS.tsv.gz BCF_REPS.tsv.gz OUT.txt
 apoe-wgs-validate reps-callers TRUTH.tsv OUT.txt NAME=REPS.tsv.gz...
+apoe-wgs-validate e4 TRUTH.tsv SAMPLES.txt APOE BCF OUT.txt
+apoe-wgs-validate e4-reps TRUTH.tsv APOE_REPS.tsv.gz BCF_REPS.tsv.gz OUT.txt
 apoe-wgs-validate calibration TRUTH.tsv APOE_REPS.tsv.gz OUT.txt
 apoe-wgs-validate truth-rare PHASED.vcf.gz OUT.tsv
 apoe-wgs-validate rare TRUTH.tsv SAMPLES.txt APOE OUT.txt
@@ -46,6 +48,11 @@ apoe-wgs-validate paper [OUT.pdf]          (build with --features paper)
   `fraction`, `seed`, then the columns of `PREFIX.tsv`, or of `bcftools query`). Per depth: right,
   wrong and uncertain for apoe-wgs when a call needs quality 20, 30, 40 or 50, and for bcftools as
   called and when both sites need at least 8 or 10 reads; every wrong call by name.
+- `e4`: the number of ε4 alleles (field `e4`) of one set against the truth, next to the diplotype
+  call of the same results and to bcftools (C alleles in its genotype at rs429358, as called);
+  arguments as for `eval`.
+- `e4-reps`: the same for the thinned copies (columns `e4_count`, `e4_best`, `e4_quality` at the
+  end of each line), per depth; arguments as for `reps`.
 - `calibration`: is the stated quality true? Every thinned copy with reads at both sites counts
   with its most likely diplotype (also when the program says uncertain). Per quality range (0-9,
   10-19, 20-29, 30-39, 40-49, 50+): copies, wrong diplotypes, the observed share with its 95 %

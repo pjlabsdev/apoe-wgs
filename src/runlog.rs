@@ -190,6 +190,7 @@ pub const KNOBS: &[(&str, &str)] = &[
     ("APOE_EXACT", "on (0: also reads that equal the window go through the full alignment, as before; same result)"),
     ("APOE_WINDOW_ONLY", "on (0: a BAM/CRAM is also scanned for unplaced reads, as before)"),
     ("APOE_BALANCE", "on (0: a heterozygous genotype is not checked for its allele balance, as before)"),
+    ("APOE_E4COUNT", "on (0: the number of e4 alleles is not stated on its own, as before)"),
     ("APOE_LINKED", "on (0: the variant linked to rs7412 is not used, as before)"),
     ("APOE_MIXTURE", "on (0: the known variants of the window are not read and a mixed sample is not looked for, as before)"),
     ("APOE_RARE", "on (0: the five rare APOE variants are not read and not reported, as before)"),

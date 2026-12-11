@@ -127,3 +127,35 @@ fn readme_replicates_callers_match_results() {
     assert_eq!((pct("10x"), pct("5x")), (82, 11));
     assert!(t.contains("10x 82 % against 96 %, 5x 11 % against 41 %"));
 }
+
+/// the table and the text on the number of e4 alleles show validation/results/e4
+#[test]
+fn readme_e4_count_matches_results() {
+    let t = std::fs::read_to_string(format!("{ROOT}/README.md")).unwrap().replace("\r\n", "\n");
+    let get = |file: &str, row: &str| -> [u64; 3] {
+        let r = std::fs::read_to_string(format!("{ROOT}/validation/results/e4/{file}.txt")).unwrap();
+        let l = r.lines().find(|l| l.starts_with(&format!("{row}\t"))).unwrap_or_else(|| panic!("{file} {row}"));
+        let v: Vec<u64> = l.split('\t').rev().take(3).map(|f| f.rsplit(' ').next().unwrap().parse().unwrap()).collect();
+        [v[2], v[1], v[0]]
+    };
+    let mut wrong = 0;
+    for d in ["15x", "10x", "5x", "3x"] {
+        let (dp, ec, bc) = (get("replicates", &format!("{d}\tapoe-wgs diplotype")), get("replicates", &format!("{d}\tapoe-wgs e4_count")), get("replicates", &format!("{d}\tbcftools e4_count")));
+        let want = format!("| {d} | {} | {} | {} | {} | {} |", ec.iter().sum::<u64>(), dp[0] + dp[1], ec[0] + ec[1], ec[1], bc[1]);
+        assert!(t.contains(&want), "README lacks {want:?}");
+        wrong += ec[1];
+    }
+    assert_eq!(wrong, 0, "README: no certain e4 count is wrong");
+    // the one thinned set per genome, and every other set: no wrong count of apoe-wgs anywhere
+    let want = format!("{} of 222 genomes at 10x (diplotype {}) and for {} at 5x (diplotype {}), all right", get("10x", "apoe-wgs e4_count")[0], get("10x", "apoe-wgs diplotype")[0], get("5x", "apoe-wgs e4_count")[0], get("5x", "apoe-wgs diplotype")[0]);
+    assert!(t.replace('\n', " ").contains(&want), "README lacks {want:?}");
+    // the one wrong count of all sets is the simulated e1/e3 genome whose diplotype call is wrong
+    let mut wrong = vec![];
+    for e in std::fs::read_dir(format!("{ROOT}/validation/results/e4")).unwrap() {
+        let p = e.unwrap().path();
+        let r = std::fs::read_to_string(&p).unwrap();
+        wrong.extend(r.lines().filter(|l| l.starts_with("wrong\tapoe-wgs")).map(|l| format!("{} {l}", p.file_name().unwrap().to_string_lossy())));
+    }
+    assert!(wrong.len() == 1 && wrong[0].starts_with("sim_10x_e1e3.txt") && wrong[0].contains("NA20806_e1e3") && wrong[0].ends_with("diplotype e3/e4"), "{wrong:?}");
+    assert!(t.contains("a simulated ε1/ε3 genome at\n10x that is called ε3/ε4, also has a wrong count"));
+}

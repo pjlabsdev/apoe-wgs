@@ -19,6 +19,9 @@ Not released yet. What is new is in the section "Unreleased" of [CHANGELOG.md](C
 - **Phase:** when both sites are heterozygous, fragments over both sites (138 bases apart) decide
   between ε2/ε4 and ε1/ε3. Without them the diplotype stays uncertain; the population frequency
   only gives the best guess.
+- **Number of ε4 alleles:** stated on its own (0, 1 or 2) with its own quality from the same
+  model; certain more often than the whole diplotype at low depth, and uncertain whenever
+  rs429358 is (`APOE_E4COUNT=0` switches this off).
 - **Linked variant:** 1 154 bases from rs7412 lies a variant (chr19:44,909,976 G>T) whose T
   travels with ε2 on 492 of 494 haplotypes of the 1000 Genomes panel and with 20 of 4 942 ε3.
   Reads with T there object to a diplotype without ε2; they never add confidence to a call
@@ -85,6 +88,28 @@ No certain call is wrong. Without the linked variant (`APOE_LINKED=0`) one copy 
 variant showed the allele that travels with ε2. Both sites
 heterozygous was also simulated on 140 genomes for ε2/ε4 and ε1/ε3
 ([validation](validation/README.md), `validation/results/sim`).
+
+Number of ε4 alleles: some uses need only how many ε4 alleles a genome has (0, 1 or 2), for
+example the ε4 status asked for before treatment with antibodies against amyloid. apoe-wgs
+states it on its own with its own quality (`e4` in the JSON, `e4_count` in the TSV). It is often
+certain where the diplotype is not, because too few reads at rs7412 leave ε3 or ε2 open as the
+other allele, but not the number of ε4. On the same thinned copies
+(`validation/results/e4/replicates.txt`; bcftools: the number of C alleles in its genotype at
+rs429358, as called):
+
+| depth | copies | diplotype certain | ε4 count certain | of them wrong | bcftools ε4 count wrong |
+|---|---|---|---|---|---|
+| 15x | 4440 | 4430 | 4434 | 0 | 2 |
+| 10x | 4440 | 4264 | 4335 | 0 | 13 |
+| 5x | 4440 | 1839 | 2581 | 0 | 120 |
+| 3x | 4440 | 588 | 1241 | 0 | 304 |
+
+No certain ε4 count is wrong. On the one thinned set per genome the count is certain for
+213 of 222 genomes at 10x (diplotype 208) and for 128 at 5x (diplotype 92), all right
+(`validation/results/e4`). In the mixed samples (2 to 20 % reads of a second genome) no certain
+count is wrong either. The one certain wrong diplotype of all sets, a simulated ε1/ε3 genome at
+10x that is called ε3/ε4, also has a wrong count (1 instead of 0). The diplotype call is
+unchanged; `APOE_E4COUNT=0` switches the statement off.
 
 Is the stated quality true? Each of these copies with reads at both sites (17 716), counted with
 its most likely diplotype, also when the program says uncertain

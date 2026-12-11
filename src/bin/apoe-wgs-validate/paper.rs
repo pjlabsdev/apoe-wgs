@@ -23,7 +23,7 @@ const ABLAUF: &str = include_str!("../../../docs/ablauf.html");
 
 const TITLE: &str = "apoe-wgs: APOE genotype and diplotype from whole-genome sequencing, certain or marked as uncertain";
 
-const REFS: [(&str, &str); 13] = [
+const REFS: [(&str, &str); 14] = [
     ("farrer", "Farrer LA, Cupples LA, Haines JL, et al. Effects of age, sex, and ethnicity on the association between apolipoprotein E genotype and Alzheimer disease. A meta-analysis. JAMA. 1997;278(16):1349–1356."),
     ("mahley", "Mahley RW. Apolipoprotein E: from cardiovascular disease to neurodegenerative disorders. J Mol Med. 2016;94(7):739–746."),
     ("belloy", "Belloy ME, Andrews SJ, Le Guen Y, et al. APOE genotype and Alzheimer disease risk across age, sex, and population ancestry. JAMA Neurol. 2023;80(12):1284–1294."),
@@ -35,6 +35,7 @@ const REFS: [(&str, &str); 13] = [
     ("arboleda", "Arboleda-Velasquez JF, Lopera F, O'Hare M, et al. Resistance to autosomal dominant Alzheimer's disease in an APOE3 Christchurch homozygote: a case report. Nat Med. 2019;25(11):1680–1683."),
     ("gatk", "Poplin R, Ruano-Rubio V, DePristo MA, et al. Scaling accurate genetic variant discovery to tens of thousands of samples. bioRxiv. 2018. doi:10.1101/201178."),
     ("freebayes", "Garrison E, Marth G. Haplotype-based variant detection from short-read sequencing. arXiv. 2012;1207.3907."),
+    ("leqembi", "Eisai Inc. LEQEMBI (lecanemab-irmb) injection, prescribing information, section 5.1. U.S. Food and Drug Administration; 2025."),
     ("gotoh", "Gotoh O. An improved algorithm for matching biological sequences. J Mol Biol. 1982;162(3):705–708."),
     ("lpawgs", "Jungwirth P. lpa-wgs: KIV-2 copy number and Lp(a) variants of LPA from whole-genome sequencing. PJ Labs software report. 2026. doi:10.5281/zenodo.24794403."),
 ];
@@ -371,6 +372,32 @@ fn rep_table(reps: &Reps, minq: u32) -> String {
     format!("table(columns: 5, align: (left, left, right, right, right), {})", c.join(", "))
 }
 
+/// the number of e4 alleles on the thinned copies (validation/results/e4/replicates.txt):
+/// (depth, row name) -> [right, wrong, uncertain]
+fn e4_reps(path: &str) -> HashMap<(String, String), [u64; 3]> {
+    let mut m = HashMap::new();
+    for l in read(path).lines().filter(|l| !l.starts_with('#') && !l.starts_with("wrong")) {
+        let c: Vec<&str> = l.split('\t').collect();
+        let v: Vec<u64> = c[3..6].iter().map(|x| x.rsplit(' ').next().unwrap().parse().unwrap()).collect();
+        m.insert((c[0].to_string(), c[1].to_string()), [v[0], v[1], v[2]]);
+    }
+    m
+}
+
+fn e4_table(e: &HashMap<(String, String), [u64; 3]>) -> String {
+    let mut c: Vec<String> = ["Depth", "Diplotype", "e4 count", "Wrong", "bcftools"].iter().map(|s| format!("[*{s}*]")).collect();
+    for d in DEPTHS {
+        let g = |n: &str| e[&(d.to_string(), n.to_string())];
+        let (dp, ec, bc) = (g("apoe-wgs diplotype"), g("apoe-wgs e4_count"), g("bcftools e4_count"));
+        c.push(cell(&d.replace('x', "×")));
+        c.push(cell(&thousands(dp[0] + dp[1])));
+        c.push(cell(&thousands(ec[0] + ec[1])));
+        c.push(cell(&thousands(ec[1])));
+        c.push(cell(&thousands(bc[1])));
+    }
+    format!("table(columns: 5, align: (left, right, right, right, right), {})", c.join(", "))
+}
+
 /// other callers on the thinned copies (validation/results/replicates_callers.txt):
 /// (depth, tool, rule) -> [right, wrong, no call]
 fn other_callers(path: &str) -> HashMap<(String, String, String), [u64; 3]> {
@@ -582,6 +609,25 @@ pub fn main(a: &[&str]) {
             put(&format!("link_{k}_t"), format!("{:.0}", c * n as f64));
         }
         put("link_e4_n", "968".into());
+    }
+    {
+        // the number of e4 alleles (table 5)
+        let e = e4_reps(&format!("{res}/e4/replicates.txt"));
+        put("e4_table", e4_table(&e));
+        let mut wrong = 0;
+        for d in DEPTHS {
+            let x = d.replace('x', "");
+            let g = |n: &str| e[&(d.to_string(), n.to_string())];
+            let (dp, ec, bc) = (g("apoe-wgs diplotype"), g("apoe-wgs e4_count"), g("bcftools e4_count"));
+            assert_eq!(dp, reps.g(d, "apoe-wgs", minq), "e4/replicates.txt and replicates.txt are from different runs");
+            let n = ec.iter().sum::<u64>();
+            put(&format!("e4_{x}_certain"), thousands(ec[0] + ec[1]));
+            put(&format!("e4_{x}_certain_pct"), format!("{:.1}", 100.0 * (ec[0] + ec[1]) as f64 / n as f64));
+            put(&format!("e4_{x}_dip_pct"), format!("{:.1}", 100.0 * (dp[0] + dp[1]) as f64 / n as f64));
+            put(&format!("e4_{x}_bcf_wrong"), thousands(bc[1]));
+            wrong += ec[1];
+        }
+        assert_eq!(wrong, 0, "the text says that no certain e4 count among the thinned copies is wrong");
     }
     put("rep_n", thousands(DEPTHS.len() as u64 * reps.g("15x", "apoe-wgs", minq).iter().sum::<u64>()));
     put("rep_table", rep_table(&reps, minq));

@@ -95,6 +95,24 @@ genome: see [validation](../../validation/README.md). The check does not find ev
 homozygous genome with 20 % reads of the other allele can look like a heterozygous one; the
 mixture test below closes this gap.
 
+## The number of ε4 alleles
+
+Some questions need only the number of ε4 alleles, not the whole diplotype: the risk of
+amyloid-related imaging abnormalities under antibodies against amyloid is given by ε4 count (0, 1
+or 2) in the prescribing information of lecanemab, and risk estimates for
+Alzheimer's disease are mostly given by ε4 count as well. apoe-wgs therefore states it on its
+own (`e4`): the probabilities of the ten diplotypes are summed over those with 0, 1 and 2 ε4
+alleles, and the count is certain when the most likely one reaches the same quality as a
+diplotype call (30, `APOE_MIN_GQ`). ε4 is C at rs429358 (the rare ε1 has C there too and is not
+ε4), so the count is often certain where the diplotype is not: too few reads at rs7412 leave ε3
+or ε2 open as the other allele, but not the number of ε4. What makes rs429358 uncertain makes
+the count uncertain: no reads there (`no_reads`), too little quality (`low_quality`), or a
+heterozygous genotype there that does not look like one diploid genome in the allele balance or
+the mixture test (`site_not_one_genome`). Such a genotype at rs7412 makes the count uncertain
+only when rs429358 shows C, because rs7412 then decides between ε4 and ε1 on that chromosome;
+with T/T at rs429358 it does not touch the count. The diplotype call itself is unchanged. `APOE_E4COUNT=0` switches the statement off. It
+is a count, not a risk and not a recommendation: research use only.
+
 ## The variant linked to rs7412
 
 A heterozygous site shows only one allele in all its fragments by chance: with 8 fragments once

@@ -262,6 +262,120 @@ fn eval(a: &[String]) {
     }
 }
 
+/// `e4 TRUTH.tsv SAMPLES.txt APOE BCF OUT.txt`: the number of e4 alleles (field `e4` of the
+/// result) against the truth, next to the diplotype call of the same results, and bcftools (the
+/// number of C alleles in its genotype at rs429358, as called)
+fn e4(a: &[String]) {
+    let tr = truth(&a[0]);
+    let samples: Vec<String> = read_text(&a[1]).lines().map(|l| l.trim().to_string()).filter(|l| !l.is_empty() && !l.starts_with('#')).collect();
+    let (aj, bj) = (apoe_calls(&a[2]), bcf_calls(&a[3]));
+    // [right, wrong, uncertain] of the diplotype, the e4 count, bcftools
+    let mut c = [[0u64; 3]; 3];
+    let mut gained = 0u64;
+    let mut wrong = vec![];
+    for s in &samples {
+        let Some((_, _, t)) = tr.get(s) else { die(&format!("{s}: no truth")) };
+        let te = t.matches("e4").count() as u64;
+        let Some(j) = aj.get(s) else { die(&format!("{s}: no apoe-wgs result")) };
+        let call = j["apoe"]["call"].as_str().unwrap_or("");
+        let kd = if call == "uncertain" { 2 } else if call == t { 0 } else { 1 };
+        c[0][kd] += 1;
+        let e = &j["e4"];
+        if !e.is_object() {
+            die(&format!("{s}: result without e4 (written with APOE_E4COUNT=0 or by an older version)"));
+        }
+        let ke = match e["count"].as_u64() { None => 2, Some(n) if n == te => 0, Some(_) => 1 };
+        c[1][ke] += 1;
+        gained += (ke == 0 && kd == 2) as u64;
+        if ke == 1 {
+            wrong.push(format!("apoe-wgs\t{s}\ttruth {t}\te4 count {}\tquality {}\tdiplotype {call}", e["count"], e["quality"]));
+        }
+        let b = bj.get(s).and_then(|x| x.lines().find_map(|l| { let f: Vec<&str> = l.split('\t').collect(); (f[0] == "44908684" && !f[3].contains('.')).then(|| f[3].split(['/', '|']).filter(|x| *x == "1").count() as u64) }));
+        match b {
+            None => c[2][2] += 1,
+            Some(n) if n == te => c[2][0] += 1,
+            Some(n) => {
+                c[2][1] += 1;
+                wrong.push(format!("bcftools\t{s}\ttruth {t}\te4 count {n}"));
+            }
+        }
+    }
+    let mut o = format!("# apoe-wgs-validate e4 {}\n", a[..4].iter().map(|x| std::path::Path::new(x).file_name().map(|f| f.to_string_lossy().into_owned()).unwrap_or_default()).collect::<Vec<_>>().join(" "));
+    for (name, v) in [("apoe-wgs diplotype", c[0]), ("apoe-wgs e4_count", c[1]), ("bcftools e4_count", c[2])] {
+        o += &format!("{name}\tn {}\tright {}\twrong {}\tuncertain {}\n", v.iter().sum::<u64>(), v[0], v[1], v[2]);
+    }
+    o += &format!("e4_count certain where the diplotype is uncertain\t{gained}\n");
+    for w in &wrong {
+        o += &format!("wrong\t{w}\n");
+    }
+    std::fs::write(&a[4], &o).unwrap_or_else(|e| die(&format!("{}: {e}", a[4])));
+    print!("{o}");
+}
+
+/// `e4-reps TRUTH.tsv APOE_REPS.tsv[.gz] BCF_REPS.tsv[.gz] OUT.txt`: the number of e4 alleles in
+/// the thinned replicates (columns e4_count, e4_best, e4_quality at the end of each line, as the
+/// program decided at its quality limit), next to the diplotype call of the same line, and
+/// bcftools (C alleles at rs429358, as called)
+fn e4_reps(a: &[String]) {
+    let tr = truth(&a[0]);
+    let label = |f: &str| match f { "45" => "15x", "30" => "10x", "15" => "5x", "10" => "3x", _ => die(&format!("unknown fraction {f}")) };
+    let order = ["15x", "10x", "5x", "3x"];
+    let mut c: std::collections::BTreeMap<(usize, &str), [u64; 3]> = Default::default();
+    let mut wrong = vec![];
+    for l in read_text(&a[1]).lines().filter(|l| !l.starts_with("sample\t") && !l.is_empty()) {
+        let f: Vec<&str> = l.split('\t').collect();
+        let Some((_, _, t)) = tr.get(f[0]) else { die(&format!("{}: no truth", f[0])) };
+        let te = t.matches("e4").count().to_string();
+        let d = order.iter().position(|x| *x == label(f[1])).unwrap();
+        if f.len() < 32 {
+            // no result (no read on a site): uncertain in both
+            c.entry((d, "apoe-wgs diplotype")).or_default()[2] += 1;
+            c.entry((d, "apoe-wgs e4_count")).or_default()[2] += 1;
+            continue;
+        }
+        c.entry((d, "apoe-wgs diplotype")).or_default()[if f[3] == "uncertain" { 2 } else if f[3] == t { 0 } else { 1 }] += 1;
+        let k = if f[29] == "uncertain" { 2 } else if f[29] == te { 0 } else { 1 };
+        c.entry((d, "apoe-wgs e4_count")).or_default()[k] += 1;
+        if k == 1 {
+            wrong.push(format!("apoe-wgs\t{}\t{}\tseed {}\ttruth {t}\te4 count {}\tquality {}\tdiplotype {}\trs429358 {} reads {} ref {} alt", order[d], f[0], f[2], f[29], f[31], f[3], f[15], f[16], f[17]));
+        }
+    }
+    let mut seen: std::collections::BTreeSet<(String, String, String)> = Default::default();
+    for l in read_text(&a[2]).lines().filter(|l| !l.is_empty()) {
+        let f: Vec<&str> = l.split('\t').collect();
+        if f[3] != "44908684" || f[6].contains('.') {
+            continue;
+        }
+        let Some((_, _, t)) = tr.get(f[0]) else { die(&format!("{}: no truth", f[0])) };
+        let d = order.iter().position(|x| *x == label(f[1])).unwrap();
+        seen.insert((f[0].to_string(), f[1].to_string(), f[2].to_string()));
+        let n = f[6].split(['/', '|']).filter(|x| *x == "1").count();
+        let k = (n != t.matches("e4").count()) as usize;
+        c.entry((d, "bcftools e4_count")).or_default()[k] += 1;
+        if k == 1 {
+            wrong.push(format!("bcftools\t{}\t{}\tseed {}\ttruth {t}\te4 count {n}", order[d], f[0], f[2]));
+        }
+    }
+    for l in read_text(&a[1]).lines().filter(|l| !l.starts_with("sample\t") && !l.is_empty()) {
+        let f: Vec<&str> = l.split('\t').collect();
+        if !seen.contains(&(f[0].to_string(), f[1].to_string(), f[2].to_string())) {
+            c.entry((order.iter().position(|x| *x == label(f[1])).unwrap(), "bcftools e4_count")).or_default()[2] += 1;
+        }
+    }
+    let mut o = format!("# apoe-wgs-validate e4-reps {}\n", a[..3].iter().map(|x| std::path::Path::new(x).file_name().map(|f| f.to_string_lossy().into_owned()).unwrap_or_default()).collect::<Vec<_>>().join(" "));
+    for ((d, name), v) in &c {
+        o += &format!("{}\t{name}\tn {}\tright {}\twrong {}\tuncertain {}\n", order[*d], v.iter().sum::<u64>(), v[0], v[1], v[2]);
+    }
+    wrong.sort();
+    let nb = wrong.iter().filter(|w| w.starts_with("bcftools")).count();
+    for w in wrong.iter().filter(|w| !w.starts_with("bcftools")) {
+        o += &format!("wrong\t{w}\n");
+    }
+    o += &format!("# {nb} wrong bcftools counts are not listed\n");
+    std::fs::write(&a[3], &o).unwrap_or_else(|e| die(&format!("{}: {e}", a[3])));
+    print!("{o}");
+}
+
 /// `reps TRUTH.tsv APOE_REPS.tsv[.gz] BCF_REPS.tsv[.gz] OUT.txt`: thinned replicates (every genome
 /// thinned many times with different seeds, validation/scripts/replicates.sh) against the truth.
 /// For each depth: apoe-wgs calls that are certain at a smallest quality of 20, 30, 40 and 50, and
@@ -529,12 +643,14 @@ fn main() {
         Some("truth-vcf") if a.len() == 3 => truth_vcf(&a[1], &a[2]),
         Some("truth-pileup") if a.len() == 3 => truth_pileup(&a[1], &a[2]),
         Some("reps") if a.len() == 5 => reps(&a[1..]),
+        Some("e4") if a.len() == 6 => e4(&a[1..]),
+        Some("e4-reps") if a.len() == 5 => e4_reps(&a[1..]),
         Some("calibration") if a.len() == 4 => calibration(&a[1..]),
         Some("truth-rare") if a.len() == 3 => truth_rare(&a[1], &a[2]),
         Some("rare") if a.len() == 5 => rare(&a[1..]),
         Some("trios") if a.len() == 5 => trios(&a[1..]),
         Some("paper") => paper::main(&a[1..].iter().map(|s| s.as_str()).collect::<Vec<_>>()),
-        _ => die("usage: apoe-wgs-validate outside GENOME.fa OUT.txt.gz | eval TRUTH.tsv SAMPLES.txt APOE BCF OUT.txt [POINTS.tsv] | collect SAMPLES.txt APOE_DIR BCF_DIR OUT_PREFIX | pack SAMPLES.txt DIR OUT.tsv.gz | callers TRUTH.tsv SAMPLES.txt OUT.txt APOE NAME=CALLS... | reps-callers TRUTH.tsv OUT.txt NAME=REPS.tsv.gz... | truth-vcf PHASED.vcf.gz OUT.tsv | truth-pileup DIR OUT.tsv | reps TRUTH.tsv APOE_REPS.tsv.gz BCF_REPS.tsv.gz OUT.txt | calibration TRUTH.tsv APOE_REPS.tsv.gz OUT.txt | truth-rare PHASED.vcf.gz OUT.tsv | rare TRUTH.tsv SAMPLES.txt APOE OUT.txt | trios TRIOS.tsv APOE BCF OUT.txt | paper"),
+        _ => die("usage: apoe-wgs-validate outside GENOME.fa OUT.txt.gz | eval TRUTH.tsv SAMPLES.txt APOE BCF OUT.txt [POINTS.tsv] | collect SAMPLES.txt APOE_DIR BCF_DIR OUT_PREFIX | pack SAMPLES.txt DIR OUT.tsv.gz | callers TRUTH.tsv SAMPLES.txt OUT.txt APOE NAME=CALLS... | reps-callers TRUTH.tsv OUT.txt NAME=REPS.tsv.gz... | truth-vcf PHASED.vcf.gz OUT.tsv | truth-pileup DIR OUT.tsv | reps TRUTH.tsv APOE_REPS.tsv.gz BCF_REPS.tsv.gz OUT.txt | e4 TRUTH.tsv SAMPLES.txt APOE BCF OUT.txt | e4-reps TRUTH.tsv APOE_REPS.tsv.gz BCF_REPS.tsv.gz OUT.txt | calibration TRUTH.tsv APOE_REPS.tsv.gz OUT.txt | truth-rare PHASED.vcf.gz OUT.tsv | rare TRUTH.tsv SAMPLES.txt APOE OUT.txt | trios TRIOS.tsv APOE BCF OUT.txt | paper"),
     }
 }
 
