@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>apoe-wgs Ablauf</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* PJ Labs: IBM Plex Mono 400/500, Gold als einziger Akzent, hell und dunkel.
+   Das Schema steht als Daten (Boxen, Pfeile von Box zu Box) im Element #schema-data; das Skript
+   zeichnet es, und tests/ablauf.rs prüft dieselben Daten: jeder Pfeil beginnt und endet an einer
+   Boxkante, kein Pfeil schneidet eine andere Box, jede Box außer den Eingängen hat einen Pfeil
+   hinein, jeder Text passt in seine Box, jede Zahl stimmt mit validation/results überein. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e0e0e);--ink:light-dark(#141414,#ececec);--mut:light-dark(#5f5f5f,#a3a3a3);--line:light-dark(#d6d6d6,#333);--box:light-dark(#f6f6f4,#171717);--acc:light-dark(#a88600,#d7af00);--acc-t:light-dark(#7A5A16,#D4AE5C);--accbg:light-dark(#fbf4d9,#2a2408)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 "IBM Plex Mono",ui-monospace,Menlo,monospace;font-weight:400}
+b,strong,h1,h2,h3,th{font-weight:500}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px);max-width:1320px;margin:0 auto}
+h1{font-size:clamp(26px,3.4vw,40px);line-height:1.1;margin:0 0 10px}
+h2{font-size:21px;line-height:1.25;margin:44px 0 12px}
+p{max-width:84ch;margin:0 0 12px}
+.lead{color:var(--mut)}
+.wide{overflow-x:auto;border:1px solid var(--line);border-radius:6px}
+.wide svg{min-width:900px;display:block;width:100%;height:auto}
+figcaption{color:var(--mut);font-size:13px;margin-top:10px;max-width:96ch}
+table{border-collapse:collapse;width:100%;font-size:14px;margin-top:8px}
+th,td{text-align:left;vertical-align:top;padding:8px 10px;border-bottom:1px solid var(--line)}
+th{color:var(--mut)}td.n{text-align:right;white-space:nowrap}
+code{font-family:inherit;background:var(--box);padding:1px 5px;border-radius:3px;overflow-wrap:anywhere}
+.note{border-left:3px solid var(--acc);background:var(--accbg);padding:10px 14px;margin:18px 0;max-width:96ch}
+nav{display:flex;gap:18px;flex-wrap:wrap;font-size:14px;margin-top:18px}nav a{color:var(--acc-t);text-decoration:none}
+svg text{font-family:"IBM Plex Mono",ui-monospace,monospace;fill:currentColor}
+</style>
+</head>
+<body>
+<div class="band">
+<h1>apoe-wgs: von den Reads zu rs429358, rs7412 und dem APOE-Diplotyp</h1>
+<p class="lead">Was das Programm im Einzelnen tut. Es braucht keine Einrichtung: die Anker entstehen bei jedem Start aus dem eingebauten GRCh38-Fenster um APOE. Danach geht jede Probe denselben Weg: Lesen, Ausrichten, Genotypen, Phase, Diplotyp, Schreiben. Alles läuft in einem einzigen Rust-Programm, ohne weitere Werkzeuge und ohne Referenzgenom.</p>
+<nav><a href="#schema">Gesamtschema</a><a href="#anker">Anker</a><a href="#lauf">Lauf je Probe</a><a href="#genotypen">Zählen</a><a href="#phase">Phase und Diplotyp</a><a href="#ausgabe">Ausgabe</a><a href="#stand">Stand</a><a href="ablauf.html" hreflang="en" lang="en">English</a></nav>
+
+<figure id="schema">
+<div class="wide"><svg id="svg" viewBox="0 0 1260 680" role="img" aria-label="Ablaufschema von apoe-wgs: Anker aus dem eingebauten GRCh38-Fenster, danach je Probe Lesen, Ausrichten, Genotypen, Phase, Diplotyp und Schreiben der Ergebnisdateien"></svg></div>
+<figcaption>Abbildung 1. Oben die Anker, die bei jedem Start in Bruchteilen einer Sekunde entstehen, in der Mitte der Weg jeder Probe, unten das Laufprotokoll, in das jeder Schritt schreibt. Gold: die Anker und die vier Rechenkerne. Die Phase braucht die Fragmente und Genotypen aus dem Schritt davor. Vor dem Lesen prüft das Programm alle Pfade, den Index und den Ausgabeordner; ein Fehler endet sofort mit seinem Fehlercode (AW-E…).</figcaption>
+</figure>
+
+<script type="application/json" id="schema-data">
+{
+ "lanes": [
+  {
+   "y": 22,
+   "label": "BEI JEDEM START: ANKER",
+   "label_en": "AT EVERY START: ANCHORS"
+  },
+  {
+   "y": 232,
+   "label": "JE PROBE: LAUF",
+   "label_en": "PER SAMPLE: RUN"
+  },
+  {
+   "y": 560,
+   "label": "PROTOKOLL",
+   "label_en": "RUN LOG"
+  }
+ ],
+ "boxes": [
+  {
+   "id": "win",
+   "x": 20,
+   "y": 44,
+   "w": 210,
+   "h": 60,
+   "kind": "in",
+   "title": "GRCh38-Fenster",
+   "lines": [
+    "chr19, 7 kb um APOE"
+   ],
+   "title_en": "GRCh38 window",
+   "lines_en": [
+    "chr19, 7 kb at APOE"
+   ]
+  },
+  {
+   "id": "flt",
+   "x": 20,
+   "y": 130,
+   "w": 210,
+   "h": 60,
+   "kind": "in",
+   "title": "Genomfilter",
+   "lines": [
+    "31-mere anderswo"
+   ],
+   "title_en": "Genome filter",
+   "lines_en": [
+    "31-mers elsewhere"
+   ]
+  },
+  {
+   "id": "panel",
+   "x": 250,
+   "y": 44,
+   "w": 220,
+   "h": 146,
+   "kind": "step",
+   "title": "Anker bauen",
+   "lines": [
+    "31-mere, einmal im",
+    "Fenster und nie",
+    "sonst in GRCh38;",
+    "beide Stränge"
+   ],
+   "title_en": "Build anchors",
+   "lines_en": [
+    "31-mers once in",
+    "the window, never",
+    "else in GRCh38;",
+    "both strands"
+   ]
+  },
+  {
+   "id": "db",
+   "x": 510,
+   "y": 110,
+   "w": 460,
+   "h": 80,
+   "kind": "data",
+   "title": "Anker im Speicher",
+   "lines": [
+    "rs429358 und rs7412 maskiert"
+   ],
+   "title_en": "Anchors in memory",
+   "lines_en": [
+    "rs429358 and rs7412 masked"
+   ]
+  },
+  {
+   "id": "fq",
+   "x": 20,
+   "y": 256,
+   "w": 152,
+   "h": 70,
+   "kind": "in",
+   "title": "FASTQ",
+   "lines": [
+    "Paar, einzeln",
+    "oder Strom"
+   ],
+   "title_en": "FASTQ",
+   "lines_en": [
+    "pair, single",
+    "or stream"
+   ]
+  },
+  {
+   "id": "bam",
+   "x": 20,
+   "y": 400,
+   "w": 152,
+   "h": 80,
+   "kind": "in",
+   "title": "BAM / CRAM",
+   "lines": [
+    "mit Index;",
+    "CRAM ohne FASTA"
+   ],
+   "title_en": "BAM / CRAM",
+   "lines_en": [
+    "with index;",
+    "CRAM, no FASTA"
+   ]
+  },
+  {
+   "id": "rfq",
+   "x": 188,
+   "y": 256,
+   "w": 162,
+   "h": 70,
+   "kind": "step",
+   "title": "Lesen FASTQ",
+   "lines": [
+    "alle Reads,",
+    "mehrere Threads"
+   ],
+   "title_en": "Read FASTQ",
+   "lines_en": [
+    "all reads,",
+    "several threads"
+   ]
+  },
+  {
+   "id": "rbam",
+   "x": 188,
+   "y": 400,
+   "w": 162,
+   "h": 80,
+   "kind": "step",
+   "title": "Lesen BAM/CRAM",
+   "lines": [
+    "APOE-Fenster",
+    "über den Index"
+   ],
+   "title_en": "Read BAM/CRAM",
+   "lines_en": [
+    "APOE window",
+    "by the index"
+   ]
+  },
+  {
+   "id": "aln",
+   "x": 366,
+   "y": 256,
+   "w": 180,
+   "h": 236,
+   "kind": "core",
+   "title": "Ausrichten",
+   "lines": [
+    "Anker stimmen ab;",
+    "lokal ausrichten",
+    "(Gotoh), Stellen",
+    "maskiert; je",
+    "Stelle Base und",
+    "Qualität"
+   ],
+   "title_en": "Align",
+   "lines_en": [
+    "anchors vote;",
+    "local alignment",
+    "(Gotoh), sites",
+    "masked; base and",
+    "quality per",
+    "site"
+   ]
+  },
+  {
+   "id": "gt",
+   "x": 562,
+   "y": 256,
+   "w": 180,
+   "h": 112,
+   "kind": "core",
+   "title": "Zählen",
+   "lines": [
+    "Duplikate 1x;",
+    "Basen ab Q13;",
+    "je Fragment 1x"
+   ],
+   "title_en": "Counting",
+   "lines_en": [
+    "duplicates once;",
+    "bases from Q13;",
+    "once per fragment"
+   ]
+  },
+  {
+   "id": "ph",
+   "x": 758,
+   "y": 256,
+   "w": 170,
+   "h": 112,
+   "kind": "core",
+   "title": "Phase",
+   "lines": [
+    "Fragmente über",
+    "beide Stellen;",
+    "ε2/ε4 oder ε1/ε3"
+   ],
+   "title_en": "Phase",
+   "lines_en": [
+    "fragments over",
+    "both sites;",
+    "ε2/ε4 or ε1/ε3"
+   ]
+  },
+  {
+   "id": "dip",
+   "x": 562,
+   "y": 392,
+   "w": 366,
+   "h": 100,
+   "kind": "core",
+   "title": "Diplotyp",
+   "lines": [
+    "10 Diplotypen: Reads x Häufigkeit;",
+    "Qualität unter 30: unsicher"
+   ],
+   "title_en": "Diplotype",
+   "lines_en": [
+    "10 diplotypes: reads x frequency;",
+    "quality below 30: uncertain"
+   ]
+  },
+  {
+   "id": "wr",
+   "x": 944,
+   "y": 256,
+   "w": 108,
+   "h": 236,
+   "kind": "step",
+   "title": "Schreiben",
+   "lines": [
+    "5 Dateien"
+   ],
+   "title_en": "Write",
+   "lines_en": [
+    "5 files"
+   ]
+  },
+  {
+   "id": "o1",
+   "x": 1068,
+   "y": 256,
+   "w": 172,
+   "h": 44,
+   "kind": "out",
+   "title": "PREFIX.tsv, .json",
+   "lines": [],
+   "title_en": "PREFIX.tsv, .json",
+   "lines_en": []
+  },
+  {
+   "id": "o2",
+   "x": 1068,
+   "y": 316,
+   "w": 172,
+   "h": 44,
+   "kind": "out",
+   "title": ".details.json",
+   "lines": [],
+   "title_en": ".details.json",
+   "lines_en": []
+  },
+  {
+   "id": "o3",
+   "x": 1068,
+   "y": 376,
+   "w": 172,
+   "h": 44,
+   "kind": "out",
+   "title": ".report.json",
+   "lines": [],
+   "title_en": ".report.json",
+   "lines_en": []
+  },
+  {
+   "id": "o4",
+   "x": 1068,
+   "y": 436,
+   "w": 172,
+   "h": 44,
+   "kind": "out",
+   "title": ".html (DE/EN)",
+   "lines": [],
+   "title_en": ".html (DE/EN)",
+   "lines_en": []
+  },
+  {
+   "id": "log",
+   "x": 366,
+   "y": 584,
+   "w": 874,
+   "h": 60,
+   "kind": "out",
+   "title": "PREFIX.log.jsonl und .log.txt",
+   "lines": [
+    "Kopf, jeder Schritt mit Zählungen, jede Entscheidung mit Grund und Wert, Fehlercodes"
+   ],
+   "title_en": "PREFIX.log.jsonl and .log.txt",
+   "lines_en": [
+    "header, every step with counts, every decision with reason and value, error codes"
+   ]
+  }
+ ],
+ "arrows": [
+  {
+   "from": "win",
+   "to": "panel",
+   "route": "h"
+  },
+  {
+   "from": "flt",
+   "to": "panel",
+   "route": "h"
+  },
+  {
+   "from": "panel",
+   "to": "db",
+   "route": "h"
+  },
+  {
+   "from": "db",
+   "to": "aln",
+   "route": "v"
+  },
+  {
+   "from": "fq",
+   "to": "rfq",
+   "route": "h"
+  },
+  {
+   "from": "bam",
+   "to": "rbam",
+   "route": "h"
+  },
+  {
+   "from": "rfq",
+   "to": "aln",
+   "route": "h"
+  },
+  {
+   "from": "rbam",
+   "to": "aln",
+   "route": "h"
+  },
+  {
+   "from": "aln",
+   "to": "gt",
+   "route": "h"
+  },
+  {
+   "from": "gt",
+   "to": "ph",
+   "route": "h"
+  },
+  {
+   "from": "gt",
+   "to": "dip",
+   "route": "v"
+  },
+  {
+   "from": "ph",
+   "to": "dip",
+   "route": "v"
+  },
+  {
+   "from": "dip",
+   "to": "wr",
+   "route": "h"
+  },
+  {
+   "from": "wr",
+   "to": "o1",
+   "route": "h"
+  },
+  {
+   "from": "wr",
+   "to": "o2",
+   "route": "h"
+  },
+  {
+   "from": "wr",
+   "to": "o3",
+   "route": "h"
+  },
+  {
+   "from": "wr",
+   "to": "o4",
+   "route": "h"
+  },
+  {
+   "from": "aln",
+   "to": "log",
+   "route": "v"
+  },
+  {
+   "from": "dip",
+   "to": "log",
+   "route": "v"
+  },
+  {
+   "from": "wr",
+   "to": "log",
+   "route": "v"
+  }
+ ]
+}
+</script>
+<script>
+// zeichnet #schema-data; dieselben Regeln wie tests/ablauf.rs (route h: waagrecht in der Mitte der
+// gemeinsamen Höhe, route v: senkrecht in der Mitte der gemeinsamen Breite)
+(function(){
+const en=document.documentElement.lang==='en',d=JSON.parse(document.getElementById('schema-data').textContent),s=document.getElementById('svg'),N='http://www.w3.org/2000/svg';
+const el=(t,a,p)=>{const e=document.createElementNS(N,t);for(const k in a)e.setAttribute(k,a[k]);(p||s).appendChild(e);return e};
+const defs=el('defs',{});const m=el('marker',{id:'ar',viewBox:'0 0 10 10',refX:9,refY:5,markerWidth:7,markerHeight:7,orient:'auto'},defs);el('path',{d:'M0 0L10 5L0 10z',fill:'currentColor'},m);
+for(const l of d.lanes){const t=el('text',{x:20,y:l.y,'font-size':15,'font-weight':500,style:'fill:var(--acc)'});t.textContent=en?l.label_en:l.label;el('line',{x1:20,y1:l.y+8,x2:1240,y2:l.y+8,stroke:'currentColor','stroke-opacity':.25})}
+const B={};for(const b of d.boxes){B[b.id]=b;const gold=b.kind==='data'||b.kind==='core';
+el('rect',{x:b.x,y:b.y,width:b.w,height:b.h,rx:5,fill:'none',stroke:gold?'var(--acc)':'currentColor','stroke-width':gold?2:1.2,'stroke-dasharray':b.kind==='out'?'4 3':''}).style.stroke=gold?'var(--acc)':'';
+const t=el('text',{x:b.x+8,y:b.y+22,'font-size':15,'font-weight':500});t.textContent=en?b.title_en:b.title;
+(en?b.lines_en:b.lines).forEach((ln,i)=>{const u=el('text',{x:b.x+8,y:b.y+40+i*19,'font-size':15,opacity:.75});u.textContent=ln})}
+for(const a of d.arrows){const A=B[a.from],C=B[a.to];let x1,y1,x2,y2;
+if(a.route==='h'){const y=(Math.max(A.y,C.y)+Math.min(A.y+A.h,C.y+C.h))/2;y1=y2=y;if(C.x>=A.x+A.w){x1=A.x+A.w;x2=C.x}else{x1=A.x;x2=C.x+C.w}}
+else{const x=(Math.max(A.x,C.x)+Math.min(A.x+A.w,C.x+C.w))/2;x1=x2=x;if(C.y>=A.y+A.h){y1=A.y+A.h;y2=C.y}else{y1=A.y;y2=C.y+C.h}}
+el('line',{x1,y1,x2,y2,stroke:'currentColor','stroke-width':1.2,'marker-end':'url(#ar)'})}
+})();
+</script>
+
+<h2 id="anker">Anker, bei jedem Start</h2>
+<table>
+<tr><th>Teil</th><th>Was es ist</th></tr>
+<tr><td>GRCh38-Fenster</td><td>chr19:44.904.001-44.911.000 aus GRCh38, im Programm enthalten (7 kb, APOE mit allen vier Exons). In GRCh37 liegt dasselbe Stück basengleich 503.257 Basen weiter hinten.</td></tr>
+<tr><td>Anker</td><td>Jedes 31-mer, das im Fenster genau einmal vorkommt, auf beiden Strängen.</td></tr>
+<tr><td>Genomfilter</td><td>31-mere, die auch anderswo in GRCh38 vorkommen (alle Contigs mit ALT, Decoy und HLA), fallen weg (<code>APOE_GENOME_FILTER</code>); keines davon liegt in Exon 4.</td></tr>
+<tr><td>Stellen</td><td>rs429358 (chr19:44.908.684 T&gt;C, Cys112Arg) und rs7412 (chr19:44.908.822 C&gt;T, Arg158Cys), 138 Basen auseinander.</td></tr>
+<tr><td>Seltene Varianten</td><td>Leu28Pro (rs769452, chr19:44.907.853 T&gt;C), Arg136Ser Christchurch (rs121918393, 44.908.756 C&gt;A), Arg145Cys (rs769455, 44.908.783 C&gt;T), Val236Glu Jacksonville (rs199768005, 44.909.057 T&gt;A), Arg251Gly (rs267606661, 44.909.101 C&gt;G). Sie werden an denselben Reads mitgelesen, aber nicht maskiert (<code>APOE_RARE=0</code>: aus).</td></tr>
+</table>
+
+<h2 id="lauf">Lauf je Probe</h2>
+<table>
+<tr><th>Schritt im Protokoll</th><th>Was geschieht</th></tr>
+<tr><td><code>panel</code></td><td>Anker bauen, Zahl der Anker und der gefilterten 31-mere ins Protokoll.</td></tr>
+<tr><td><code>reads</code></td><td>FASTQ: jedes Read, als Paar, einzeln, verschränkt oder über die Standardeingabe. BAM/CRAM: über den Index nur das APOE-Fenster von chr19 (die unplatzierten Reads am Dateiende trugen auf fünf 30x-Genomen keinen einzigen Anker bei und werden nicht mehr gelesen; <code>APOE_WINDOW_ONLY=0</code> liest sie wieder); Sekundär- und Supplementär-Einträge fallen weg, Mates werden über den Namen gepaart, Mates ohne Partner zählen als einzelne Reads. CRAM wird mit dem eingebauten Stück von GRCh38 bzw. GRCh37 (Fenster mit 100 kb Rand) ohne Referenz-FASTA gelesen. Jedes Read wird neu ausgerichtet: jedes 4. 31-mer wird unter den Ankern gesucht, die Anker stimmen über Strang und Diagonale ab, dann richtet eine lokale Ausrichtung mit affinen Lücken (Gotoh; Treffer 1, Fehlpaarung -4, Lücke -6/-1, mindestens Wert 30) das Read auf das Fenster aus. Beide Stellen zählen dabei 0, so wird keine Base bevorzugt. Eine Stelle gilt, wenn mindestens 1 ausgerichtete Base auf jeder Seite liegt (<code>APOE_FLANK</code>). Alle Eingabewege geben dasselbe Ergebnis (byte-gleich geprüft).</td></tr>
+<tr><td><code>genotypes</code></td><td>Siehe unten.</td></tr>
+<tr><td><code>write</code></td><td>PREFIX.tsv, PREFIX.json, PREFIX.details.json, PREFIX.report.json, PREFIX.html.</td></tr>
+</table>
+
+<h2 id="genotypen">Zählen</h2>
+<p>Paare mit denselben äußeren Enden sind Duplikate und zählen einmal (<code>APOE_DEDUP</code>). Lesen beide Mates eine Stelle, zählt sie einmal; widersprechen sie sich, gar nicht. Basen unter Qualität 13 fallen weg (<code>APOE_MIN_BQ</code>). Jedes Fragment trägt so höchstens eine Base je Stelle bei; ein Fragment über beide Stellen koppelt seine beiden Basen.</p>
+
+<h2 id="phase">Diplotyp, Genotypen und Phase</h2>
+<p>Die vier Haplotypen sind ε2 = T, T; ε3 = T, C; ε4 = C, C; ε1 = C, T (rs429358, rs7412). Für jeden der zehn Diplotypen wird die Wahrscheinlichkeit aller Fragmente berechnet: Ein Fragment stammt mit je 1/2 von einem der beiden Chromosomen und zeigt dessen Basen, mit dem Fehler aus der Basenqualität; ein Fragment über beide Stellen kann mit Wahrscheinlichkeit 0,05 als Ganzes falsch sein. Dazu kommt die Häufigkeit des Diplotyps nach Hardy-Weinberg (ε1 0,03 %, ε2 7,97 %, ε3 77,03 %, ε4 14,97 %; <code>APOE_PRIOR</code>). Die Qualität des Diplotyps ist die Phred-skalierte Wahrscheinlichkeit, dass er falsch ist; unter 30 heißt er „unsicher“ und die beste Schätzung wird genannt (<code>APOE_MIN_GQ</code>). Genotyp und Qualität je Stelle sind die Summen über die passenden Diplotypen. Sind beide Stellen heterozygot, entscheiden die Fragmente über beide Stellen zwischen ε2/ε4 und ε1/ε3; die Häufigkeit allein (52:1 für ε2/ε4, Qualität 17) reicht nie für einen sicheren Aufruf. <code>APOE_JOINT=0</code> rechnet wie die erste Fassung jede Stelle für sich.</p>
+
+<h2 id="balance">Allelverhältnis</h2>
+<p>Das Modell rechnet mit den Reads eines einzigen Genoms. Enthält die Probe Reads einer zweiten Person, zeigt eine homozygote Stelle einige Reads des anderen Allels: zu viele für Lesefehler, viel zu wenige für eine heterozygote Stelle. Für jeden heterozygoten Genotyp wird deshalb die zweiseitige Binomialwahrscheinlichkeit der Aufteilung berechnet (beide Allele gleich wahrscheinlich). Ist sie kleiner als 1 zu 1.000 (Phred ab 30, <code>APOE_MIN_GQ</code>), heißen Genotyp und Diplotyp „unsicher“ mit dem Grund <code>allele_imbalance</code>; eine seltene Variante gilt dann nicht als gefunden. <code>APOE_BALANCE=0</code> schaltet die Prüfung ab. Gemessen an 222 Genomen mit 10 % Reads eines anderen Genoms: mit dieser Prüfung allein <span data-v="mix/balance_10.txt:apoe-wgs:wrong">1</span> falscher sicherer Diplotyp von 222, bei 20 % <span data-v="mix/balance_20.txt:apoe-wgs:wrong">2</span>.</p>
+
+<h2 id="kopplung">Gekoppelte Variante neben rs7412</h2>
+<p>Eine heterozygote Stelle zeigt mit wenigen Reads manchmal zufällig nur ein Allel. Für rs7412 gibt es einen zweiten, unabhängigen Blick: Die Variante chr19:44 909 976 G&gt;T liegt 1 154 Basen daneben, wird von anderen Fragmenten gelesen und sitzt im 1000-Genomes-Panel auf 492 von 494 ε2-Chromosomen, aber nur auf 20 von 4 942 ε3- und 0 von 968 ε4-Chromosomen. Sie wird nur als Einspruch genutzt: Sprechen die Fragmente dort für einen ε2-Träger, wird jeder Diplotyp ohne ε2 entsprechend unwahrscheinlicher. Referenz-Fragmente dort zählen nie gegen ε2, und kein Diplotyp wird dadurch sicherer. <code>APOE_LINKED=0</code> schaltet den Einspruch ab.</p>
+
+<h2 id="mischung">Mischungsprüfung über das Fenster</h2>
+<p>Reads einer zweiten Person zeigen sich an jeder Stelle, an der sich die beiden Personen unterscheiden, nicht nur an den zwei Hauptstellen. Deshalb werden die Fragmente beider Allele an 50 bekannten Varianten des Fensters gezählt (Einzelbasen-Varianten des 1000-Genomes-Panels mit Häufigkeit ab 0,1 %). Stellen mit mindestens 3 Fragmenten je Allel werden gemeinsam geprüft: Die Abweichung von einer gleichmäßigen Aufteilung wird über alle Stellen summiert und mit einer Chi-Quadrat-Verteilung verglichen. Ab Phred 30 (<code>APOE_MIN_GQ</code>) gilt die Probe als gemischt; der Anteil des selteneren Allels schätzt den Anteil des zweiten Genoms. Eine heterozygote Stelle heißt dann „unsicher“ mit dem Grund <code>mixture</code>, wenn dieser Anteil ihre Allelzahlen mindestens ein Zehntel so gut erklärt wie eine gleichmäßige Aufteilung. Homozygote Genotypen und heterozygote mit gleichmäßiger Aufteilung bleiben sicher. <code>APOE_MIXTURE=0</code> schaltet die Prüfung ab. Mit beiden Prüfungen: bei 10 % Fremdanteil <span data-v="mix/10.txt:apoe-wgs:wrong">0</span> falsche sichere Diplotypen von 222 (bcftools <span data-v="mix/10.txt:bcftools:wrong">1</span>) und <span data-v="mix/10.txt:apoe-wgs:right">192</span> richtige, bei 20 % <span data-v="mix/20.txt:apoe-wgs:wrong">0</span> falsche (bcftools <span data-v="mix/20.txt:bcftools:wrong">17</span>) und <span data-v="mix/20.txt:apoe-wgs:right">146</span> richtige.</p>
+
+<h2 id="selten">Seltene Varianten</h2>
+<p>Jede der fünf Varianten wird für sich gerechnet, mit denselben Fragmenten wie die beiden Hauptstellen und einer Häufigkeit von 0,1 % als Vorwissen. „Gefunden“ heißt: mindestens 2 Fragmente tragen die Variante, und ein Genotyp ohne sie ist mit Qualität 30 ausgeschlossen. „Nicht gefunden“ heißt: die Reads allein schließen einen Träger mit Qualität 30 aus (etwa 10 Fragmente mit der Referenzbase). Sonst lautet das Ergebnis „unsicher“ oder, ohne Reads, „nicht abgedeckt“. Auf welchem Chromosom eine Variante liegt, wird nicht bestimmt; der ε-Genotyp bleibt unverändert. Bei 30x wurden <span data-v="rare_30x.txt:all:found">4</span> von <span data-v="rare_30x.txt:all:carriers">4</span> echten Trägern (HPRC) und <span data-v="sim_rare/30x.txt:all:found">708</span> von <span data-v="sim_rare/30x.txt:all:carriers">708</span> simulierten Trägern gefunden, an <span data-v="sim_rare/30x.txt:all:non_carriers">2792</span> Stellen von Nicht-Trägern der Simulation <span data-v="sim_rare/30x.txt:all:wrongly_found">0</span> fälschlich.</p>
+
+<h2 id="ausgabe">Ausgabe</h2>
+<table>
+<tr><th>Datei</th><th>Inhalt</th></tr>
+<tr><td><code>PREFIX.tsv</code></td><td>eine Zeile: Diplotyp, beste Schätzung, Qualität, Phase mit Fragmenten, je Stelle Genotyp, Qualität, Tiefe und Reads je Base, zuletzt die seltenen Varianten (gefunden oder unsicher)</td></tr>
+<tr><td><code>PREFIX.json</code></td><td>dasselbe als JSON (Schema genome.apoe.v1) mit Likelihoods, Assembly, Duplikaten und den fünf seltenen Varianten (<code>rare_variants</code>)</td></tr>
+<tr><td><code>PREFIX.details.json</code></td><td>Messwerte hinter dem Ergebnis (Schema genome.apoe.details.v1): Tiefe entlang des Fensters, Exons, Basenqualitäten je Allel, Reads</td></tr>
+<tr><td><code>PREFIX.report.json</code></td><td>Berichtsteil für Genome (genome.report.v1), Deutsch und Englisch</td></tr>
+<tr><td><code>PREFIX.html</code></td><td>Ergebnisseite mit den Reitern Ergebnis und Details und Grafiken zu jedem Kernergebnis; Deutsch/Englisch und Reiter umschaltbar auch ohne JavaScript; druckbar mit Seitenzahlen</td></tr>
+<tr><td><code>PREFIX.log.jsonl</code>, <code>.log.txt</code></td><td>Laufprotokoll genome.log.v1</td></tr>
+</table>
+
+<h2 id="stand">Stand der Validierung</h2>
+<p>Wahrheit sind assemblierte Haplotypen (HPRC Release 2, HGSVC3), die Reads 30x-Genome von 1000 Genomes als CRAM ohne Referenz. Entwicklung: <span data-v="dev.txt:apoe-wgs:right">111</span> von <span data-v="dev.txt:apoe-wgs:n">111</span> richtig, <span data-v="dev.txt:apoe-wgs:wrong">0</span> falsch. Prüfsatz: <span data-v="check.txt:apoe-wgs:right">111</span> von <span data-v="check.txt:apoe-wgs:n">111</span> richtig, <span data-v="check.txt:apoe-wgs:wrong">0</span> falsch. Ungesehen (HGSVC3, einmal mit eingefrorenem Stand): <span data-v="unseen-frozen-1.txt:apoe-wgs:right">58</span> von <span data-v="unseen-frozen-1.txt:apoe-wgs:n">58</span> richtig. Auf 5x ausgedünnt: <span data-v="depth5.txt:apoe-wgs:right">92</span> richtig, <span data-v="depth5.txt:apoe-wgs:wrong">0</span> falsch, <span data-v="depth5.txt:apoe-wgs:uncertain">130</span> unsicher; bcftools <span data-v="depth5.txt:bcftools:wrong">9</span> falsch.</p>
+<div class="note">Alle Zahlen dieser Seite stammen aus <code>validation/results</code>, geschrieben von <code>apoe-wgs-validate</code>; ein Test vergleicht sie.</div>
+</div>
+</body>
+</html>

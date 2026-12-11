@@ -235,7 +235,7 @@ Download the package of your system from the
 
 ## Documentation
 
-- [How it works, step by step](docs/ablauf.html) (German; open the file in a browser)
+- [How it works, step by step](docs/ablauf.html) (German: [docs/ablauf.de.html](docs/ablauf.de.html); open the file in a browser)
 - [Software report](docs/paper/apoe-wgs-report.pdf) ([HTML](docs/paper/apoe-wgs-report.html)), built by `apoe-wgs-validate paper` from `validation/results`
 - [Manual](docs/manual/README.md): commands, method, files, switches, run log, error codes, MCP server
 - [Validation](validation/README.md) and [changes](CHANGELOG.md)
