@@ -53,6 +53,27 @@ is the current version on them (the same 58 calls).
 30 % and 15 % of the pairs (15x, 10x, 5x; seed 7, mates together). apoe-wgs reads the CRAMs
 without reference FASTA.
 
+## Number of ε4 alleles
+
+apoe-wgs states the number of ε4 alleles on its own (field `e4`, columns `e4_count`, `e4_best`,
+`e4_quality`). `apoe-wgs-validate e4 TRUTH.tsv SAMPLES.txt APOE BCF results/e4/NAME.txt` sets it
+against the truth for every set of this page (30x, 15x, 10x, 5x, unseen, the simulated genomes
+`sim_DEPTH_PHASE`, the mixed samples `mix_PCT` and `trio_mix_PCT`), next to the diplotype call of
+the same results and to bcftools (the number of C alleles in its genotype at rs429358, as
+called). `apoe-wgs-validate e4-reps truth/hprc.tsv results/calls/replicates.apoe.tsv.gz results/calls/replicates.bcftools.tsv.gz results/e4/replicates.txt`
+does the same for the thinned copies. Certain and right at 15x, 10x, 5x and 3x: the count
+4434 / 4335 / 2581 / 1241, the diplotype 4430 / 4264 / 1839 / 588 of 4 440 copies each; wrong counts 0 (bcftools
+2 / 13 / 120 / 304). Mixed samples with 2, 5, 10 and 20 % reads of a second genome: the count is certain
+and right for 222 / 220 / 205 / 169 of 222 HPRC genomes (diplotype 221 / 218 / 192 / 146) and for 428 / 422 / 393 / 323
+of 428 trio children (diplotype 427 / 421 / 379 / 287), never wrong. A first version in which
+an rs7412 that does not look like one genome never touched the count gave one certain wrong
+count at 20 % (NA18944, ε3/ε4 with reads of an ε2 carrier: most likely ε1/ε3, count 0); now it
+makes the count uncertain when rs429358 shows C. The one wrong count left is the simulated ε1/ε3
+genome at 10x whose diplotype call ε3/ε4 is wrong (`results/e4/sim_10x_e1e3.txt`). The trio
+members (1 277 at 30x) have no truth of their own: the count is certain and equal to the number
+of ε4 in the diplotype for all 1 276 with a certain diplotype. With `APOE_E4COUNT=0` TSV, JSON
+and details are byte-identical to the version before (checked on six thinned genomes).
+
 ## Thinned copies
 
 To find calls that are certain but wrong, `scripts/replicates.sh` thins the 30x reads of each of
@@ -178,6 +199,7 @@ variant sites.
 | `results/callers/{30x,15x,10x,5x,unseen}.txt` | apoe-wgs, bcftools, GATK HaplotypeCaller and FreeBayes on the same reads |
 | `results/replicates_callers.txt` | FreeBayes (17 760) and GATK HaplotypeCaller (1 776) on the thinned copies |
 | `results/replicates.txt` | 20 thinned copies per genome at 15x, 10x, 5x and 3x |
+| `results/e4/*.txt` | the number of ε4 alleles on every set and on the thinned copies (`replicates.txt`) |
 | `results/calibration.txt` | the same copies: stated quality against observed wrong diplotypes |
 | `results/experiments/prior_by_region.txt` | the same copies with haplotype frequencies per 1000 Genomes region (measured, not built in: one more certain wrong call at 5x) |
 | `results/experiments/linked_both_directions.txt` | the same copies with the variant linked to rs7412 counted in both directions (measured, not built in: one more certain wrong call at 3x; the program uses it as an objection only) |

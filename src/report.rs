@@ -55,7 +55,9 @@ const MSG: &[(&str, &str, &str)] = &[
     ("sec-limits", "Grenzen", "Limits"),
     ("sec-references", "Literatur", "References"),
     ("dip", "APOE-Genotyp: { $dip } (Qualität { $q })", "APOE genotype: { $dip } (quality { $q })"),
-    ("dip-u", "APOE-Genotyp nicht sicher bestimmbar; am wahrscheinlichsten { $dip } (Qualität { $q }, nötig 20)", "APOE genotype not determinable with certainty; most likely { $dip } (quality { $q }, needed 20)"),
+    ("dip-u", "APOE-Genotyp nicht sicher bestimmbar; am wahrscheinlichsten { $dip } (Qualität { $q }, nötig { $need })", "APOE genotype not determinable with certainty; most likely { $dip } (quality { $q }, needed { $need })"),
+    ("e4", "Anzahl ε4-Allele: { $n } (Qualität { $q })", "Number of ε4 alleles: { $n } (quality { $q })"),
+    ("e4-u", "Anzahl ε4-Allele nicht sicher bestimmbar; am wahrscheinlichsten { $n } (Qualität { $q }, nötig { $need })", "Number of ε4 alleles not determinable with certainty; most likely { $n } (quality { $q }, needed { $need })"),
     ("site", "{ $id } ({ $change }): { $gt } aus { $n } Reads ({ $ref } × { $rb }, { $alt } × { $ab }), Qualität { $gq }", "{ $id } ({ $change }): { $gt } from { $n } reads ({ $ref } × { $rb }, { $alt } × { $ab }), quality { $gq }"),
     ("phase-reads", "Beide Stellen heterozygot: { $n } Fragmente decken beide Stellen ab und zeigen die Kombination { $dip } statt { $other } (Phasenqualität { $q })", "Both sites heterozygous: { $n } fragments cover both sites and show the combination { $dip } instead of { $other } (phase quality { $q })"),
     ("phase-both", "Beide Stellen heterozygot: { $n } Fragmente decken beide Stellen ab und zeigen die Kombination { $dip } statt { $other }; zusammen mit der Häufigkeit in der Bevölkerung reicht das für eine sichere Aussage (Phasenqualität { $q })", "Both sites heterozygous: { $n } fragments cover both sites and show the combination { $dip } instead of { $other }; together with the population frequency this is enough for a certain call (phase quality { $q })"),
@@ -215,8 +217,14 @@ pub fn build(prefix: &str) -> Result<Value, String> {
     let best = s(&ap["best"]);
     let q = u(&ap["quality"]);
     let mut findings = vec![json!({"id": "apoe",
-        "text": if called { tx("dip", json!({"dip": eps(&best), "q": q})) } else { tx("dip-u", json!({"dip": eps(&best), "q": q})) },
+        "text": if called { tx("dip", json!({"dip": eps(&best), "q": q})) } else { tx("dip-u", json!({"dip": eps(&best), "q": q, "need": crate::call::min_gq()})) },
         "certainty": {"level": if called { "certain" } else { "none" }}, "source": {"file": file, "path": "apoe"}})];
+    // the number of e4 alleles (absent in a result written with APOE_E4COUNT=0)
+    if let Some(e) = rep.get("e4").filter(|e| e.is_object()) {
+        let sure = e["count"].is_u64();
+        findings.push(json!({"id": "e4", "text": if sure { tx("e4", json!({"n": u(&e["best"]), "q": u(&e["quality"])})) } else { tx("e4-u", json!({"n": u(&e["best"]), "q": u(&e["quality"]), "need": crate::call::min_gq()})) },
+            "certainty": {"level": if sure { "certain" } else { "none" }}, "source": {"file": file, "path": "e4"}}));
+    }
     for (i, x) in sites.iter().enumerate() {
         let gt = s(&x["genotype"]);
         findings.push(json!({"id": s(&x["id"]), "text": tx("site", json!({"id": s(&x["id"]), "change": crate::db::SITES[i].change, "gt": if gt == "uncertain" { format!("{} ?", s(&x["best"])) } else { gt.clone() },

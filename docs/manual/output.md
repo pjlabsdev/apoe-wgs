@@ -11,7 +11,7 @@ per site `rsID` (genotype such as `T/C`, or `uncertain`), `rsID_best`, `rsID_gq`
 base). The last column `rare_variants` is `none` when all five rare variants are `not_found`;
 otherwise a comma list with `rsID:GENOTYPE` (for example `rs769455:C/T`) for each one found and
 `rsID:?` for each one that is `uncertain` or `not_covered`. With `APOE_RARE=0` the column is
-absent. The last two columns `mixture_quality` and `mixture_fraction` (`NA` without a tested position with a rarer allele below 35 %) are those of `mixture` in the JSON; with `APOE_MIXTURE=0` they are missing.
+absent. The last two columns `mixture_quality` and `mixture_fraction` (`NA` without a tested position with a rarer allele below 35 %) are those of `mixture` in the JSON; with `APOE_MIXTURE=0` they are missing. The last three columns `e4_count` (`0`, `1`, `2` or `uncertain`), `e4_best` and `e4_quality` are those of `e4` in the JSON; with `APOE_E4COUNT=0` they are missing.
 
 ## PREFIX.json (schema genome.apoe.v1)
 
@@ -22,6 +22,7 @@ absent. The last two columns `mixture_quality` and `mixture_fraction` (`NA` with
 | `fragments_seen`, `reads_seen` | fragments and reads read from the input |
 | `apoe` | `call`, `best`, `quality`, `alternative` (the other diplotype of a double heterozygote), `note_key` |
 | `sites` | per site `id`, `pos_grch38`, `ref_base`, `alt_base`, `genotype`, `best`, `pl` (Phred likelihoods of ref/ref, ref/alt, alt/alt), `gq`, `depth`, `ref_count`, `alt_count`, `other_count`, `mate_conflicts`, `low_quality`, `mean_qual`; for a heterozygous best genotype also `balance` (Phred of the allele balance, see [method](method.md)) and, in a mixed sample, `mixture_lr` |
+| `e4` | the number of ε4 alleles as a statement of its own: `count` (0, 1 or 2; `null` = uncertain), `best` (most likely number), `quality` (Phred of the probability that `best` is wrong), `probabilities` (of 0, 1 and 2 ε4 alleles), `note_key` (`certain`, `low_quality`, `site_not_one_genome`, `no_reads`); absent with `APOE_E4COUNT=0` (see [method](method.md)) |
 | `linked` | the variant linked to rs7412: `pos_grch38`, `ref_count`, `alt_count` (fragments with G and with T), `objection` (log10 of the factor on ε3/ε3 and, nearly the same, on every other diplotype without ε2; 0 = none); absent with `APOE_LINKED=0` or `APOE_MIXTURE=0` |
 | `mixture` | the mixture test over the known variants of the window: `quality` (Phred that the allele counts do not come from one diploid genome), `tested` (positions with at least 3 fragments of each allele), `fraction` (pooled share of the rarer allele, or null), `sites` (GRCh38 position, reference fragments, other fragments for every position with a second allele); absent with `APOE_MIXTURE=0` |
 | `rare_variants` | per rare variant `id`, `name` (as in the literature, numbering of the mature protein), `change` (HGVS on NM_000041.4), `pos_grch38`, `ref_base`, `alt_base`, `status`, `best` (most likely genotype), `gq`, `pl`, `depth`, `ref_count`, `alt_count`, `other_count`; absent with `APOE_RARE=0` |

@@ -442,6 +442,31 @@ pub struct Result {
     pub mixture: Option<Mixture>,
     /// the variant linked to rs7412 (None with APOE_LINKED=0, APOE_MIXTURE=0 or APOE_JOINT=0)
     pub linked: Option<Linked>,
+    /// the number of e4 alleles (None with APOE_E4COUNT=0 or APOE_JOINT=0)
+    pub e4: Option<E4Count>,
+}
+
+/// APOE_E4COUNT=0: the number of e4 alleles is not stated on its own (the output of the version
+/// before).
+pub fn e4count_on() -> bool {
+    joint_on() && std::env::var("APOE_E4COUNT").as_deref() != Ok("0")
+}
+
+/// The number of e4 alleles (0, 1 or 2) as a statement of its own: the diplotype posterior summed
+/// over the diplotypes with that many e4. It is often certain where the diplotype is not, because
+/// an open rs7412 (e3 or e2 as the second allele) does not change it. Measured on the thinned
+/// copies of the HPRC genomes (4 440 per depth, quality 30): certain and right at 5x 2 581 against
+/// 1 839 for the diplotype, at 3x 1 241 against 588, none wrong (validation/results/e4).
+#[derive(Serialize, Clone, Debug)]
+pub struct E4Count {
+    /// 0, 1 or 2; None = uncertain
+    pub count: Option<u8>,
+    pub best: u8,
+    /// Phred of the probability that `best` is wrong
+    pub quality: u32,
+    /// probability of 0, 1 and 2 e4 alleles
+    pub probabilities: [f64; 3],
+    pub note_key: &'static str,
 }
 
 /// outer ends of a pair with both mates on the window: (reverse, 5' end) of each mate, sorted
@@ -709,6 +734,7 @@ pub fn call(frags: &[crate::reads::Frag]) -> Result {
     let mut unbalanced = false;
     let mut mixed = false;
     let mut linked_out: Option<Linked> = None;
+    let mut e4: Option<E4Count> = None;
     if joint_on() {
         let linked = if crate::db::linked_on() { panel_counts(&kept, bq).iter().find(|x| x.0 == crate::db::LINKED).map(|x| (x.1, x.2)) } else { None };
         let post = joint(&used, linked);
@@ -723,6 +749,8 @@ pub fn call(frags: &[crate::reads::Frag]) -> Result {
         q = phred(1.0 - pbest);
         // genotype of each site: the diplotype posterior summed over the diplotypes with 0, 1, 2
         // alternative alleles there
+        // per site: a heterozygous genotype that does not look like one diploid genome
+        let mut not_one = [false; 2];
         for (k, sc) in sites.iter_mut().enumerate() {
             if sc.depth == 0 {
                 continue;
@@ -745,6 +773,7 @@ pub fn call(frags: &[crate::reads::Frag]) -> Result {
                 if bal >= min_gq() {
                     sc.genotype = "uncertain".into();
                     unbalanced = true;
+                    not_one[k] = true;
                 }
             }
             if gi == 1 {
@@ -754,9 +783,27 @@ pub fn call(frags: &[crate::reads::Frag]) -> Result {
                     if lr >= MIX_MIN_LR {
                         sc.genotype = "uncertain".into();
                         mixed = true;
+                        not_one[k] = true;
                     }
                 }
             }
+        }
+        if e4count_on() {
+            let mut m = [0f64; 3];
+            for &((x, y), p) in &post {
+                m[(x == 3) as usize + (y == 3) as usize] += p;
+            }
+            let bc = (0..3).max_by(|&i, &j| m[i].total_cmp(&m[j]).then(j.cmp(&i))).unwrap();
+            let eq = phred(1.0 - m[bc]);
+            // e4 is C at rs429358: what makes that site uncertain (no reads, unequal alleles, a
+            // second genome) makes the count uncertain. The same findings at rs7412 do so only
+            // when rs429358 shows C: then rs7412 decides between e4 and e1 on that chromosome
+            // (measured: a mixed e3/e4 sample with T of the other genome at rs7412 was a certain
+            // count of 0 as e1/e3 without this); with T/T at rs429358 they do not touch the count
+            let s0 = &sites[0];
+            let flagged = not_one[0] || (not_one[1] && s0.best_alt > 0);
+            let note = if s0.depth == 0 { "no_reads" } else if flagged { "site_not_one_genome" } else if eq < min_gq() { "low_quality" } else { "certain" };
+            e4 = Some(E4Count { count: if note == "certain" { Some(bc as u8) } else { None }, best: bc as u8, quality: eq, probabilities: m.map(|v| (v * 1e6).round() / 1e6), note_key: note });
         }
         let (n1, n2) = (sites[0].best_alt, sites[1].best_alt);
         ph.read_lod = None;
@@ -831,6 +878,7 @@ pub fn call(frags: &[crate::reads::Frag]) -> Result {
         rare,
         mixture,
         linked: linked_out,
+        e4,
     }
 }
 
@@ -1028,6 +1076,39 @@ mod tests {
         let r = call(&many(&[(Some(b'T'), None, 5), (None, Some(b'C'), 5)]));
         assert_eq!(r.diplotype.best, "e3/e3");
         assert!(r.diplotype.quality < r.sites[0].gq.min(r.sites[1].gq), "{} {:?}", r.diplotype.quality, (r.sites[0].gq, r.sites[1].gq));
+    }
+
+    /// the number of e4 alleles is certain where only rs7412 is open, and uncertain where
+    /// rs429358 is open or does not look like one genome
+    #[test]
+    fn e4_count_of_its_own() {
+        // rs7412 with 2 fragments: e3/e3 or e2/e3, but no e4 either way
+        let r = call(&many(&[(Some(b'T'), None, 15), (None, Some(b'C'), 2)]));
+        let e = r.e4.unwrap();
+        assert_eq!((r.diplotype.call.as_str(), e.count, e.note_key), ("uncertain", Some(0), "certain"));
+        let r = call(&many(&[(Some(b'T'), None, 8), (Some(b'C'), None, 7), (None, Some(b'C'), 2)]));
+        assert_eq!((r.diplotype.call.as_str(), r.e4.as_ref().unwrap().count), ("uncertain", Some(1)));
+        let r = call(&many(&[(Some(b'C'), None, 15), (None, Some(b'C'), 15)]));
+        assert_eq!((r.diplotype.call.as_str(), r.e4.as_ref().unwrap().count), ("e4/e4", Some(2)));
+        // rs429358 with 2 fragments: the count is open
+        let r = call(&many(&[(Some(b'T'), None, 2), (None, Some(b'C'), 15)]));
+        let e = r.e4.unwrap();
+        assert_eq!((e.count, e.best, e.note_key), (None, 0, "low_quality"));
+        // 4 of 40 at rs429358 is not a heterozygous site of one genome
+        let r = call(&many(&[(Some(b'T'), Some(b'C'), 36), (Some(b'C'), Some(b'C'), 4)]));
+        let e = r.e4.unwrap();
+        assert_eq!((e.count, e.note_key), (None, "site_not_one_genome"));
+        // rs7412 does not look like one genome: open with C at rs429358 (e4 or e1), not with T/T
+        let r = call(&many(&[(Some(b'T'), None, 18), (Some(b'C'), None, 18), (None, Some(b'C'), 42), (None, Some(b'T'), 6)]));
+        assert_eq!((r.diplotype.note_key, r.e4.as_ref().unwrap().count, r.e4.as_ref().unwrap().note_key), ("allele_imbalance", None, "site_not_one_genome"));
+        let r = call(&many(&[(Some(b'T'), None, 36), (None, Some(b'C'), 42), (None, Some(b'T'), 6)]));
+        assert_eq!((r.diplotype.note_key, r.e4.as_ref().unwrap().count), ("allele_imbalance", Some(0)));
+        // no read at rs429358
+        let r = call(&many(&[(None, Some(b'C'), 15)]));
+        assert_eq!(r.e4.unwrap().note_key, "no_reads");
+        // the three probabilities sum to 1
+        let r = call(&many(&[(Some(b'T'), None, 3), (Some(b'C'), None, 2), (None, Some(b'C'), 4)]));
+        assert!((r.e4.unwrap().probabilities.iter().sum::<f64>() - 1.0).abs() < 1e-5);
     }
 
     #[test]

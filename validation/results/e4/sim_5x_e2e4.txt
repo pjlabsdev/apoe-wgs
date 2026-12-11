@@ -1,0 +1,28 @@
+# apoe-wgs-validate e4 sim_phase.tsv sim_e2e4.txt 5x_e2e4.apoe.jsonl.gz 5x_e2e4.bcftools.tsv.gz
+apoe-wgs diplotype	n 140	right 89	wrong 0	uncertain 51
+apoe-wgs e4_count	n 140	right 92	wrong 0	uncertain 48
+bcftools e4_count	n 140	right 117	wrong 23	uncertain 0
+e4_count certain where the diplotype is uncertain	3
+wrong	bcftools	HG00099_e2e4	truth e2/e4	e4 count 2
+wrong	bcftools	HG00140_e2e4	truth e2/e4	e4 count 2
+wrong	bcftools	HG00558_e2e4	truth e2/e4	e4 count 2
+wrong	bcftools	HG00658_e2e4	truth e2/e4	e4 count 0
+wrong	bcftools	HG00735_e2e4	truth e2/e4	e4 count 0
+wrong	bcftools	HG01074_e2e4	truth e2/e4	e4 count 0
+wrong	bcftools	HG01496_e2e4	truth e2/e4	e4 count 0
+wrong	bcftools	HG01969_e2e4	truth e2/e4	e4 count 0
+wrong	bcftools	HG01978_e2e4	truth e2/e4	e4 count 0
+wrong	bcftools	HG02080_e2e4	truth e2/e4	e4 count 0
+wrong	bcftools	HG02148_e2e4	truth e2/e4	e4 count 0
+wrong	bcftools	HG02523_e2e4	truth e2/e4	e4 count 0
+wrong	bcftools	HG02698_e2e4	truth e2/e4	e4 count 0
+wrong	bcftools	HG02735_e2e4	truth e2/e4	e4 count 0
+wrong	bcftools	HG03225_e2e4	truth e2/e4	e4 count 0
+wrong	bcftools	HG03710_e2e4	truth e2/e4	e4 count 0
+wrong	bcftools	HG03816_e2e4	truth e2/e4	e4 count 2
+wrong	bcftools	HG04228_e2e4	truth e2/e4	e4 count 0
+wrong	bcftools	NA18508_e2e4	truth e2/e4	e4 count 2
+wrong	bcftools	NA18976_e2e4	truth e2/e4	e4 count 0
+wrong	bcftools	NA19909_e2e4	truth e2/e4	e4 count 2
+wrong	bcftools	NA20806_e2e4	truth e2/e4	e4 count 0
+wrong	bcftools	NA20870_e2e4	truth e2/e4	e4 count 0

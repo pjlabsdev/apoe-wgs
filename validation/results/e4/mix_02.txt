@@ -1,0 +1,5 @@
+# apoe-wgs-validate e4 hprc.tsv hprc.txt 02.apoe.jsonl.gz 02.bcftools.tsv.gz
+apoe-wgs diplotype	n 222	right 221	wrong 0	uncertain 1
+apoe-wgs e4_count	n 222	right 222	wrong 0	uncertain 0
+bcftools e4_count	n 222	right 222	wrong 0	uncertain 0
+e4_count certain where the diplotype is uncertain	1
