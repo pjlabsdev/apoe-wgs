@@ -43,6 +43,35 @@ Not released yet. What is new is in the section "Unreleased" of [CHANGELOG.md](C
   without JavaScript), the report part `PREFIX.report.json` for Genome, and a run log with every
   decision and stable error codes. MCP server: `apoe-wgs mcp`.
 
+## Quickstart
+
+Not released yet, so for now from source (Rust 1.85 or newer, nothing else):
+
+```bash
+git clone https://github.com/pjlabsdev/apoe-wgs && cd apoe-wgs
+cargo build --release
+./target/release/apoe-wgs sample.cram out/sample 8     # GRCh38 or GRCh37, no reference needed
+open out/sample.html                                   # Linux: xdg-open
+```
+
+## Why this is different
+
+- **It never guessed wrong in the tests:** all 802 certain diplotype calls of the six validation
+  sets are right. In 17 760 thinned copies of the HPRC genomes (15x down to 3x) no certain call
+  is wrong, while bcftools is wrong 4, 28, 219 and 508 times at 15x, 10x, 5x and 3x. Where the
+  reads are too few, apoe-wgs says uncertain.
+- **Phase from the reads:** when both sites are heterozygous, fragments over both decide between
+  ε2/ε4 and ε1/ε3; bcftools does not phase.
+- **The number of ε4 alleles on its own**, with its own quality: certain more often than the whole
+  diplotype at low depth, and never wrong when certain.
+- **Checks what a genotype call usually ignores:** five rare variants that change an ε allele
+  (Christchurch, Jacksonville and three more), a linked variant that objects to a missed ε2, and
+  a second genome mixed into the sample.
+- **One program, nothing else to install:** Rust, the APOE window of GRCh38 and GRCh37 built in;
+  macOS, Linux and Windows; FASTQ, BAM and CRAM; MCP server for agents (`apoe-wgs mcp`).
+
+All numbers come from `validation/results` and are explained in the tables below.
+
 ## Validation
 
 Truth: haplotype-resolved assemblies, independent of any read-based caller: HPRC release 2
