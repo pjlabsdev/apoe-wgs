@@ -1,0 +1,439 @@
+//! paper: the software report as PDF, typeset with Typst inside the program, from the files under
+//! validation/results, so that the text cannot drift from the data.
+//!
+//!     cargo build --release --features paper
+//!     apoe-wgs-validate paper [--version V] [--date D] [--doi DOI] [--typ OUT.typ] [--html OUT.html] [--final] > docs/paper/apoe-wgs-report.pdf
+//!
+//! The text lives in report/main.typ; «key» marks a value computed here. The figures are SVG drawn
+//! here; figure 1 is drawn from the same schema data as docs/ablauf.html (English labels).
+//! The run time is taken from validation/results/timing.tsv; without it the text says so, and
+//! `--final` refuses to build.
+use serde_json::Value;
+use std::collections::HashMap;
+
+const INK: &str = "#141413";
+const SUB: &str = "#56544C";
+const LINE: &str = "#D8D5CC";
+const GOLD: &str = "#a88600";
+const GREY: &str = "#9A978E";
+const FONT: &str = "'IBM Plex Mono', monospace";
+
+const MAIN: &str = include_str!("report/main.typ");
+const ABLAUF: &str = include_str!("../../../docs/ablauf.html");
+
+const TITLE: &str = "apoe-wgs: APOE genotype and diplotype from whole-genome sequencing, certain or marked as uncertain";
+
+const REFS: [(&str, &str); 9] = [
+    ("farrer", "Farrer LA, Cupples LA, Haines JL, et al. Effects of age, sex, and ethnicity on the association between apolipoprotein E genotype and Alzheimer disease. A meta-analysis. JAMA. 1997;278(16):1349–1356."),
+    ("mahley", "Mahley RW. Apolipoprotein E: from cardiovascular disease to neurodegenerative disorders. J Mol Med. 2016;94(7):739–746."),
+    ("belloy", "Belloy ME, Andrews SJ, Le Guen Y, et al. APOE genotype and Alzheimer disease risk across age, sex, and population ancestry. JAMA Neurol. 2023;80(12):1284–1294."),
+    ("bcftools", "Danecek P, Bonfield JK, Liddle J, et al. Twelve years of SAMtools and BCFtools. GigaScience. 2021;10(2):giab008."),
+    ("hprc", "Liao WW, Asri M, Ebler J, et al. A draft human pangenome reference. Nature. 2023;617:312–324."),
+    ("hgsvc", "Logsdon GA, Ebert P, Audano PA, et al. Complex genetic variation in nearly complete human genomes. Nature. 2025;644:430–441."),
+    ("kgp", "Byrska-Bishop M, Evani US, Zhao X, et al. High-coverage whole-genome sequencing of the expanded 1000 Genomes Project cohort including 602 trios. Cell. 2022;185(18):3426–3440."),
+    ("gotoh", "Gotoh O. An improved algorithm for matching biological sequences. J Mol Biol. 1982;162(3):705–708."),
+    ("lpawgs", "Jungwirth P. lpa-wgs: KIV-2 copy number and Lp(a) variants of LPA from whole-genome sequencing. PJ Labs software report. 2026. doi:10.5281/zenodo.24794403."),
+];
+
+fn read(p: &str) -> String {
+    std::fs::read_to_string(p).unwrap_or_else(|e| panic!("{p}: {e}"))
+}
+
+fn esc(s: &str) -> String {
+    s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
+}
+
+fn text(x: f64, y: f64, s: &str, size: f64, anchor: &str, fill: &str, weight: u32) -> String {
+    format!(r#"<text x="{x:.1}" y="{y:.1}" text-anchor="{anchor}" fill="{fill}" style="font-family:{FONT};font-size:{size}px;font-weight:{weight};">{}</text>"#, esc(&s.replace('ε', "e")))
+}
+
+fn rect(x: f64, y: f64, w: f64, h: f64, fill: &str) -> String {
+    format!(r#"<rect x="{x:.1}" y="{y:.1}" width="{:.1}" height="{h:.1}" fill="{fill}"/>"#, w.max(0.0))
+}
+
+fn line(x1: f64, y1: f64, x2: f64, y2: f64, stroke: &str, w: f64) -> String {
+    format!(r#"<line x1="{x1:.1}" y1="{y1:.1}" x2="{x2:.1}" y2="{y2:.1}" stroke="{stroke}" stroke-width="{w}"/>"#)
+}
+
+fn svg(w: f64, h: f64, body: &[String]) -> String {
+    format!(r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="100%" role="img">{}</svg>"#, body.concat())
+}
+
+/// one result file of `apoe-wgs-validate eval`: "tool<TAB>key value<TAB>..." lines
+struct Res(HashMap<String, HashMap<String, u64>>);
+
+impl Res {
+    fn load(path: &str) -> Res {
+        let mut m = HashMap::new();
+        for l in read(path).lines() {
+            let c: Vec<&str> = l.split('\t').collect();
+            let key = match c[0] {
+                "apoe-wgs" | "bcftools" => c[0].to_string(),
+                "site" => format!("{} {}", c[1], c[2]),
+                _ => continue,
+            };
+            let from = if c[0] == "site" { 3 } else { 1 };
+            let kv = c[from..].iter().filter_map(|x| x.rsplit_once(' ')).map(|(k, v)| (k.to_string(), v.parse().unwrap())).collect();
+            m.insert(key, kv);
+        }
+        Res(m)
+    }
+    fn g(&self, tool: &str, k: &str) -> u64 {
+        *self.0.get(tool).and_then(|m| m.get(k)).unwrap_or_else(|| panic!("no {tool} {k}"))
+    }
+}
+
+/// figure 1: the function figure, from the schema data of docs/ablauf.html, English labels
+fn fig_schema() -> String {
+    let a = ABLAUF.find("id=\"schema-data\">").unwrap() + "id=\"schema-data\">".len();
+    let b = a + ABLAUF[a..].find("</script>").unwrap();
+    let d: Value = serde_json::from_str(&ABLAUF[a..b]).unwrap();
+    let mut o = vec![format!(r#"<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="{INK}"/></marker></defs>"#)];
+    for l in d["lanes"].as_array().unwrap() {
+        let y = l["y"].as_f64().unwrap();
+        o.push(text(20.0, y, l["label_en"].as_str().unwrap(), 15.0, "start", GOLD, 500));
+        o.push(line(20.0, y + 8.0, 1240.0, y + 8.0, LINE, 1.0));
+    }
+    let mut boxes: HashMap<String, (f64, f64, f64, f64)> = HashMap::new();
+    for bx in d["boxes"].as_array().unwrap() {
+        let f = |k: &str| bx[k].as_f64().unwrap();
+        let (x, y, w, h) = (f("x"), f("y"), f("w"), f("h"));
+        boxes.insert(bx["id"].as_str().unwrap().into(), (x, y, w, h));
+        let kind = bx["kind"].as_str().unwrap();
+        let gold = kind == "data" || kind == "core";
+        let dash = if kind == "out" { r#" stroke-dasharray="4 3""# } else { "" };
+        o.push(format!(r#"<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="5" fill="none" stroke="{}" stroke-width="{}"{dash}/>"#, if gold { GOLD } else { INK }, if gold { 2.0 } else { 1.2 }));
+        o.push(text(x + 8.0, y + 22.0, bx["title_en"].as_str().unwrap(), 15.0, "start", INK, 500));
+        for (i, l) in bx["lines_en"].as_array().unwrap().iter().enumerate() {
+            o.push(text(x + 8.0, y + 40.0 + i as f64 * 19.0, l.as_str().unwrap(), 15.0, "start", SUB, 400));
+        }
+    }
+    // the same routing as the drawing script and tests/ablauf.rs
+    for ar in d["arrows"].as_array().unwrap() {
+        let (ax, ay, aw, ah) = boxes[ar["from"].as_str().unwrap()];
+        let (cx, cy, cw, ch) = boxes[ar["to"].as_str().unwrap()];
+        let (x1, y1, x2, y2) = if ar["route"] == "h" {
+            let y = (ay.max(cy) + (ay + ah).min(cy + ch)) / 2.0;
+            if cx >= ax + aw { (ax + aw, y, cx, y) } else { (ax, y, cx + cw, y) }
+        } else {
+            let x = (ax.max(cx) + (ax + aw).min(cx + cw)) / 2.0;
+            if cy >= ay + ah { (x, ay + ah, x, cy) } else { (x, ay, x, cy + ch) }
+        };
+        o.push(format!(r#"<line x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}" stroke="{INK}" stroke-width="1.2" marker-end="url(#ar)"/>"#));
+    }
+    let h = boxes.values().map(|b| b.1 + b.3).fold(0.0, f64::max) + 16.0;
+    svg(1260.0, h, &o)
+}
+
+/// figure 2: diplotype calls by sequencing depth, apoe-wgs and bcftools on the same reads:
+/// right, uncertain and wrong as stacked bars over the 222 HPRC genomes
+fn fig_calls(rows: &[(String, [[u64; 3]; 2])], n: u64) -> String {
+    let (w, top, rh, x0, pw) = (530.0, 30.0, 50.0, 70.0, 460.0);
+    let yb = top + rh * rows.len() as f64;
+    let h = yb + 66.0;
+    let x = |v: f64| x0 + v / n as f64 * pw;
+    let mut o = vec![];
+    // x axis: line, ticks at 0, 50, ... and n, title with unit
+    o.push(line(x0, yb, x0 + pw, yb, INK, 0.8));
+    let mut t = 0u64;
+    while t <= n {
+        o.push(line(x(t as f64), yb, x(t as f64), yb + 4.0, INK, 0.8));
+        o.push(text(x(t as f64), yb + 16.0, &t.to_string(), 11.0, "middle", SUB, 400));
+        t += 50;
+    }
+    o.push(text(x0 + pw / 2.0, yb + 32.0, &format!("genomes (n = {n} at every depth)"), 11.0, "middle", SUB, 400));
+    for (i, (lab, tools)) in rows.iter().enumerate() {
+        let y = top + rh * i as f64;
+        o.push(text(x0 - 10.0, y + 20.0, lab, 12.0, "end", INK, 500));
+        for (k, (name, c)) in [("apoe-wgs", GOLD), ("bcftools", GREY)].iter().enumerate() {
+            let [r, u, wr] = tools[k];
+            let yy = y + 2.0 + k as f64 * 20.0;
+            o.push(rect(x0, yy, x(r as f64) - x0, 14.0, c));
+            // uncertain: white with outline, wrong: black
+            if u > 0 {
+                o.push(format!(r##"<rect x="{:.1}" y="{yy:.1}" width="{:.1}" height="14" fill="#FFFFFF" stroke="{c}" stroke-width="1"/>"##, x(r as f64), x((r + u) as f64) - x(r as f64)));
+            }
+            if wr > 0 {
+                o.push(rect(x((r + u) as f64), yy, (x((r + u + wr) as f64) - x((r + u) as f64)).max(1.5), 14.0, INK));
+            }
+            o.push(text(x0 + pw + 8.0, yy + 11.5, &format!("{name}: {r} right, {u} uncertain, {wr} wrong"), 11.0, "start", SUB, 400));
+        }
+    }
+    let ly = h - 8.0;
+    o.push(rect(x0, ly - 9.0, 10.0, 9.0, GOLD));
+    o.push(text(x0 + 14.0, ly, "apoe-wgs right", 11.0, "start", INK, 400));
+    o.push(rect(x0 + 150.0, ly - 9.0, 10.0, 9.0, GREY));
+    o.push(text(x0 + 164.0, ly, "bcftools right", 11.0, "start", INK, 400));
+    o.push(format!(r##"<rect x="{:.1}" y="{:.1}" width="10" height="9" fill="#FFFFFF" stroke="{SUB}" stroke-width="1"/>"##, x0 + 300.0, ly - 9.0));
+    o.push(text(x0 + 314.0, ly, "uncertain", 11.0, "start", INK, 400));
+    o.push(rect(x0 + 410.0, ly - 9.0, 10.0, 9.0, INK));
+    o.push(text(x0 + 424.0, ly, "wrong", 11.0, "start", INK, 400));
+    svg(w + 310.0, h, &o)
+}
+
+/// quartiles by linear interpolation, whiskers (Tukey): [low whisker, q1, median, q3, high whisker]
+fn tukey(v: &[f64]) -> [f64; 5] {
+    let q = |p: f64| {
+        let r = p * (v.len() - 1) as f64;
+        let (i, f) = (r.floor() as usize, r - r.floor());
+        if i + 1 < v.len() { v[i] + f * (v[i + 1] - v[i]) } else { v[i] }
+    };
+    let (q1, md, q3) = (q(0.25), q(0.5), q(0.75));
+    let iqr = q3 - q1;
+    let lo = v.iter().cloned().find(|x| *x >= q1 - 1.5 * iqr).unwrap();
+    let hi = v.iter().rev().cloned().find(|x| *x <= q3 + 1.5 * iqr).unwrap();
+    [lo, q1, md, q3, hi]
+}
+
+/// figure 3: reads at each site per genome by sequencing depth (box plots after Tukey)
+fn fig_depth(rows: &[(String, [Vec<f64>; 2])]) -> String {
+    let (w, top, rh, x0, pw) = (760.0, 24.0, 44.0, 70.0, 600.0);
+    let yb = top + rh * rows.len() as f64;
+    let h = yb + 60.0;
+    let hi = rows.iter().flat_map(|r| r.1.iter().flatten()).cloned().fold(0.0, f64::max);
+    let max = ((hi / 20.0).ceil() * 20.0).max(20.0);
+    let x = |v: f64| x0 + v / max * pw;
+    let mut o = vec![];
+    o.push(line(x0, yb, x0 + pw, yb, INK, 0.8));
+    let mut t = 0.0;
+    while t <= max + 1e-9 {
+        o.push(line(x(t), top - 4.0, x(t), yb, LINE, 0.5));
+        o.push(line(x(t), yb, x(t), yb + 4.0, INK, 0.8));
+        o.push(text(x(t), yb + 16.0, &format!("{t:.0}"), 11.0, "middle", SUB, 400));
+        t += 20.0;
+    }
+    o.push(text(x0 + pw / 2.0, yb + 32.0, "reads at the site (fragments with a base of quality 13 or more)", 11.0, "middle", SUB, 400));
+    for (i, (lab, sites)) in rows.iter().enumerate() {
+        let y = top + rh * i as f64;
+        o.push(text(x0 - 10.0, y + 16.0, lab, 11.0, "end", INK, 500));
+        o.push(text(x0 - 10.0, y + 30.0, &format!("n = {}", sites[0].len()), 10.0, "end", SUB, 400));
+        for (k, s) in sites.iter().enumerate() {
+            let mut v = s.clone();
+            v.sort_by(|a, b| a.total_cmp(b));
+            let [lo, q1, md, q3, hi] = tukey(&v);
+            let cy = y + 10.0 + k as f64 * 18.0;
+            // rs429358 filled, rs7412 open: both are apoe-wgs, so both gold (grey stands for the comparison tool)
+            let (c, fo) = if k == 0 { (GOLD, 0.35) } else { (GOLD, 0.0) };
+            o.push(line(x(lo), cy, x(q1), cy, c, 1.2));
+            o.push(line(x(q3), cy, x(hi), cy, c, 1.2));
+            o.push(line(x(lo), cy - 4.0, x(lo), cy + 4.0, c, 1.2));
+            o.push(line(x(hi), cy - 4.0, x(hi), cy + 4.0, c, 1.2));
+            o.push(format!(r#"<rect x="{:.1}" y="{:.1}" width="{:.1}" height="12" fill="{c}" fill-opacity="{fo}" stroke="{c}" stroke-width="1.2"/>"#, x(q1), cy - 6.0, (x(q3) - x(q1)).max(1.0)));
+            o.push(line(x(md), cy - 6.0, x(md), cy + 6.0, INK, 1.8));
+            for p in v.iter().filter(|p| **p < lo || **p > hi) {
+                o.push(format!(r#"<circle cx="{:.1}" cy="{cy:.1}" r="1.8" fill="{c}" fill-opacity="0.8"/>"#, x(*p)));
+            }
+        }
+    }
+    let ly = h - 6.0;
+    o.push(format!(r#"<rect x="{:.1}" y="{:.1}" width="10" height="9" fill="{GOLD}" fill-opacity="0.35" stroke="{GOLD}" stroke-width="1.2"/>"#, x0, ly - 9.0));
+    o.push(text(x0 + 14.0, ly, "rs429358", 10.5, "start", INK, 400));
+    o.push(format!(r##"<rect x="{:.1}" y="{:.1}" width="10" height="9" fill="#FFFFFF" stroke="{GOLD}" stroke-width="1.2"/>"##, x0 + 110.0, ly - 9.0));
+    o.push(text(x0 + 124.0, ly, "rs7412", 10.5, "start", INK, 400));
+    o.push(text(x0 + 210.0, ly, "box 25-75 %, line median, whiskers within 1.5 x box, dots beyond", 10.5, "start", SUB, 400));
+    svg(w + 20.0, h, &o)
+}
+
+fn cell(s: &str) -> String {
+    format!("[{}]", s.replace('[', "\\[").replace(']', "\\]"))
+}
+
+/// table 1: diplotypes per set, both tools
+fn table(sets: &[(&str, &str, &Res)]) -> String {
+    let mut c: Vec<String> = ["Set", "Genomes", "apoe-wgs right", "wrong", "uncertain", "bcftools right", "wrong"].iter().map(|s| format!("[*{s}*]")).collect();
+    for (name, _, r) in sets {
+        c.push(cell(name));
+        for (t, k) in [("apoe-wgs", "n"), ("apoe-wgs", "right"), ("apoe-wgs", "wrong"), ("apoe-wgs", "uncertain"), ("bcftools", "right"), ("bcftools", "wrong")] {
+            c.push(cell(&r.g(t, k).to_string()));
+        }
+    }
+    format!("table(columns: 7, align: (left, right, right, right, right, right, right), {})", c.join(", "))
+}
+
+/// [@a, @b] -> [1, 2] in order of first citation; the numbered list replaces «refs»
+fn cite(page: &str) -> String {
+    let mut order: Vec<String> = vec![];
+    let mut out = String::new();
+    let mut rest = page;
+    while let Some(i) = rest.find("[@") {
+        let j = rest[i..].find(']').expect("unclosed citation") + i;
+        out.push_str(&rest[..i]);
+        let nums: Vec<String> = rest[i + 1..j]
+            .split(',')
+            .map(|k| {
+                let k = k.trim().trim_start_matches('@').to_string();
+                assert!(REFS.iter().any(|r| r.0 == k), "unknown reference {k}");
+                if !order.contains(&k) {
+                    order.push(k.clone());
+                }
+                (order.iter().position(|x| *x == k).unwrap() + 1).to_string()
+            })
+            .collect();
+        out.push_str(&format!("[{}]", nums.join(", ")));
+        rest = &rest[j + 1..];
+    }
+    out.push_str(rest);
+    for r in REFS {
+        assert!(order.iter().any(|k| k == r.0), "reference {} is never cited", r.0);
+    }
+    let list: Vec<String> = order.iter().map(|k| format!("+ {}", REFS.iter().find(|r| r.0 == k).unwrap().1.replace('*', "\\*"))).collect();
+    out.replace("«refs»", &format!("#set text(size: 7.4pt)\n#set enum(numbering: \"1.\")\n{}", list.join("\n")))
+}
+
+fn fill(tpl: &str, v: &HashMap<String, String>) -> String {
+    let mut out = String::new();
+    let mut rest = tpl;
+    while let Some(i) = rest.find('«') {
+        out.push_str(&rest[..i]);
+        let j = rest[i..].find('»').expect("unclosed «") + i;
+        let k = &rest[i + '«'.len_utf8()..j];
+        if k == "refs" {
+            out.push_str("«refs»");
+        } else {
+            out.push_str(v.get(k).unwrap_or_else(|| panic!("no value for «{k}»")));
+        }
+        rest = &rest[j + '»'.len_utf8()..];
+    }
+    out.push_str(rest);
+    out
+}
+
+/// per-sample points of `apoe-wgs-validate eval`: reads at rs429358 and rs7412
+fn site_depths(paths: &[String]) -> [Vec<f64>; 2] {
+    let mut v = [vec![], vec![]];
+    for p in paths {
+        for l in read(p).lines().skip(1) {
+            let c: Vec<&str> = l.split('\t').collect();
+            v[0].push(c[5].parse().unwrap());
+            v[1].push(c[6].parse().unwrap());
+        }
+    }
+    v
+}
+
+pub fn main(a: &[&str]) {
+    let (mut version, mut date, mut doi, mut typ, mut html, mut fin) = (env!("CARGO_PKG_VERSION").to_string(), "December 2026".to_string(), String::new(), None, None, false);
+    let mut i = 0;
+    while i < a.len() {
+        if a[i] == "--final" {
+            fin = true;
+            i += 1;
+            continue;
+        }
+        let v = a.get(i + 1).map(|s| s.to_string()).unwrap_or_else(|| panic!("{} needs a value", a[i]));
+        match a[i] {
+            "--version" => version = v,
+            "--date" => date = v,
+            "--doi" => doi = v,
+            "--typ" => typ = Some(v),
+            "--html" => html = Some(v),
+            o => panic!("unknown option {o}"),
+        }
+        i += 2;
+    }
+    assert!(!fin || !doi.is_empty(), "--final needs --doi");
+    let res = std::env::var("APOE_RESULTS").unwrap_or_else(|_| format!("{}/validation/results", env!("CARGO_MANIFEST_DIR")));
+    let load = |f: &str| Res::load(&format!("{res}/{f}.txt"));
+    let (dev, chk, uns, d15, d10, d5) = (load("dev"), load("check"), load("unseen-frozen-1"), load("depth15"), load("depth10"), load("depth5"));
+    let mut v: HashMap<String, String> = HashMap::new();
+    let mut put = |k: &str, s: String| {
+        v.insert(k.into(), s);
+    };
+    put("title", TITLE.into());
+    put("version", version.clone());
+    put("date", date);
+    put("doi", if doi.is_empty() { "assigned at the first release".into() } else { doi.clone() });
+    for (p, r) in [("dev", &dev), ("chk", &chk), ("uns", &uns), ("x15", &d15), ("x10", &d10), ("x5", &d5)] {
+        for k in ["n", "right", "wrong", "uncertain", "uncertain_best_right", "double_het", "double_het_right", "phase_from_reads"] {
+            put(&format!("{p}_{k}"), r.g("apoe-wgs", k).to_string());
+        }
+        for k in ["right", "wrong"] {
+            put(&format!("{p}_b_{k}"), r.g("bcftools", k).to_string());
+        }
+    }
+    let certain: u64 = [&dev, &chk, &uns, &d15, &d10, &d5].iter().map(|r| r.g("apoe-wgs", "right") + r.g("apoe-wgs", "wrong")).sum();
+    let wrong: u64 = [&dev, &chk, &uns, &d15, &d10, &d5].iter().map(|r| r.g("apoe-wgs", "wrong")).sum();
+    assert_eq!(wrong, 0, "the text says that no certain call was wrong");
+    put("certain", certain.to_string());
+    let bwrong: u64 = [&d15, &d10, &d5].iter().map(|r| r.g("bcftools", "wrong")).sum();
+    put("b_wrong_low", bwrong.to_string());
+    put("hprc_n", (dev.g("apoe-wgs", "n") + chk.g("apoe-wgs", "n")).to_string());
+    put("dh_30", (dev.g("apoe-wgs", "double_het") + chk.g("apoe-wgs", "double_het")).to_string());
+    put("dh_30_reads", (dev.g("apoe-wgs", "phase_from_reads") + chk.g("apoe-wgs", "phase_from_reads")).to_string());
+    // run time: validation/results/timing.tsv (tool, input, wall_s, cpu_s, max_rss_mb, note)
+    let tp = format!("{res}/timing.tsv");
+    let timing = if std::path::Path::new(&tp).exists() {
+        let rows: Vec<Vec<String>> = read(&tp).lines().skip(1).map(|l| l.split('\t').map(|s| s.to_string()).collect()).collect();
+        let mut s = String::from("On a MacBook Air (Apple M5, 16 GB, 4 threads, nothing else running; `validation/results/timing.tsv`), ");
+        let parts: Vec<String> = rows.iter().map(|r| format!("{} on {} took {} s wall time ({} s CPU, {} MB)", r[0], r[1], r[2], r[3], r[4])).collect();
+        s += &parts.join("; ");
+        s += ".";
+        s
+    } else {
+        assert!(!fin, "--final needs validation/results/timing.tsv");
+        "The run time on a whole 30× genome is measured on the reference computer before the release; it is not part of this draft.".to_string()
+    };
+    put("timing_par", timing);
+    let rows = [("Development (30×)", "dev", &dev), ("Check (30×)", "check", &chk), ("Unseen (30×)", "unseen", &uns), ("15×", "depth15", &d15), ("10×", "depth10", &d10), ("5×", "depth5", &d5)];
+    put("table", table(&rows.iter().map(|(a, b, c)| (*a, *b, *c)).collect::<Vec<_>>()));
+    let src = cite(&fill(MAIN, &v));
+    if let Some(p) = typ {
+        std::fs::write(&p, &src).expect("write .typ");
+    }
+    let n = dev.g("apoe-wgs", "n") + chk.g("apoe-wgs", "n");
+    let both = |r: &Res| [[r.g("apoe-wgs", "right"), r.g("apoe-wgs", "uncertain"), r.g("apoe-wgs", "wrong")], [r.g("bcftools", "right"), r.g("bcftools", "n") - r.g("bcftools", "right") - r.g("bcftools", "wrong"), r.g("bcftools", "wrong")]];
+    let sum = |a: [[u64; 3]; 2], b: [[u64; 3]; 2]| {
+        let mut c = a;
+        for t in 0..2 {
+            for k in 0..3 {
+                c[t][k] += b[t][k];
+            }
+        }
+        c
+    };
+    let calls = vec![("30×".to_string(), sum(both(&dev), both(&chk))), ("15×".into(), both(&d15)), ("10×".into(), both(&d10)), ("5×".into(), both(&d5))];
+    let pts = |a: &str, b: &str| vec![format!("{res}/{a}"), format!("{res}/{b}")];
+    let depths = vec![
+        ("30×".to_string(), site_depths(&pts("dev_points.tsv", "check_points.tsv"))),
+        ("15×".into(), site_depths(&pts("depth/15x_dev_points.tsv", "depth/15x_check_points.tsv"))),
+        ("10×".into(), site_depths(&pts("depth/10x_dev_points.tsv", "depth/10x_check_points.tsv"))),
+        ("5×".into(), site_depths(&pts("depth/5x_dev_points.tsv", "depth/5x_check_points.tsv"))),
+    ];
+    let figs = vec![
+        ("fig1.svg".to_string(), fig_schema().into_bytes()),
+        ("fig2.svg".to_string(), fig_calls(&calls, n).into_bytes()),
+        ("fig3.svg".to_string(), fig_depth(&depths).into_bytes()),
+    ];
+    let (pdf, pages) = pdf_bytes(&src, &figs);
+    if let Some(p) = html {
+        std::fs::write(&p, html_page(TITLE, &version, &pages)).expect("write .html");
+    }
+    use std::io::Write;
+    std::io::stdout().write_all(&pdf).unwrap();
+}
+
+#[cfg(feature = "paper")]
+fn pdf_bytes(src: &str, figs: &[(String, Vec<u8>)]) -> (Vec<u8>, Vec<String>) {
+    crate::typ::pdf(src, figs, (2026, 12, 11))
+}
+
+/// the HTML version: the same pages as the PDF, one SVG per page, so that both show the same text
+fn html_page(title: &str, version: &str, pages: &[String]) -> String {
+    let mut h = format!(
+        "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>{title}</title>\n<meta name=\"description\" content=\"apoe-wgs software report, version {version}. Peter Jungwirth, PJ Labs.\">\n<style>body{{margin:0;background:#e8e6dc;font-family:'IBM Plex Mono',monospace}}header{{max-width:860px;margin:0 auto;padding:16px;font-size:13px;color:#141413}}header a{{color:#8a6d00}}.page{{max-width:860px;margin:0 auto 24px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.2)}}.page svg{{display:block;width:100%;height:auto}}@media print{{header{{display:none}}.page{{box-shadow:none;margin:0;break-after:page}}}}</style>\n</head>\n<body>\n<header>{title} · version {version} · <a href=\"apoe-wgs-report.pdf\">PDF</a></header>\n"
+    );
+    for p in pages {
+        let p = p.find("<svg").map_or(p.as_str(), |i| &p[i..]);
+        h.push_str("<div class=\"page\">");
+        h.push_str(p);
+        h.push_str("</div>\n");
+    }
+    h.push_str("</body>\n</html>\n");
+    h
+}
+
+#[cfg(not(feature = "paper"))]
+fn pdf_bytes(_: &str, _: &[(String, Vec<u8>)]) -> (Vec<u8>, Vec<String>) {
+    eprintln!("the report needs the Typst feature: cargo build --release --features paper");
+    std::process::exit(2)
+}

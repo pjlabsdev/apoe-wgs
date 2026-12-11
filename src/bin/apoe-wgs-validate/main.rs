@@ -2,6 +2,10 @@
 //! writes every number of the paper and the README (validation/README.md).
 use std::io::{BufRead, Write};
 
+mod paper;
+#[cfg(feature = "paper")]
+mod typ;
+
 fn die(m: &str) -> ! {
     eprintln!("apoe-wgs-validate: {m}");
     std::process::exit(1)
@@ -266,6 +270,7 @@ fn main() {
         Some("collect") if a.len() == 5 => collect(&a[1..]),
         Some("truth-vcf") if a.len() == 3 => truth_vcf(&a[1], &a[2]),
         Some("truth-pileup") if a.len() == 3 => truth_pileup(&a[1], &a[2]),
+        Some("paper") => paper::main(&a[1..].iter().map(|s| s.as_str()).collect::<Vec<_>>()),
         _ => die("usage: apoe-wgs-validate outside GENOME.fa OUT.txt.gz | eval TRUTH.tsv SAMPLES.txt APOE BCF OUT.txt [POINTS.tsv] | collect SAMPLES.txt APOE_DIR BCF_DIR OUT_PREFIX | truth-vcf PHASED.vcf.gz OUT.tsv | truth-pileup DIR OUT.tsv"),
     }
 }

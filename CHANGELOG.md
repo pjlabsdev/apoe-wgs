@@ -27,6 +27,9 @@ First version.
   check 111/111, unseen (58 HGSVC3, frozen version, once) 58/58 right, none uncertain. Thinned to
   15x/10x/5x: 222/219/183 right, 0 wrong, 0/3/39 uncertain; bcftools 1.19 on the same reads
   221/219/213 right, 1/3/9 wrong.
+- Software report `docs/paper/apoe-wgs-report.pdf` and `.html` (4 pages), typeset with Typst by
+  `apoe-wgs-validate paper` (feature `paper`) from `validation/results`; the CI rebuilds it and
+  compares byte for byte.
 - Result page `PREFIX.html` (German/English, tabs "Result" and "Details" without JavaScript,
   figures of the gene with depth, reads per allele, phase fragments and base qualities),
   `PREFIX.details.json` (`genome.apoe.details.v1`), report part `PREFIX.report.json`

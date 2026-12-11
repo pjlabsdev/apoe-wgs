@@ -36,3 +36,16 @@ jobs:
           done
           $V eval truth/hgsvc3.tsv samples/unseen.txt $c/unseen.apoe.jsonl.gz $c/unseen.bcftools.tsv.gz /tmp/unseen.txt > /dev/null && diff results/unseen.txt /tmp/unseen.txt
           $V eval truth/hgsvc3.tsv samples/unseen.txt $c/unseen-frozen-1.apoe.jsonl.gz $c/unseen-frozen-1.bcftools.tsv.gz /tmp/unseen-frozen-1.txt > /dev/null && diff results/unseen-frozen-1.txt /tmp/unseen-frozen-1.txt
+  paper:
+    # the report in docs/paper is rebuilt from validation/results and must be the same file
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Build the report
+        run: |
+          cargo build --release --locked --features paper --bin apoe-wgs-validate
+          ./target/release/apoe-wgs-validate paper --html /tmp/apoe-wgs-report.html > /tmp/apoe-wgs-report.pdf
+          cmp docs/paper/apoe-wgs-report.pdf /tmp/apoe-wgs-report.pdf
+          cmp docs/paper/apoe-wgs-report.html /tmp/apoe-wgs-report.html
