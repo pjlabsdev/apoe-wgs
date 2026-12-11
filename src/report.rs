@@ -86,6 +86,8 @@ const MSG: &[(&str, &str, &str)] = &[
     ("qc-gq-req", "Qualität mindestens { $q }", "quality at least { $q }"),
     ("qc-other", "Reads mit dritter Base", "Reads with a third base"),
     ("qc-other-req", "höchstens 10 % der Reads; mehr deutet auf Fehler oder eine seltene Variante", "at most 10 % of the reads; more points to errors or a rare variant"),
+    ("qc-mix", "Nur ein Genom (bekannte Varianten im Fenster)", "One genome only (known variants of the window)"),
+    ("qc-mix-req", "Qualität der Mischungsprüfung unter { $q }; darüber zeigen die Allelverhältnisse Reads eines zweiten Genoms", "quality of the mixture test below { $q }; above, the allele counts show reads of a second genome"),
     ("qc-dup", "Duplikate entfernt", "Duplicates removed"),
     ("qc-info", "zur Information", "for information"),
     ("method-text", "apoe-wgs sucht in allen Reads nach 31-meren, die im APOE-Fenster von GRCh38 (7 kb, chr19:44 904 001-44 911 000) und sonst nirgends im Genom vorkommen, und richtet jeden gefundenen Read mit einer lokalen Ausrichtung (affine Lücken, Werte wie bwa-mem) auf das Fenster aus; rs429358 und rs7412 sind dabei maskiert, damit keine Base bevorzugt wird. Duplikate (gleiche äußere Enden) zählen einmal, überlappende Mates an einer Stelle einmal. Aus den Basen mit Qualität ab 13 folgt eine gemeinsame Wahrscheinlichkeit für die zehn möglichen ε-Genotypen (Vorwissen: Häufigkeit der ε-Allele in der Bevölkerung) und daraus die Qualität (Phred). Sind beide Stellen heterozygot, entscheiden Fragmente, die beide Stellen abdecken (138 bp Abstand), zwischen ε2/ε4 und ε1/ε3; fehlen sie, entscheidet die Häufigkeit in der Bevölkerung, und das Ergebnis wird so gekennzeichnet.", "apoe-wgs looks in all reads for 31-mers that occur in the APOE window of GRCh38 (7 kb, chr19:44,904,001-44,911,000) and nowhere else in the genome, and aligns every read found to the window with a local alignment (affine gaps, scores as bwa-mem); rs429358 and rs7412 are masked, so that no base is preferred. Duplicates (same outer ends) count once, overlapping mates at a site once. The bases with quality 13 or more give one joint probability for the ten possible ε genotypes (prior: frequency of the ε alleles in the population) and from it the quality (Phred). When both sites are heterozygous, fragments that cover both sites (138 bp apart) decide between ε2/ε4 and ε1/ε3; without them the population frequency decides, and the result is marked so."),
@@ -119,6 +121,7 @@ const MSG: &[(&str, &str, &str)] = &[
     ("why-low_genotype_quality", "zu wenige oder widersprüchliche Reads an einer Stelle", "too few or conflicting reads at a site"),
     ("why-low_phase_quality", "die Phase der beiden heterozygoten Stellen ist nicht sicher", "the phase of the two heterozygous sites is not certain"),
     ("why-allele_imbalance", "die beiden Allele einer heterozygoten Stelle sind zu ungleich verteilt für ein einzelnes Genom (möglich: Fremd-DNA in der Probe)", "the two alleles of a heterozygous site are too unequal for a single genome (possibly foreign DNA in the sample)"),
+    ("why-mixture", "bekannte Varianten im APOE-Fenster zeigen Reads eines zweiten Genoms, und dieses erklärt eine heterozygote Stelle etwa so gut wie ein echter heterozygoter Genotyp (möglich: Fremd-DNA in der Probe)", "known variants of the APOE window show reads of a second genome, and it explains a heterozygous site about as well as a true heterozygous genotype (possible: foreign DNA in the sample)"),
     ("why-no_reads", "keine Reads an einer Stelle", "no reads at a site"),
     ("limit-population", "Die Phase dieser Probe folgt aus der Häufigkeit in der Bevölkerung, nicht aus den Reads.", "The phase of this sample follows from the population frequency, not from the reads."),
 ];
@@ -270,12 +273,16 @@ pub fn build(prefix: &str) -> Result<Value, String> {
     let gq_ok = sites.iter().all(|x| s(&x["genotype"]) != "uncertain");
     let oth = sites.iter().map(|x| u(&x["other_count"])).sum::<u64>();
     let all = sites.iter().map(|x| u(&x["depth"])).sum::<u64>().max(1);
-    let quality = vec![
+    let mut quality = vec![
         json!({"id": "depth", "label": tx("qc-depth", json!({})), "value": mind, "ok": mind >= MIN_DEPTH, "requirement": tx("qc-depth-req", json!({}))}),
         json!({"id": "genotypes", "label": tx("qc-gq", json!({})), "value": gq_ok, "ok": gq_ok, "requirement": tx("qc-gq-req", json!({"q": crate::call::min_gq()}))}),
         json!({"id": "third_base", "label": tx("qc-other", json!({})), "value": oth, "ok": oth * 10 <= all, "requirement": tx("qc-other-req", json!({}))}),
         json!({"id": "duplicates", "label": tx("qc-dup", json!({})), "value": rep["fragments"]["duplicates"], "ok": Value::Null, "requirement": tx("qc-info", json!({}))}),
     ];
+    if rep["mixture"].is_object() {
+        // absent in a result written with APOE_MIXTURE=0
+        quality.insert(3, json!({"id": "mixture", "label": tx("qc-mix", json!({})), "value": rep["mixture"]["quality"], "ok": u(&rep["mixture"]["quality"]) < crate::call::min_gq() as u64, "requirement": tx("qc-mix-req", json!({"q": crate::call::min_gq()}))}));
+    }
     let all_ok = quality.iter().all(|q| q["ok"].as_bool() != Some(false));
     let mut validation: Vec<Value> = VALIDATION
         .iter()

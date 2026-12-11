@@ -101,6 +101,18 @@ First version.
   `PREFIX.details.json` (`genome.apoe.details.v1`), report part `PREFIX.report.json`
   (`genome.report.v1`), run log (`genome.log.v1`, no read names or sequences), MCP server
   (`apoe-wgs mcp`), `apoe-wgs update`, error codes AW-E001 to AW-E099.
+- Mixture test over the window (`APOE_MIXTURE=0`: as before, byte-identical TSV, JSON and details):
+  both alleles are counted at 50 known variants of the window (1000 Genomes phased panel, allele
+  frequency from 0.1 %). Positions with at least 3 fragments of each allele are tested together
+  against an even split (chi-square); from quality 30 the sample is mixed, and a heterozygous
+  genotype that the fraction of the second genome explains at least a tenth as well as an even
+  split is uncertain with the note `mixture`. New JSON field `mixture`, `mixture_lr` per
+  heterozygous site in a mixed sample, TSV columns `mixture_quality` and `mixture_fraction`, QC
+  row and log decision `mixture`. Mixed samples (2/5/10/20 % foreign reads, 222 genomes each):
+  certain wrong calls 0/0/1/2 before, 0/0/0/0 now; right calls 221/218/196/161 before,
+  221/218/192/146 now. Unchanged: all 30x sets, the thinned sets, the 17 760 thinned copies at
+  quality 30, 40 and 50 (at 20: 6 and 2 more uncertain at 15x and 10x), the trios (4 of 1 277
+  genomes are flagged as mixed, none changes its call), the calibration.
 - Calibration `apoe-wgs-validate calibration` (`validation/results/calibration.txt`, figure 4 of
   the report): the 17 716 thinned copies with reads at both sites, counted with their most likely
   diplotype by stated quality. Wrong diplotypes observed / stated by the qualities: 73 / 89.6

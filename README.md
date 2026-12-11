@@ -24,7 +24,9 @@ Not released yet. What is new is in the section "Unreleased" of [CHANGELOG.md](C
 - **Not one genome:** when the two alleles of a heterozygous site are too unequal for a single
   diploid genome (for example reads of a second person in the sample), the result is uncertain
   with the reason `allele_imbalance` instead of a wrong heterozygous call (`APOE_BALANCE=0`
-  switches the check off).
+  switches the check off). The program also counts both alleles at 50 known variants of the
+  window: when they show a second genome and it explains a heterozygous site, the result is
+  uncertain with the reason `mixture` (`APOE_MIXTURE=0` switches the test off).
 - **Rare variants:** Leu28Pro (rs769452), Arg136Ser Christchurch (rs121918393), Arg145Cys
   (rs769455), Val236Glu Jacksonville (rs199768005) and Arg251Gly (rs267606661) are each reported
   as found, not found or uncertain, with the reads behind it (`APOE_RARE=0` switches this off).
@@ -120,11 +122,15 @@ its read pairs replaced by those of another genome; the truth stays the first ge
 |---|---|---|---|---|---|---|
 | mix/02 | 222 | 221 | 0 | 1 | 222 | 0 |
 | mix/05 | 222 | 218 | 0 | 4 | 221 | 1 |
-| mix/10 | 222 | 196 | 1 | 25 | 221 | 1 |
-| mix/20 | 222 | 161 | 2 | 59 | 205 | 17 |
-Without the allele balance check apoe-wgs made 0, 1, 8 and 35 certain wrong calls on the same
-mixes (`validation/results/mix/frozen-2_*.txt`). The check cost no certain call on the clean sets
-above and on the 17 760 thinned copies at the default quality.
+| mix/10 | 222 | 192 | 0 | 30 | 221 | 1 |
+| mix/20 | 222 | 146 | 0 | 76 | 205 | 17 |
+
+Two tests guard against a second genome. Without them apoe-wgs made 0, 1, 8 and 35 certain wrong
+calls on the same mixes (`validation/results/mix/frozen-2_*.txt`); with the allele balance check
+of each heterozygous site 0, 0, 1 and 2 (`balance_*.txt`); with the mixture test over 50 known
+variants of the window none, at the price of 4 and 15 right calls at 10 and 20 % that are now
+uncertain. Neither test cost a certain call on the clean sets above or on the 17 760 thinned
+copies at the default quality.
 
 Rare variants (`validation/results/rare_*.txt` and `sim_rare/`): the HPRC truth holds four
 carriers with reads (one of Leu28Pro, three of Arg145Cys); for all five variants 140 e3/e3

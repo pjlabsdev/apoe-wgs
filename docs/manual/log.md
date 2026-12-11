@@ -52,9 +52,11 @@ last line.
 - `genotypes`, subject the rsID: the genotype and why (quality and the quality needed, the
   fragments with each base). The same for each rare variant, with the decision `found`,
   `not_found`, `uncertain` or `not_covered`.
+- `mixture`, subject `window`: `one_genome` or `mixed`, with the tested positions, the quality
+  and the fraction of the rarer allele (absent with `APOE_MIXTURE=0`).
 - `diplotype`, subject `APOE`: the diplotype and the reason (`phase_not_needed`,
   `phase_from_reads`, `phase_from_reads_and_population`, `phase_from_population`, `no_reads`, `low_genotype_quality`,
-  `low_phase_quality`, `allele_imbalance`).
+  `low_phase_quality`, `allele_imbalance`, `mixture`).
 
 ## Following one subject
 

@@ -75,6 +75,11 @@ ends stay real. `scripts/simulate_set.sh` runs both tools at 30x and on one thin
 by read pairs of another genome (`samples/mix_pairs.tsv`, a fixed random partner; 118 partners
 have another diplotype) and runs both tools; the truth stays the diplotype of the first genome.
 `apoe-wgs-validate collect` and `eval` as for the other sets give `results/mix/{02,05,10,20}.txt`.
+`results/mix/frozen-2_*.txt` is the version before the allele balance check, `balance_*.txt` the
+version with it and before the mixture test over the window (the same as `APOE_MIXTURE=0`).
+The two panel positions that the mixture test leaves out were chosen on the 111 development
+genomes at 30x; the rule itself (3 fragments per allele, likelihood ratio from -1) was set with
+all 222 mixed genomes in view, so these mixes are development data for it.
 
 ## Trios (second unseen set)
 
@@ -132,7 +137,7 @@ as ε2/ε4, the usual convention.
 | `results/calibration.txt` | the same copies: stated quality against observed wrong diplotypes |
 | `results/experiments/prior_by_region.txt` | the same copies with haplotype frequencies per 1000 Genomes region (measured, not built in: one more certain wrong call at 5x) |
 | `results/sim/{30x,15x,10x,5x}_{e2e4,e1e3}.txt` | simulated double heterozygotes |
-| `results/mix/{02,05,10,20}.txt` | 222 genomes with 2 to 20 % reads of another genome |
+| `results/mix/{02,05,10,20}.txt` | 222 genomes with 2 to 20 % reads of another genome (`frozen-2_*`, `balance_*`: earlier versions) |
 | `results/trios-frozen-2.txt`, `results/trios.txt` | inheritance in 428 unseen trios: frozen version, measured once, and current version |
 | `results/rare_{30x,15x,10x,5x}.txt` | rare variants on the 222 HPRC genomes, 30x and thinned |
 | `results/sim_rare/{30x,15x,10x,5x}.txt` | simulated carriers of the rare variants |

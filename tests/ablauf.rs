@@ -158,6 +158,9 @@ fn names_match_code() {
     assert!(call.contains(r#"("e1", b'C', b'T', 0.0003), ("e2", b'T', b'T', 0.0797), ("e3", b'T', b'C', 0.7703), ("e4", b'C', b'C', 0.1497)"#) && p.contains("ε1 0,03 %, ε2 7,97 %, ε3 77,03 %, ε4 14,97 %"));
     assert!(call.contains("const RARE_FREQ: f64 = 0.001;") && call.contains("const RARE_MIN_ALT: u32 = 2;") && p.contains("Häufigkeit von 0,1 %") && p.contains("mindestens 2 Fragmente tragen die Variante"));
     assert!(call.contains("APOE_BALANCE\").as_deref() != Ok(\"0\")") && p.contains("<code>APOE_BALANCE=0</code>") && p.contains("allele_imbalance") && call.contains("note = \"allele_imbalance\";"));
+    let db = std::fs::read_to_string(format!("{ROOT}/src/db.rs")).unwrap();
+    assert!(db.contains("APOE_MIXTURE\").as_deref() != Ok(\"0\")") && p.contains("<code>APOE_MIXTURE=0</code>") && call.contains("note = \"mixture\";") && p.contains("Grund <code>mixture</code>"));
+    assert!(apoewgs::db::PANEL.len() - apoewgs::db::PANEL_SKIP.len() == 50 && p.contains("an 50 bekannten Varianten") && call.contains("MIX_MIN_READS: u32 = 3;") && p.contains("mindestens 3 Fragmenten je Allel") && call.contains("MIX_MIN_LR: f64 = -1.0;") && p.contains("mindestens ein Zehntel so gut"));
     for r in apoewgs::db::RARE.iter() {
         let pos = r.pos.to_string();
         assert!(p.contains(r.id) && p.contains(&format!("{}.{}.{}", &pos[..2], &pos[2..5], &pos[5..])), "{} missing on the page", r.id);

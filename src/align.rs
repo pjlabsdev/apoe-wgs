@@ -54,6 +54,9 @@ pub struct Aln {
     /// the base at each rare variant of db::RARE (these positions are not masked: a variant base
     /// is a mismatch like any other), read with the same flank rule; all None with APOE_RARE=0
     pub rare: [Option<Obs>; RARE.len()],
+    /// the base at each known variant of db::PANEL, read like the rare variants; empty with
+    /// APOE_MIXTURE=0
+    pub panel: Vec<Option<Obs>>,
 }
 
 fn revcomp(s: &[u8]) -> Vec<u8> {
@@ -175,7 +178,22 @@ fn exact(s: &[u8], q: &[u8], w: &[u8], diag: i64, rev: bool, lo: usize, hi: usiz
             rare[k] = Some(Obs { base: s[r], qual: if q.len() == s.len() { q[r] } else { NO_QUAL } });
         }
     }
-    Some(Aln { start: d as u32, end: (d + s.len()) as u32, reverse: rev, score, edits: 0, sites, rare })
+    let mut panel = vec![];
+    if crate::db::mixture_on() {
+        panel = vec![None; crate::db::PANEL.len()];
+        for (k, x) in crate::db::PANEL.iter().enumerate() {
+            let p = x.0 - OFFSET;
+            if p < d || p >= d + s.len() {
+                continue;
+            }
+            let r = p - d;
+            if r < fl || s.len() - 1 - r < fl {
+                continue;
+            }
+            panel[k] = Some(Obs { base: s[r], qual: if q.len() == s.len() { q[r] } else { NO_QUAL } });
+        }
+    }
+    Some(Aln { start: d as u32, end: (d + s.len()) as u32, reverse: rev, score, edits: 0, sites, rare, panel })
 }
 
 /// align a read (sequencing orientation; qual is Phred without offset, may be empty) to the window
@@ -326,7 +344,24 @@ fn align_with(db: &Db, seq: &[u8], qual: &[u8], short_cut: bool) -> Option<Aln> 
             });
         }
     }
-    Some(Aln { start: (lo + start) as u32, end: (lo + end) as u32, reverse: rev, score: best, edits, sites, rare })
+    let mut panel = vec![];
+    if crate::db::mixture_on() {
+        panel = vec![None; crate::db::PANEL.len()];
+        for (k, x) in crate::db::PANEL.iter().enumerate() {
+            let Some(sa) = (x.0 - OFFSET).checked_sub(lo).filter(|&i| i < refseg.len()) else { continue };
+            let Some(idx) = pairs.iter().position(|p| p.1 == Some(sa)) else { continue };
+            let left = pairs[..idx].iter().filter(|p| p.0.is_some() && p.1.is_some()).count();
+            let right = pairs[idx + 1..].iter().filter(|p| p.0.is_some() && p.1.is_some()).count();
+            if left < fl || right < fl {
+                continue;
+            }
+            panel[k] = Some(match pairs[idx].0 {
+                Some(r) => Obs { base: s[r], qual: if q.len() == s.len() { q[r] } else { NO_QUAL } },
+                None => Obs { base: b'-', qual: 0 },
+            });
+        }
+    }
+    Some(Aln { start: (lo + start) as u32, end: (lo + end) as u32, reverse: rev, score: best, edits, sites, rare, panel })
 }
 
 /// quality assumed for a read without base qualities (FASTA-like FASTQ, BAM without QUAL)
