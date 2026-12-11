@@ -1,19 +1,13 @@
 cff-version: 1.2.0
 message: "If you use apoe-wgs, please cite it as below."
-title: "apoe-wgs: LPA KIV-2 copy number, KIV-2 alleles and Lp(a) variants from whole-genome sequencing"
+title: "apoe-wgs: APOE genotype (rs429358, rs7412) and APOE diplotype from whole-genome sequencing"
 type: software
 authors:
   - family-names: Jungwirth
     given-names: Peter
     affiliation: PJ Labs
     orcid: "https://orcid.org/0009-0001-3351-1179"
-doi: 10.5281/zenodo.24794404
-identifiers:
-  - type: doi
-    value: 10.5281/zenodo.24794404
-    description: "All versions (concept DOI)"
 repository-code: "https://github.com/pjlabsdev/apoe-wgs"
 license: MIT
 version: 0.1.0
-date-released: 2026-12-03
-keywords: [LPA, lipoprotein(a), Lp(a), KIV-2, copy number, whole-genome sequencing, k-mer, Rust]
+keywords: [APOE, apolipoprotein E, rs429358, rs7412, genotyping, phasing, whole-genome sequencing, Rust]

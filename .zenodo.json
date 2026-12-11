@@ -1,7 +1,7 @@
 {
-  "title": "apoe-wgs: LPA KIV-2 copy number, KIV-2 alleles and Lp(a) variants from whole-genome sequencing",
+  "title": "apoe-wgs: APOE genotype (rs429358, rs7412) and APOE diplotype from whole-genome sequencing",
   "upload_type": "software",
-  "description": "<p>Single Rust program that determines the number of LPA KIV-2 repeats of both chromosomes with a 95 % interval, the copies of each allele where the reads separate them, and the genotypes of rs10455872, rs3798220 and rs41272114 from short-read whole-genome sequencing (FASTQ, BAM or CRAM), with no external tool or interpreter at run time. Developed and checked on haplotype-resolved assemblies of the Human Pangenome Reference Consortium and compared with KILDA on the same reads: on 145 check genomes the mean absolute error was 0.75 KIV-2 copies (KILDA 3.44), and on 57 unseen HGSVC3 genomes, measured once with the frozen version, 0.75 (KILDA 3.75), with no wrong genotype. Research use only.</p>",
+  "description": "<p>Single Rust program that determines the genotypes of rs429358 and rs7412 with quality and read depth, the phase of the two sites from the reads, and the APOE diplotype (e2/e2 to e4/e4) from short-read whole-genome sequencing (FASTQ, BAM or CRAM on GRCh38 or GRCh37, without reference genome), with no external tool at run time. Checked against haplotype-resolved assemblies (HPRC release 2, HGSVC3) and compared with bcftools on the same 1000 Genomes 30x reads: 222 of 222 HPRC genomes and 58 of 58 unseen HGSVC3 genomes right with no uncertain call; thinned to 5x no wrong call (39 of 222 reported as uncertain), while bcftools made 9 wrong calls. Research use only.</p>",
   "creators": [
     {
       "name": "Jungwirth, Peter",
@@ -10,15 +10,7 @@
     }
   ],
   "license": "mit",
-  "keywords": [
-    "LPA",
-    "lipoprotein(a)",
-    "Lp(a)",
-    "KIV-2",
-    "copy number",
-    "whole-genome sequencing",
-    "Rust"
-  ],
+  "keywords": ["APOE", "apolipoprotein E", "rs429358", "rs7412", "genotyping", "whole-genome sequencing", "Rust"],
   "access_right": "open",
   "version": "0.1.0"
 }
