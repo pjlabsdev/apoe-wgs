@@ -85,7 +85,7 @@ Clear-Host
 $Host.UI.RawUI.WindowTitle = 'apoe-wgs'
 Write-Host ''
 Line 'apoe-wgs' (Get-Date -Format 'dd.MM.yyyy  HH:mm')
-Write-Host ('  ' + (T 'LPA (KIV-2, Lp(a)-Varianten) aus dem Genom · nur für Forschung (RUO)' 'LPA (KIV-2, Lp(a) variants) from the genome · research use only (RUO)')) -ForegroundColor DarkGray
+Write-Host ('  ' + (T 'APOE (rs429358, rs7412, ε2/ε3/ε4) aus dem Genom · nur für Forschung (RUO)' 'APOE (rs429358, rs7412, ε2/ε3/ε4) from the genome · research use only (RUO)')) -ForegroundColor DarkGray
 Divider
 
 # apoe-wgs.exe: next to this file or in the repository build
@@ -199,7 +199,7 @@ if ($true) {
     }
     if ($In2 -eq '') { $In2 = AskPath 'Zweite FASTQ-Datei (R2) hineinziehen:' 'Drop the second FASTQ file (R2):' }
     Write-Host ('  R2: ' + [IO.Path]::GetFileName($In2)) -ForegroundColor DarkGray
-    Write-Host ('  ' + (T 'FASTQ: Das Programm liest alle Reads des Genoms, nicht nur die LPA-Region wie bei einer BAM. Das dauert deutlich länger. Weitere Programme braucht es nicht.' 'FASTQ: the program reads every read of the genome, not only the LPA region as with a BAM. This takes much longer. No other programs are needed.')) -ForegroundColor DarkGray
+    Write-Host ('  ' + (T 'FASTQ: Das Programm liest alle Reads des Genoms, nicht nur die APOE-Region wie bei einer BAM. Das dauert deutlich länger. Weitere Programme braucht es nicht.' 'FASTQ: the program reads every read of the genome, not only the APOE region as with a BAM. This takes much longer. No other programs are needed.')) -ForegroundColor DarkGray
   }
 }
 
@@ -236,31 +236,27 @@ $start = Get-Date
 $p = Start-Process -FilePath $Bin -ArgumentList (($argv | ForEach-Object { Quote $_ }) -join ' ') -NoNewWindow -PassThru -RedirectStandardOutput "$Log.out" -RedirectStandardError $Log
 $i = 0; $phase = 1; $t0 = $start
 $RunLog = "$Prefix.log.txt"
-$lRead = T 'Reads lesen' 'Reading reads'; $lCn = T 'KIV-2-Kopien' 'KIV-2 copies'; $lGt = T 'Varianten und Allele' 'Variants and alleles'
+$lRead = T 'Reads lesen und ausrichten' 'Reading and aligning reads'; $lGt = T 'Genotypen und Phase' 'Genotypes and phase'
 # moves on through the phases the run log has reached; also called after the end
 function Advance {
   $txt = if (Test-Path $RunLog) { Get-Content -LiteralPath $RunLog -Raw -ErrorAction SilentlyContinue } else { '' }
   if (-not $txt) { return '' }
   if ($script:phase -eq 1 -and $txt -match '\] end      reads') {
     Write-Host ("`r" + (' ' * ($W + 4)) + "`r") -NoNewline
-    $m = [regex]::Match($txt, 'end      reads .*read_pairs=(\d+)')
-    Ok (T 'Reads gelesen' 'Reads read') $(if ($m.Success) { $m.Groups[1].Value + (T ' Paare' ' pairs') } else { '' }) (Secs $script:t0)
+    $m = [regex]::Match($txt, 'end      reads .*fragments_on_window=(\d+)')
+    Ok (T 'Reads gelesen' 'Reads read') $(if ($m.Success) { $m.Groups[1].Value + (T ' Fragmente an APOE' ' fragments at APOE') } else { '' }) (Secs $script:t0)
     $script:phase = 2; $script:t0 = Get-Date
   }
-  if ($script:phase -eq 2 -and $txt -match '\] end      copy_number') {
-    $m = [regex]::Match($txt, 'decision copy_number KIV-2: ([0-9.]+) copies')
-    Ok $lCn $(if ($m.Success) { $m.Groups[1].Value } else { '' }) (Secs $script:t0)
+  if ($script:phase -eq 2 -and $txt -match '\] end      genotypes') {
+    $m = [regex]::Match($txt, 'decision diplotype APOE: (\S+)')
+    Ok $lGt $(if ($m.Success) { $m.Groups[1].Value } else { '' }) (Secs $script:t0)
     $script:phase = 3; $script:t0 = Get-Date
-  }
-  if ($script:phase -eq 3 -and $txt -match '\] end      alleles') {
-    Ok $lGt '' (Secs $script:t0)
-    $script:phase = 4; $script:t0 = Get-Date
   }
   return $txt
 }
 while (-not $p.HasExited) {
   $txt = Advance
-  $label = switch ($phase) { 1 { $lRead } 2 { $lCn } 3 { $lGt } default { T 'Ergebnis schreiben' 'Writing results' } }
+  $label = switch ($phase) { 1 { $lRead } 2 { $lGt } default { T 'Ergebnis schreiben' 'Writing results' } }
   $prog = ''
   if ($phase -eq 1 -and $txt) { $ms = [regex]::Matches($txt, 'progress reads (\d+)/(\d+)'); if ($ms.Count -gt 0) { $m = $ms[$ms.Count - 1]; $prog = '  ' + [math]::Round(100 * [double]$m.Groups[1].Value / [math]::Max(1, [double]$m.Groups[2].Value)) + ' %' } }
   Write-Host ("`r    " + $Frames[$i % 10] + " $label$prog   ") -NoNewline -ForegroundColor DarkYellow
@@ -280,12 +276,13 @@ Line (T 'Fertig' 'Done') (Secs $start) 'Green'
 Write-Host ''
 $row = Import-Csv -LiteralPath $Tab -Delimiter "`t" | Select-Object -First 1
 if ($row) {
-  Write-Host ('  {0,-26} {1}  (95 %: {2} - {3})' -f (T 'KIV-2-Kopien gesamt' 'KIV-2 copies, total'), $row.kiv2_copies, $row.kiv2_low95, $row.kiv2_high95)
-  if ($row.PSObject.Properties.Name -contains 'kiv2_smaller_allele') { Write-Host ('  {0,-26} {1} / {2}' -f (T 'je Chromosom' 'per chromosome'), $row.kiv2_smaller_allele, $row.kiv2_larger_allele) }
-  foreach ($n in $row.PSObject.Properties.Name) { if ($n -match '^rs\d+$') { Write-Host ('  {0,-26} {1}' -f $n, $row.$n) } }
+  Write-Host ('  {0,-26} {1}  ({2} {3})' -f 'APOE', $row.apoe, (T 'Qualität' 'quality'), $row.apoe_quality)
+  if ($row.apoe -eq 'uncertain') { Write-Host ('  {0,-26} {1}' -f (T 'am wahrscheinlichsten' 'most likely'), $row.apoe_best) }
+  if ($row.phase_by -ne 'NA') { Write-Host ('  {0,-26} {1}' -f (T 'Phase aus' 'phase from'), $(if ($row.phase_by -eq 'reads') { T 'Reads' 'reads' } else { T 'Bevölkerung (unsicher)' 'population (uncertain)' })) }
+  foreach ($n in @('rs429358', 'rs7412')) { Write-Host ('  {0,-26} {1}  ({2} {3}, {4} {5})' -f $n, $row.$n, (T 'Qualität' 'quality'), $row."${n}_gq", (T 'Reads' 'reads'), $row."${n}_depth") }
 }
 Write-Host ''
-Write-Host ('  ' + (T 'NA: die Reads trennen die beiden Allele nicht. Der Lp(a)-Wert im Blut wird damit nicht gemessen.' 'NA: the reads do not separate the two alleles. This does not measure the Lp(a) level in the blood.')) -ForegroundColor DarkGray
+Write-Host ('  ' + (T 'uncertain: zu wenige oder widersprüchliche Reads für eine sichere Aussage. Nur für Forschung, keine Diagnose.' 'uncertain: too few or conflicting reads for a certain call. Research use only, not a diagnosis.')) -ForegroundColor DarkGray
 Write-Host "  $Out" -ForegroundColor DarkGray
 $Host.UI.RawUI.WindowTitle = "apoe-wgs · $S · " + (T 'fertig' 'done')
 Invoke-Item -LiteralPath $Out

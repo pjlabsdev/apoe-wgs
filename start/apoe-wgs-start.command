@@ -169,7 +169,7 @@ clear 2>/dev/null
 title "apoe-wgs"
 printf '\n'
 row 2 "apoe-wgs" "$(date '+%d.%m.%Y  %H:%M')" "$ACC" "$MUT"
-printf '  %s%s%s\n' "$MUT" "$(tr_ "LPA (KIV-2, Lp(a)-Varianten) aus dem Genom · nur für Forschung (RUO)" "LPA (KIV-2, Lp(a) variants) from the genome · research use only (RUO)")" "$RST"
+printf '  %s%s%s\n' "$MUT" "$(tr_ "APOE (rs429358, rs7412, ε2/ε3/ε4) aus dem Genom · nur für Forschung (RUO)" "APOE (rs429358, rs7412, ε2/ε3/ε4) from the genome · research use only (RUO)")" "$RST"
 divider
 # no program (for example the "Source code" ZIP of a release): offer the ready package of this system
 fetch_program() {
@@ -279,7 +279,7 @@ case "$lower" in
     done
     if [ -z "$IN2" ]; then askpath "Zweite FASTQ-Datei (R2) hineinziehen:" "Drop the second FASTQ file (R2):"; IN2="$REPLY_PATH"; fi
     printf '  %s%s %s%s\n' "$MUT" "R2:" "$(basename "$IN2")" "$RST"
-    printf '  %s%s%s\n' "$MUT" "$(tr_ "FASTQ: Das Programm liest alle Reads des Genoms, nicht nur die LPA-Region wie bei einer BAM. Das dauert deutlich länger." "FASTQ: the program reads every read of the genome, not only the LPA region as with a BAM. This takes much longer.")" "$RST" ;;
+    printf '  %s%s%s\n' "$MUT" "$(tr_ "FASTQ: Das Programm liest alle Reads des Genoms, nicht nur die APOE-Region wie bei einer BAM. Das dauert deutlich länger." "FASTQ: the program reads every read of the genome, not only the APOE region as with a BAM. This takes much longer.")" "$RST" ;;
 esac
 
 # sample name and an output folder that holds no earlier result
@@ -318,26 +318,23 @@ else
 fi
 TAB="$OUT/$S.tsv"
 
-# phases from the run log PREFIX.log.txt: reading (progress in MB of the input), copy number,
-# genotypes and alleles, writing
-L_READ="$(tr_ "Reads lesen" "Reading reads")"; L_READ_OK="$(tr_ "Reads gelesen" "Reads read")"
-L_CN="$(tr_ "KIV-2-Kopien" "KIV-2 copies")"; L_GT="$(tr_ "Varianten und Allele" "Variants and alleles")"; L_WRITE="$(tr_ "Ergebnis schreiben" "Writing results")"
+# phases from the run log PREFIX.log.txt: reading and aligning (progress in MB of the input),
+# genotypes and phase, writing
+L_READ="$(tr_ "Reads lesen und ausrichten" "Reading and aligning reads")"; L_READ_OK="$(tr_ "Reads gelesen" "Reads read")"
+L_GT="$(tr_ "Genotypen und Phase" "Genotypes and phase")"; L_WRITE="$(tr_ "Ergebnis schreiben" "Writing results")"
 phase=1; i=0; T0=$START; cursor l
 # moves on through the phases the run log has reached; also called once after the end, so that a
 # short run shows every phase
 advance() {
   if [ "$phase" = 1 ] && grep -q '\] end      reads' "$RUNLOG" 2>/dev/null; then
     clearline
-    pairs="$(sed -n 's/.*\] end      reads .* read_pairs=\([0-9][0-9]*\).*/\1/p' "$RUNLOG" | head -1)"
-    result ok "$L_READ_OK" "$(group "${pairs:-0}") $(tr_ "Paare" "pairs")" "$(secs "$T0")"
+    frags="$(sed -n 's/.*\] end      reads .* fragments_on_window=\([0-9][0-9]*\).*/\1/p' "$RUNLOG" | head -1)"
+    result ok "$L_READ_OK" "$(group "${frags:-0}") $(tr_ "Fragmente an APOE" "fragments at APOE")" "$(secs "$T0")"
     phase=2; T0=$(now)
   fi
-  if [ "$phase" = 2 ] && grep -q '\] end      copy_number' "$RUNLOG" 2>/dev/null; then
-    cn="$(sed -n 's/.*decision copy_number KIV-2: \([0-9.]*\) copies.*/\1/p' "$RUNLOG" | head -1)"
-    clearline; result ok "$L_CN" "${cn:-}" "$(secs "$T0")"; phase=3; T0=$(now)
-  fi
-  if [ "$phase" = 3 ] && grep -q '\] end      alleles' "$RUNLOG" 2>/dev/null; then
-    clearline; result ok "$L_GT" "" "$(secs "$T0")"; phase=4; T0=$(now)
+  if [ "$phase" = 2 ] && grep -q '\] end      genotypes' "$RUNLOG" 2>/dev/null; then
+    dip="$(sed -n 's/.*decision diplotype APOE: \([^ ]*\) .*/\1/p' "$RUNLOG" | head -1)"
+    clearline; result ok "$L_GT" "${dip:-}" "$(secs "$T0")"; phase=3; T0=$(now)
   fi
 }
 while kill -0 "$PID" 2>/dev/null; do
@@ -345,8 +342,7 @@ while kill -0 "$PID" 2>/dev/null; do
   case "$phase" in
     1) pr="$(grep '\] progress reads ' "$RUNLOG" 2>/dev/null | tail -1 | sed -n 's/.*progress reads \([0-9]*\)\/\([0-9]*\).*/\1 \2/p')"
        if [ -n "$pr" ]; then set -- $pr; spin "$i" "$L_READ  $(bar "$1" "$2" 24)  $MUT$(secs "$T0")$RST"; else spin "$i" "$L_READ  $MUT$(secs "$T0")$RST"; fi ;;
-    2) spin "$i" "$L_CN" ;;
-    3) spin "$i" "$L_GT" ;;
+    2) spin "$i" "$L_GT" ;;
     *) spin "$i" "$L_WRITE" ;;
   esac
   i=$((i + 1)); sleep 0.1
@@ -368,12 +364,14 @@ if [ "$rc" != 0 ]; then
 fi
 row 2 "$(tr_ "Fertig" "Done")" "$(secs "$START")" "$OK"
 printf '\n'
-# KIV-2 copies with interval, alleles, and every variant
-awk -F'\t' -v de="$DE" 'NR == 1 { for (i = 1; i <= NF; i++) { h[$i] = i; n[i] = $i }; nf = NF; next }
-  { printf "  %-26s %s  (95 %%: %s - %s)\n", (de ? "KIV-2-Kopien gesamt" : "KIV-2 copies, total"), $h["kiv2_copies"], $h["kiv2_low95"], $h["kiv2_high95"]
-    if (h["kiv2_smaller_allele"]) printf "  %-26s %s / %s\n", (de ? "je Chromosom" : "per chromosome"), $h["kiv2_smaller_allele"], $h["kiv2_larger_allele"]
-    for (i = 1; i <= nf; i++) if (n[i] ~ /^rs[0-9]+$/) printf "  %-26s %s\n", n[i], $i }' "$TAB"
-printf '\n  %s%s%s\n' "$MUT" "$(tr_ "NA: die Reads trennen die beiden Allele nicht. Der Lp(a)-Wert im Blut wird damit nicht gemessen." "NA: the reads do not separate the two alleles. This does not measure the Lp(a) level in the blood.")" "$RST"
+# diplotype with quality, phase, and every site
+awk -F'\t' -v de="$DE" 'NR == 1 { for (i = 1; i <= NF; i++) h[$i] = i; next }
+  { printf "  %-26s %s  (%s %s)\n", "APOE", $h["apoe"], (de ? "Qualität" : "quality"), $h["apoe_quality"]
+    if ($h["apoe"] == "uncertain") printf "  %-26s %s\n", (de ? "am wahrscheinlichsten" : "most likely"), $h["apoe_best"]
+    if ($h["phase_by"] != "NA") printf "  %-26s %s\n", (de ? "Phase aus" : "phase from"), (de ? ($h["phase_by"] == "reads" ? "Reads" : "Bevölkerung (unsicher)") : ($h["phase_by"] == "reads" ? "reads" : "population (uncertain)"))
+    split("rs429358 rs7412", s, " ")
+    for (k = 1; k <= 2; k++) printf "  %-26s %s  (%s %s, %s %s)\n", s[k], $h[s[k]], (de ? "Qualität" : "quality"), $h[s[k] "_gq"], (de ? "Reads" : "reads"), $h[s[k] "_depth"] }' "$TAB"
+printf '\n  %s%s%s\n' "$MUT" "$(tr_ "uncertain: zu wenige oder widersprüchliche Reads für eine sichere Aussage. Nur für Forschung, keine Diagnose." "uncertain: too few or conflicting reads for a certain call. Research use only, not a diagnosis.")" "$RST"
 printf '  %s%s%s\n' "$MUT" "$SHOWOUT" "$RST"
 title "apoe-wgs · $S · $(tr_ "fertig" "done")"
 if [ "$(uname -s)" = Darwin ] && command -v open >/dev/null 2>&1; then open "$OUT"; [ -f "$OUT/$S.html" ] && open "$OUT/$S.html"
