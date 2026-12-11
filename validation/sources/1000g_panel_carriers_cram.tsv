@@ -1,5 +1,6 @@
 HG00336	https://1000genomes.s3.amazonaws.com/1000G_2504_high_coverage/data/ERR3240244/HG00336.final.cram
 HG00353	https://1000genomes.s3.amazonaws.com/1000G_2504_high_coverage/data/ERR3240256/HG00353.final.cram
+HG00406	https://1000genomes.s3.amazonaws.com/1000G_2504_high_coverage/data/ERR3241667/HG00406.final.cram
 HG00736	https://1000genomes.s3.amazonaws.com/1000G_2504_high_coverage/data/ERR3241756/HG00736.final.cram
 HG01302	https://1000genomes.s3.amazonaws.com/1000G_2504_high_coverage/data/ERR3242752/HG01302.final.cram
 HG01486	https://1000genomes.s3.amazonaws.com/1000G_2504_high_coverage/data/ERR3242809/HG01486.final.cram
@@ -18,6 +19,7 @@ HG03280	https://1000genomes.s3.amazonaws.com/1000G_2504_high_coverage/data/ERR32
 HG03385	https://1000genomes.s3.amazonaws.com/1000G_2504_high_coverage/data/ERR3242544/HG03385.final.cram
 HG03476	https://1000genomes.s3.amazonaws.com/1000G_2504_high_coverage/data/ERR3242567/HG03476.final.cram
 NA18878	https://1000genomes.s3.amazonaws.com/1000G_2504_high_coverage/data/ERR3239668/NA18878.final.cram
+NA19002	https://1000genomes.s3.amazonaws.com/1000G_2504_high_coverage/data/ERR3239580/NA19002.final.cram
 NA19038	https://1000genomes.s3.amazonaws.com/1000G_2504_high_coverage/data/ERR3239697/NA19038.final.cram
 NA19041	https://1000genomes.s3.amazonaws.com/1000G_2504_high_coverage/data/ERR3239698/NA19041.final.cram
 NA19128	https://1000genomes.s3.amazonaws.com/1000G_2504_high_coverage/additional_698_related/data/ERR3989382/NA19128.final.cram

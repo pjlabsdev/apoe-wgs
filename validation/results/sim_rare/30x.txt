@@ -1,7 +1,9 @@
 # apoe-wgs-validate rare sim_rare.tsv sim_rare.txt 30x.apoe.jsonl.gz
-all	carriers 708	found 708	uncertain 0	missed 0	non_carriers 2792	not_found 2792	nc_uncertain 0	wrongly_found 0
-rs769452	carriers 140	found 140	uncertain 0	missed 0	non_carriers 560	not_found 560	nc_uncertain 0	wrongly_found 0
-rs121918393	carriers 140	found 140	uncertain 0	missed 0	non_carriers 560	not_found 560	nc_uncertain 0	wrongly_found 0
-rs769455	carriers 148	found 148	uncertain 0	missed 0	non_carriers 552	not_found 552	nc_uncertain 0	wrongly_found 0
-rs199768005	carriers 140	found 140	uncertain 0	missed 0	non_carriers 560	not_found 560	nc_uncertain 0	wrongly_found 0
-rs267606661	carriers 140	found 140	uncertain 0	missed 0	non_carriers 560	not_found 560	nc_uncertain 0	wrongly_found 0
+all	carriers 1000	found 1000	uncertain 0	missed 0	non_carriers 4880	not_found 4880	nc_uncertain 0	wrongly_found 0
+rs769452	carriers 140	found 140	uncertain 0	missed 0	non_carriers 700	not_found 700	nc_uncertain 0	wrongly_found 0
+rs121918393	carriers 140	found 140	uncertain 0	missed 0	non_carriers 700	not_found 700	nc_uncertain 0	wrongly_found 0
+rs769455	carriers 150	found 150	uncertain 0	missed 0	non_carriers 690	not_found 690	nc_uncertain 0	wrongly_found 0
+rs199768005	carriers 140	found 140	uncertain 0	missed 0	non_carriers 700	not_found 700	nc_uncertain 0	wrongly_found 0
+rs267606661	carriers 140	found 140	uncertain 0	missed 0	non_carriers 700	not_found 700	nc_uncertain 0	wrongly_found 0
+rs140808909	carriers 145	found 145	uncertain 0	missed 0	non_carriers 695	not_found 695	nc_uncertain 0	wrongly_found 0
+rs190853081	carriers 145	found 145	uncertain 0	missed 0	non_carriers 695	not_found 695	nc_uncertain 0	wrongly_found 0

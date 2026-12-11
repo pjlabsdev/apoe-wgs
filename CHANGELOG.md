@@ -145,6 +145,19 @@ First version.
   323 of 428 certain (diplotype 146 and 287). The simulated ε1/ε3 genome at 10x with the wrong
   diplotype call ε3/ε4 has a wrong count as well. New commands `apoe-wgs-validate e4` and
   `e4-reps`, results in `validation/results/e4`.
+- The allele ε7 (`APOE_E7=0`: as before, byte-identical TSV, JSON and details): its two changes
+  Glu244Lys (rs140808909, chr19:44,909,080 G>A) and Glu245Lys (rs190853081, chr19:44,909,083
+  G>A) are read and reported like the other rare variants, each on its own; the diplotype of an
+  ε3/ε7 genome stays ε3/ε3 with both changes found. Real carriers: all 5 of the 1000 Genomes panel
+  (HG00406, HG00408, HG00452, HG00453, NA19002; two of them fetched for this) are found at 30x
+  with both changes, and HG00408 is confirmed by its HPRC assembly; the panel check now holds
+  61 carriers in 1 587 genomes with 66 carried variants, all found, and 11043 sites of
+  non-carriers, none wrongly found. Simulated carriers (both changes on the same fragments of
+  140 e3/e3 genomes, with the real carrier among them 145): found 145 / 145 / 140 / 114 at
+  30x / 15x / 10x / 5x, the others uncertain, none missed; no wrong finding at 695 sites of
+  non-carriers per depth. In the trios the two changes are found in one parent and its child.
+  The page names the variants it read in the limits and adds a sentence on ε7 when it is found.
+  Every other result is unchanged (thinned copies: all columns but `rare_variants` identical).
 - The page and the report part said "needed 20" for an uncertain diplotype; they now state the
   quality the run needed (30).
 - Comparison with GATK HaplotypeCaller 4.6.2.0 and FreeBayes 1.3.10 on the same reads

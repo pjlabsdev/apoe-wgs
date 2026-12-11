@@ -7,7 +7,7 @@
 B=$1; s=$2; in=$3; O=$4; R=$5; export APOE_WGS_NO_UPDATE=1
 mkdir -p $O/bam $O/done; [ -s $O/done/$s ] && exit 0
 python3 $(dirname $0)/simulate_rare.py $in $R $O/bam/$s || exit 1
-for rs in rs769452 rs121918393 rs769455 rs199768005 rs267606661; do for d in 30:1 15:0.45 10:0.3 5:0.15; do x=${d%%:*}; f=${d#*:}; n=${s}_$rs; mkdir -p $O/${x}x
+for rs in rs769452 rs121918393 rs769455 rs199768005 rs267606661 rs_e7; do for d in 30:1 15:0.45 10:0.3 5:0.15; do x=${d%%:*}; f=${d#*:}; n=${s}_$rs; mkdir -p $O/${x}x
   if [ $x = 30 ]; then b=$O/bam/$s.$rs.bam; else b=$O/bam/$s.$rs.${x}x.bam; samtools view -b -s 7${f#0} -o $b $O/bam/$s.$rs.bam && samtools index $b; fi
   $B $b $O/${x}x/$n 1 >/dev/null 2>&1
   rm -f $O/${x}x/$n.html $O/${x}x/$n.log.* $O/${x}x/$n.details.json $O/${x}x/$n.report.json

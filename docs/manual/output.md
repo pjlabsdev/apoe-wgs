@@ -8,7 +8,7 @@ One header line and one line per sample: `sample`, `apoe` (diplotype such as `e3
 `phase_cc`, `phase_ct` (fragments over both sites with these bases at rs429358 and rs7412), then
 per site `rsID` (genotype such as `T/C`, or `uncertain`), `rsID_best`, `rsID_gq`, `rsID_depth`,
 `rsID_ref`, `rsID_alt`, `rsID_other` (fragments with the reference, the alternative or another
-base). The last column `rare_variants` is `none` when all five rare variants are `not_found`;
+base). The last column `rare_variants` is `none` when all rare variants are `not_found`;
 otherwise a comma list with `rsID:GENOTYPE` (for example `rs769455:C/T`) for each one found and
 `rsID:?` for each one that is `uncertain` or `not_covered`. With `APOE_RARE=0` the column is
 absent. The last two columns `mixture_quality` and `mixture_fraction` (`NA` without a tested position with a rarer allele below 35 %) are those of `mixture` in the JSON; with `APOE_MIXTURE=0` they are missing. The last three columns `e4_count` (`0`, `1`, `2` or `uncertain`), `e4_best` and `e4_quality` are those of `e4` in the JSON; with `APOE_E4COUNT=0` they are missing.

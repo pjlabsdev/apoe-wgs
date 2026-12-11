@@ -58,7 +58,7 @@ apoe-wgs-validate paper [OUT.pdf]          (build with --features paper)
   10-19, 20-29, 30-39, 40-49, 50+): copies, wrong diplotypes, the observed share with its 95 %
   interval (Wilson), the share the qualities state (mean of 10^(-Q/10)) and the number of wrong
   diplotypes this predicts.
-- `truth-rare`: the carriers of the five rare variants from the same phased assembly VCF or from a phased panel VCF (1000 Genomes), one line
+- `truth-rare`: the carriers of the rare variants from the same phased assembly VCF or from a phased panel VCF (1000 Genomes), one line
   per sample (`sample`, comma list of rsIDs or `none`).
 - `rare`: the rare variants of apoe-wgs against that truth. Per variant and in total: carriers
   `found`, `uncertain` and `missed` (reported as not found), sites of non-carriers `not_found`,
