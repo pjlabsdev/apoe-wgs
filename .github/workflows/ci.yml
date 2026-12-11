@@ -1,0 +1,42 @@
+name: CI
+on:
+  push:
+  pull_request:
+jobs:
+  build-test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Build
+        run: cargo build --release --locked
+      - name: Unit tests
+        run: cargo test --release --locked --workspace
+      - name: Validation numbers reproduce
+        shell: bash
+        run: |
+          for set in dev check; do
+            ./target/release/apoe-wgs-validate --truth validation/truth/hprc.tsv --samples validation/samples/$set.txt --lpa validation/results/$set --kilda validation/results/kilda --name $set > /tmp/$set.txt
+            diff validation/results/$set.txt /tmp/$set.txt
+          done
+          ./target/release/apoe-wgs-validate --truth validation/truth/hgsvc3_unseen.tsv --samples validation/samples/unseen.txt --lpa validation/results/unseen --kilda validation/results/kilda --name unseen | diff validation/results/unseen.txt -
+          ./target/release/apoe-wgs-validate --truth validation/truth/hprc.tsv --samples validation/samples/grch37.txt --lpa validation/results/grch37 --name grch37 | diff validation/results/grch37.txt -
+          ./target/release/apoe-wgs-validate --truth validation/truth/hprc.tsv --samples validation/samples/wholegenome.txt --lpa validation/results/wholegenome/lpa --kilda validation/results/wholegenome/kilda --name wholegenome | diff validation/results/wholegenome.txt -
+  paper:
+    # the report in docs/paper is rebuilt from validation/results and must be the same file
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Build the report
+        run: |
+          cargo build --release --locked --features paper --bin apoe-wgs-validate
+          ./target/release/apoe-wgs-validate paper --html /tmp/apoe-wgs-report.html > /tmp/apoe-wgs-report.pdf
+          cmp docs/paper/apoe-wgs-report.pdf /tmp/apoe-wgs-report.pdf
+          cmp docs/paper/apoe-wgs-report.html /tmp/apoe-wgs-report.html

@@ -1,0 +1,398 @@
+//! apoe-wgs-validate: builds the truth, measures apoe-wgs and the original tools against it and
+//! writes every number of the paper and the README (validation/README.md).
+use std::io::{BufRead, Write};
+
+fn die(m: &str) -> ! {
+    eprintln!("apoe-wgs-validate: {m}");
+    std::process::exit(1)
+}
+
+/// `outside GENOME.fa OUT.txt.gz`: window positions whose canonical 31-mer occurs anywhere in the
+/// genome outside the APOE window itself (all contigs of the FASTA, ALT/decoy/HLA included)
+fn outside(fa: &str, out: &str) {
+    use apoewgs::db::{OFFSET, kmers, window};
+    let w = window();
+    let mut at: ahash::AHashMap<u64, Vec<usize>> = ahash::AHashMap::new();
+    kmers(&w, |i, k| at.entry(k).or_default().push(i));
+    let mut hit: std::collections::BTreeSet<usize> = Default::default();
+    let f = std::io::BufReader::with_capacity(1 << 22, std::fs::File::open(fa).unwrap_or_else(|e| die(&format!("{fa}: {e}"))));
+    let mut name = String::new();
+    let mut seq: Vec<u8> = vec![];
+    let scan = |name: &str, seq: &[u8], hit: &mut std::collections::BTreeSet<usize>| {
+        if seq.is_empty() {
+            return;
+        }
+        let own = name == "chr19" || name == "19";
+        kmers(seq, |i, k| {
+            if let Some(v) = at.get(&k) {
+                // the window's own place on chr19 (1-based OFFSET) does not count
+                let p = i + 1;
+                if own && p >= OFFSET && p + 30 < OFFSET + w.len() && v.contains(&(p - OFFSET)) {
+                    return;
+                }
+                hit.extend(v.iter().copied());
+            }
+        });
+        eprintln!("{name}: {} bases, {} window positions so far", seq.len(), hit.len());
+    };
+    for l in f.split(b'\n') {
+        let l = l.unwrap();
+        if l.first() == Some(&b'>') {
+            scan(&name, &seq, &mut hit);
+            name = String::from_utf8_lossy(&l[1..]).split_whitespace().next().unwrap_or("").to_string();
+            seq.clear();
+        } else {
+            seq.extend(l.iter().filter(|b| !b.is_ascii_whitespace()).map(|b| b.to_ascii_uppercase()));
+        }
+    }
+    scan(&name, &seq, &mut hit);
+    let mut gz = flate2::write::GzEncoder::new(std::fs::File::create(out).unwrap(), flate2::Compression::best());
+    writeln!(gz, "# 0-based positions in the built-in window chr19:{OFFSET}-{} whose 31-mer also occurs elsewhere in {}", OFFSET + w.len() - 1, std::path::Path::new(fa).file_name().unwrap().to_string_lossy()).unwrap();
+    for p in &hit {
+        writeln!(gz, "{p}").unwrap();
+    }
+    gz.finish().unwrap();
+    eprintln!("{} positions", hit.len());
+}
+
+/// truth table: sample, bases at rs429358 of haplotype 1 and 2, at rs7412, diplotype
+fn truth(p: &str) -> std::collections::BTreeMap<String, ([u8; 2], [u8; 2], String)> {
+    let t = std::fs::read_to_string(p).unwrap_or_else(|e| die(&format!("{p}: {e}")));
+    t.lines()
+        .filter(|l| !l.starts_with('#') && !l.is_empty())
+        .map(|l| {
+            let f: Vec<&str> = l.split('\t').collect();
+            let b = |x: &str| [x.as_bytes()[0], x.as_bytes()[1]];
+            (f[0].to_string(), (b(f[1]), b(f[2]), f[3].to_string()))
+        })
+        .collect()
+}
+
+/// genotype "T/C" etc. from two bases, sorted as reference first
+fn gt(b: [u8; 2], refb: u8) -> String {
+    let (x, y) = if b[0] == refb || (b[1] != refb && b[0] < b[1]) { (b[0], b[1]) } else { (b[1], b[0]) };
+    format!("{}/{}", x as char, y as char)
+}
+
+/// diplotype from the alternative allele counts at both sites (unphased tools: a double
+/// heterozygote is read as e2/e4, the usual convention)
+fn dip(n1: usize, n2: usize) -> String {
+    if n1 == 1 && n2 == 1 {
+        return "e2/e4".into();
+    }
+    let mut h: Vec<&str> = (0..2).map(|i| apoewgs::db::allele(if i < n1 { b'C' } else { b'T' }, if i < n2 { b'T' } else { b'C' })).collect();
+    h.sort();
+    h.join("/")
+}
+
+/// bcftools query lines (POS REF ALT GT GQ AD) -> diplotype and genotypes; None for no call
+fn bcf(t: &str) -> Option<(String, [String; 2])> {
+    let mut n = [None, None];
+    let mut g = [String::new(), String::new()];
+    for l in t.lines() {
+        let f: Vec<&str> = l.split('\t').collect();
+        let k = match f[0] {
+            "44908684" => 0,
+            "44908822" => 1,
+            _ => continue,
+        };
+        let s = &apoewgs::db::SITES[k];
+        if f[3].contains('.') {
+            continue;
+        }
+        let alt: usize = f[3].split(['/', '|']).filter(|x| *x == "1").count();
+        n[k] = Some(alt);
+        let (r, a) = (s.refb as char, s.alt as char);
+        g[k] = match alt { 0 => format!("{r}/{r}"), 1 => format!("{r}/{a}"), _ => format!("{a}/{a}") };
+    }
+    Some((dip(n[0]?, n[1]?), g))
+}
+
+/// apoe-wgs results: a directory with S.json per sample, or one file with one result JSON per
+/// line (as kept in validation/results/calls)
+fn apoe_calls(p: &str) -> std::collections::HashMap<String, serde_json::Value> {
+    let mut m = std::collections::HashMap::new();
+    if std::path::Path::new(p).is_dir() {
+        for e in std::fs::read_dir(p).unwrap_or_else(|e| die(&format!("{p}: {e}"))) {
+            let e = e.unwrap().path();
+            let n = e.file_name().unwrap().to_string_lossy().into_owned();
+            if let Some(s) = n.strip_suffix(".json").filter(|s| !s.contains('.')) {
+                m.insert(s.to_string(), serde_json::from_str(&std::fs::read_to_string(&e).unwrap()).unwrap());
+            }
+        }
+    } else {
+        for l in read_text(p).lines().filter(|l| !l.is_empty()) {
+            let j: serde_json::Value = serde_json::from_str(l).unwrap_or_else(|e| die(&format!("{p}: {e}")));
+            m.insert(j["sample"].as_str().unwrap_or("").to_string(), j);
+        }
+    }
+    m
+}
+
+/// bcftools results: a directory with S.txt per sample, or one file with lines "S<TAB>query line"
+fn bcf_calls(p: &str) -> std::collections::HashMap<String, String> {
+    let mut m: std::collections::HashMap<String, String> = Default::default();
+    if std::path::Path::new(p).is_dir() {
+        for e in std::fs::read_dir(p).unwrap_or_else(|e| die(&format!("{p}: {e}"))) {
+            let e = e.unwrap().path();
+            let n = e.file_name().unwrap().to_string_lossy().into_owned();
+            if let Some(s) = n.strip_suffix(".txt") {
+                m.insert(s.to_string(), std::fs::read_to_string(&e).unwrap());
+            }
+        }
+    } else {
+        for l in read_text(p).lines() {
+            if let Some((s, r)) = l.split_once('\t') {
+                let e = m.entry(s.to_string()).or_default();
+                e.push_str(r);
+                e.push('\n');
+            }
+        }
+    }
+    m
+}
+
+/// plain or gzip-compressed text file
+fn read_text(p: &str) -> String {
+    use std::io::Read;
+    let b = std::fs::read(p).unwrap_or_else(|e| die(&format!("{p}: {e}")));
+    if b.starts_with(&[0x1f, 0x8b]) {
+        let mut s = String::new();
+        flate2::read::MultiGzDecoder::new(&b[..]).read_to_string(&mut s).unwrap_or_else(|e| die(&format!("{p}: {e}")));
+        s
+    } else {
+        String::from_utf8(b).unwrap_or_else(|e| die(&format!("{p}: {e}")))
+    }
+}
+
+/// `eval TRUTH.tsv SAMPLES.txt APOE BCF OUT.txt [POINTS.tsv]`: apoe-wgs and bcftools results
+/// (directories or collected files, see apoe_calls/bcf_calls) against the truth
+fn eval(a: &[String]) {
+    if a.len() < 5 {
+        die("usage: apoe-wgs-validate eval TRUTH.tsv SAMPLES.txt APOE_DIR BCF_DIR OUT.txt [POINTS.tsv]");
+    }
+    let tr = truth(&a[0]);
+    let samples: Vec<String> = std::fs::read_to_string(&a[1]).unwrap_or_else(|e| die(&format!("{}: {e}", a[1]))).lines().map(|l| l.trim().to_string()).filter(|l| !l.is_empty() && !l.starts_with('#')).collect();
+    #[derive(Default)]
+    struct C {
+        n: u64,
+        right: u64,
+        wrong: u64,
+        unc: u64,
+        unc_best_right: u64,
+        dh: u64,
+        dh_right: u64,
+        dh_reads: u64,
+        site: [[u64; 3]; 2],
+    }
+    let (mut ap, mut bc) = (C::default(), C::default());
+    let (aj, bj) = (apoe_calls(&a[2]), bcf_calls(&a[3]));
+    let mut points = String::from("sample\ttruth\tapoe_wgs\tapoe_best\tapoe_quality\trs429358_depth\trs7412_depth\tphase_by\tbcftools\n");
+    let mut wrong_list = vec![];
+    for s in &samples {
+        let Some((h1, h2, t)) = tr.get(s) else { die(&format!("{s}: no truth")) };
+        let tg = [gt(*h1, b'T'), gt(*h2, b'C')];
+        let dh = t == "e2/e4" || t == "e1/e3";
+        let Some(j) = aj.get(s) else { die(&format!("{s}: no apoe-wgs result")) };
+        let call = j["apoe"]["call"].as_str().unwrap_or("").to_string();
+        let best = j["apoe"]["best"].as_str().unwrap_or("").to_string();
+        ap.n += 1;
+        if call == "uncertain" {
+            ap.unc += 1;
+            ap.unc_best_right += (best == *t) as u64;
+        } else if call == *t {
+            ap.right += 1;
+        } else {
+            ap.wrong += 1;
+            wrong_list.push(format!("apoe-wgs {s} truth {t} call {call}"));
+        }
+        if dh {
+            ap.dh += 1;
+            ap.dh_right += (call == *t) as u64;
+            ap.dh_reads += (j["phase"]["decided_by"] == "reads" && call == *t) as u64;
+        }
+        for k in 0..2 {
+            let g = j["sites"][k]["genotype"].as_str().unwrap_or("");
+            ap.site[k][if g == "uncertain" { 2 } else if g == tg[k] { 0 } else { 1 }] += 1;
+        }
+        let b = bj.get(s).and_then(|t| bcf(t));
+        bc.n += 1;
+        match &b {
+            None => bc.unc += 1,
+            Some((d, g)) => {
+                if d == t {
+                    bc.right += 1
+                } else {
+                    bc.wrong += 1;
+                    wrong_list.push(format!("bcftools {s} truth {t} call {d}"));
+                }
+                if dh {
+                    bc.dh += 1;
+                    bc.dh_right += (d == t) as u64;
+                }
+                for k in 0..2 {
+                    bc.site[k][if g[k].is_empty() { 2 } else if g[k] == tg[k] { 0 } else { 1 }] += 1;
+                }
+            }
+        }
+        points += &format!(
+            "{s}\t{t}\t{call}\t{best}\t{}\t{}\t{}\t{}\t{}\n",
+            j["apoe"]["quality"], j["sites"][0]["depth"], j["sites"][1]["depth"], j["phase"]["decided_by"].as_str().unwrap_or("NA"), b.map(|x| x.0).unwrap_or("nocall".into())
+        );
+    }
+    let mut o = format!("# apoe-wgs-validate eval {}\n", a.iter().map(|x| std::path::Path::new(x).file_name().map(|f| f.to_string_lossy().into_owned()).unwrap_or_default()).collect::<Vec<_>>().join(" "));
+    o += &format!("apoe-wgs\tn {}\tright {}\twrong {}\tuncertain {}\tuncertain_best_right {}\tdouble_het {}\tdouble_het_right {}\tphase_from_reads {}\n", ap.n, ap.right, ap.wrong, ap.unc, ap.unc_best_right, ap.dh, ap.dh_right, ap.dh_reads);
+    o += &format!("bcftools\tn {}\tright {}\twrong {}\tuncertain {}\tdouble_het {}\tdouble_het_right {}\n", bc.n, bc.right, bc.wrong, bc.unc, bc.dh, bc.dh_right);
+    for (k, s) in apoewgs::db::SITES.iter().enumerate() {
+        for (name, c) in [("apoe-wgs", &ap), ("bcftools", &bc)] {
+            o += &format!("site\t{}\t{name}\tright {}\twrong {}\tuncertain {}\n", s.id, c.site[k][0], c.site[k][1], c.site[k][2]);
+        }
+    }
+    for w in &wrong_list {
+        o += &format!("wrong\t{w}\n");
+    }
+    std::fs::write(&a[4], &o).unwrap_or_else(|e| die(&format!("{}: {e}", a[4])));
+    print!("{o}");
+    if let Some(p) = a.get(5) {
+        std::fs::write(p, points).unwrap_or_else(|e| die(&format!("{p}: {e}")));
+    }
+}
+
+fn main() {
+    let a: Vec<String> = std::env::args().skip(1).collect();
+    match a.first().map(|s| s.as_str()) {
+        Some("outside") if a.len() == 3 => outside(&a[1], &a[2]),
+        Some("eval") => eval(&a[1..]),
+        Some("collect") if a.len() == 5 => collect(&a[1..]),
+        Some("truth-vcf") if a.len() == 3 => truth_vcf(&a[1], &a[2]),
+        Some("truth-pileup") if a.len() == 3 => truth_pileup(&a[1], &a[2]),
+        _ => die("usage: apoe-wgs-validate outside GENOME.fa OUT.txt.gz | eval TRUTH.tsv SAMPLES.txt APOE BCF OUT.txt [POINTS.tsv] | collect SAMPLES.txt APOE_DIR BCF_DIR OUT_PREFIX | truth-vcf PHASED.vcf.gz OUT.tsv | truth-pileup DIR OUT.tsv"),
+    }
+}
+
+/// `collect SAMPLES.txt APOE_DIR BCF_DIR OUT_PREFIX`: the per-sample results of one run as two
+/// gzip files for the repository (OUT_PREFIX.apoe.jsonl.gz, OUT_PREFIX.bcftools.tsv.gz); the JSON
+/// lines are the unchanged result files with `seconds` set to 0, so a rerun gives the same bytes
+fn collect(a: &[String]) {
+    let samples: Vec<String> = read_text(&a[0]).lines().map(|l| l.trim().to_string()).filter(|l| !l.is_empty() && !l.starts_with('#')).collect();
+    let (aj, bj) = (apoe_calls(&a[1]), bcf_calls(&a[2]));
+    let mut ao = flate2::write::GzEncoder::new(std::fs::File::create(format!("{}.apoe.jsonl.gz", a[3])).unwrap(), flate2::Compression::best());
+    let mut bo = flate2::write::GzEncoder::new(std::fs::File::create(format!("{}.bcftools.tsv.gz", a[3])).unwrap(), flate2::Compression::best());
+    for s in &samples {
+        let mut j = aj.get(s).cloned().unwrap_or_else(|| die(&format!("{s}: no apoe-wgs result")));
+        j["seconds"] = serde_json::json!(0);
+        writeln!(ao, "{}", serde_json::to_string(&j).unwrap()).unwrap();
+        for l in bj.get(s).map(|x| x.as_str()).unwrap_or("").lines() {
+            writeln!(bo, "{s}\t{l}").unwrap();
+        }
+    }
+    ao.finish().unwrap();
+    bo.finish().unwrap();
+}
+
+/// one truth line: sample, bases of haplotype 1 and 2 at rs429358, at rs7412, diplotype
+fn truth_line(s: &str, b: [[u8; 2]; 2]) -> String {
+    let mut h = [apoewgs::db::allele(b[0][0], b[1][0]), apoewgs::db::allele(b[0][1], b[1][1])];
+    h.sort();
+    format!("{s}\t{}{}\t{}{}\t{}/{}\n", b[0][0] as char, b[0][1] as char, b[1][0] as char, b[1][1] as char, h[0], h[1])
+}
+
+/// `truth-vcf PHASED.vcf.gz OUT.tsv`: truth from a phased assembly VCF (HPRC release 2
+/// Minigraph-Cactus GRCh38, region chr19:44.90-44.91 Mb): bases of both haplotypes at the two
+/// sites; only top-level records (LV=0); a sample with a missing allele at a site is left out
+fn truth_vcf(vcf: &str, out: &str) {
+    let t = read_text(vcf);
+    let mut names: Vec<String> = vec![];
+    // per sample: base of haplotype 1/2 at each site, reference unless a record says otherwise
+    let mut b: Vec<[[u8; 2]; 2]> = vec![];
+    let mut missing: Vec<bool> = vec![];
+    for l in t.lines() {
+        if l.starts_with("##") {
+            continue;
+        }
+        let f: Vec<&str> = l.split('\t').collect();
+        if l.starts_with('#') {
+            names = f[9..].iter().map(|x| x.to_string()).collect();
+            let r = [apoewgs::db::SITES[0].refb, apoewgs::db::SITES[1].refb];
+            b = vec![[[r[0]; 2], [r[1]; 2]]; names.len()];
+            missing = vec![false; names.len()];
+            continue;
+        }
+        let Some(k) = apoewgs::db::SITES.iter().position(|s| f[1] == s.pos.to_string()) else { continue };
+        if !f[7].split(';').any(|x| x == "LV=0") {
+            continue;
+        }
+        let site = &apoewgs::db::SITES[k];
+        if f[3] != (site.refb as char).to_string() {
+            die(&format!("{vcf}: {} has REF {}", site.id, f[3]));
+        }
+        let alts: Vec<&str> = f[4].split(',').collect();
+        for (i, g) in f[9..].iter().enumerate() {
+            let al: Vec<&str> = g.split(':').next().unwrap().split(['|', '/']).collect();
+            if al.len() != 2 {
+                missing[i] = true;
+                continue;
+            }
+            for (h, x) in al.iter().enumerate() {
+                match *x {
+                    "." => missing[i] = true,
+                    "0" => {}
+                    n => {
+                        let a = alts[n.parse::<usize>().unwrap() - 1];
+                        b[i][k][h] = if a.len() == 1 { a.as_bytes()[0] } else { b'N' };
+                    }
+                }
+            }
+        }
+    }
+    let mut o = String::new();
+    let mut rows: Vec<(String, String)> = vec![];
+    for (i, s) in names.iter().enumerate() {
+        if !missing[i] && b[i].iter().flatten().all(|c| b"ACGT".contains(c)) {
+            rows.push((s.clone(), truth_line(s, b[i])));
+        }
+    }
+    rows.sort();
+    for r in rows {
+        o += &r.1;
+    }
+    std::fs::write(out, &o).unwrap_or_else(|e| die(&format!("{out}: {e}")));
+    eprintln!("{} of {} samples complete", o.lines().count(), names.len());
+}
+
+/// `truth-pileup DIR OUT.tsv`: truth from assembly contigs aligned to GRCh38 (HGSVC3), one file
+/// DIR/S.H.txt per sample and haplotype with the pileup at both sites ("S H base:depth:bases"
+/// twice, from validation/scripts/hgsvc3_pileup.sh); a sample needs exactly one contig base per
+/// site and haplotype
+fn truth_pileup(dir: &str, out: &str) {
+    let mut m: std::collections::BTreeMap<String, [[Option<u8>; 2]; 2]> = Default::default();
+    for e in std::fs::read_dir(dir).unwrap_or_else(|e| die(&format!("{dir}: {e}"))) {
+        let p = e.unwrap().path();
+        if p.extension().and_then(|x| x.to_str()) != Some("txt") {
+            continue;
+        }
+        let t = std::fs::read_to_string(&p).unwrap();
+        let f: Vec<&str> = t.trim_end().split('\t').collect();
+        if f.len() != 4 {
+            continue;
+        }
+        let h: usize = f[1].parse::<usize>().unwrap() - 1;
+        let e = m.entry(f[0].to_string()).or_default();
+        for k in 0..2 {
+            let c: Vec<&str> = f[2 + k].split(':').collect();
+            if c.len() != 3 || c[1] != "1" {
+                continue;
+            }
+            let x = c[2].as_bytes()[0].to_ascii_uppercase();
+            e[k][h] = Some(if x == b'.' || x == b',' { c[0].as_bytes()[0] } else { x });
+        }
+    }
+    let mut o = String::new();
+    for (s, v) in &m {
+        if v.iter().flatten().all(|x| x.is_some_and(|c| b"ACGT".contains(&c))) {
+            o += &truth_line(s, [[v[0][0].unwrap(), v[0][1].unwrap()], [v[1][0].unwrap(), v[1][1].unwrap()]]);
+        }
+    }
+    std::fs::write(out, &o).unwrap_or_else(|e| die(&format!("{out}: {e}")));
+    eprintln!("{} of {} samples complete", o.lines().count(), m.len());
+}

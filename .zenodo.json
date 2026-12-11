@@ -1,0 +1,24 @@
+{
+  "title": "apoe-wgs: LPA KIV-2 copy number, KIV-2 alleles and Lp(a) variants from whole-genome sequencing",
+  "upload_type": "software",
+  "description": "<p>Single Rust program that determines the number of LPA KIV-2 repeats of both chromosomes with a 95 % interval, the copies of each allele where the reads separate them, and the genotypes of rs10455872, rs3798220 and rs41272114 from short-read whole-genome sequencing (FASTQ, BAM or CRAM), with no external tool or interpreter at run time. Developed and checked on haplotype-resolved assemblies of the Human Pangenome Reference Consortium and compared with KILDA on the same reads: on 145 check genomes the mean absolute error was 0.75 KIV-2 copies (KILDA 3.44), and on 57 unseen HGSVC3 genomes, measured once with the frozen version, 0.75 (KILDA 3.75), with no wrong genotype. Research use only.</p>",
+  "creators": [
+    {
+      "name": "Jungwirth, Peter",
+      "affiliation": "PJ Labs",
+      "orcid": "0009-0001-3351-1179"
+    }
+  ],
+  "license": "mit",
+  "keywords": [
+    "LPA",
+    "lipoprotein(a)",
+    "Lp(a)",
+    "KIV-2",
+    "copy number",
+    "whole-genome sequencing",
+    "Rust"
+  ],
+  "access_right": "open",
+  "version": "0.1.0"
+}

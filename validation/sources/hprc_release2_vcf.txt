@@ -1,0 +1,2 @@
+# HPRC release 2, Minigraph-Cactus GRCh38 VCF (phased, 232 samples); region chr19:44904001-44911000
+https://human-pangenomics.s3.amazonaws.com/pangenomes/freeze/release2/minigraph-cactus/hprc-v2.0-mc-grch38.wave.vcf.gz

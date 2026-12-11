@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>apoe-wgs Ablauf</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* PJ Labs: IBM Plex Mono 400/500, Gold als einziger Akzent, hell und dunkel.
+   Das Schema steht als Daten (Boxen, Pfeile von Box zu Box) im Element #schema-data; das Skript
+   zeichnet es, und tests/ablauf.rs prüft dieselben Daten: jeder Pfeil beginnt und endet an einer
+   Boxkante, kein Pfeil schneidet eine andere Box, jede Box außer den Eingängen hat einen Pfeil
+   hinein, jeder Text passt in seine Box, jede Zahl stimmt mit validation/results überein. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e0e0e);--ink:light-dark(#141414,#ececec);--mut:light-dark(#5f5f5f,#a3a3a3);--line:light-dark(#d6d6d6,#333);--box:light-dark(#f6f6f4,#171717);--acc:light-dark(#a88600,#d7af00);--acc-t:light-dark(#7A5A16,#D4AE5C);--accbg:light-dark(#fbf4d9,#2a2408)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 "IBM Plex Mono",ui-monospace,Menlo,monospace;font-weight:400}
+b,strong,h1,h2,h3,th{font-weight:500}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px);max-width:1320px;margin:0 auto}
+h1{font-size:clamp(26px,3.4vw,40px);line-height:1.1;margin:0 0 10px}
+h2{font-size:21px;line-height:1.25;margin:44px 0 12px}
+p{max-width:84ch;margin:0 0 12px}
+.lead{color:var(--mut)}
+.wide{overflow-x:auto;border:1px solid var(--line);border-radius:6px}
+.wide svg{min-width:900px;display:block;width:100%;height:auto}
+figcaption{color:var(--mut);font-size:13px;margin-top:10px;max-width:96ch}
+table{border-collapse:collapse;width:100%;font-size:14px;margin-top:8px}
+th,td{text-align:left;vertical-align:top;padding:8px 10px;border-bottom:1px solid var(--line)}
+th{color:var(--mut)}td.n{text-align:right;white-space:nowrap}
+code{font-family:inherit;background:var(--box);padding:1px 5px;border-radius:3px;overflow-wrap:anywhere}
+.note{border-left:3px solid var(--acc);background:var(--accbg);padding:10px 14px;margin:18px 0;max-width:96ch}
+nav{display:flex;gap:18px;flex-wrap:wrap;font-size:14px;margin-top:18px}nav a{color:var(--acc-t);text-decoration:none}
+svg text{font-family:"IBM Plex Mono",ui-monospace,monospace;fill:currentColor}
+</style>
+</head>
+<body>
+<div class="band">
+<h1>apoe-wgs: von den Reads zur KIV-2-Kopienzahl, den KIV-2-Allelen und den Lp(a)-Varianten</h1>
+<p class="lead">Was das Programm im Einzelnen tut. Es braucht keine Einrichtung: das Panel entsteht bei jedem Start aus dem eingebauten GRCh38-Fenster um LPA. Danach geht jede Probe denselben Weg: Lesen, Zählen, KIV-2-Kopien, Allele, Genotypen, Schreiben. Alles läuft in einem einzigen Rust-Programm, ohne weitere Werkzeuge.</p>
+<nav><a href="#schema">Gesamtschema</a><a href="#panel">Panel</a><a href="#lauf">Lauf je Probe</a><a href="#kopien">KIV-2-Kopien</a><a href="#allele">Allele</a><a href="#genotypen">Genotypen</a><a href="#ausgabe">Ausgabe</a><a href="#stand">Stand</a></nav>
+
+<figure id="schema">
+<div class="wide"><svg id="svg" viewBox="0 0 1260 680" role="img" aria-label="Ablaufschema von apoe-wgs: Panel aus dem eingebauten GRCh38-Fenster, danach je Probe Lesen, Zählen, KIV-2-Kopien, Allele, Genotypen und Schreiben der Ergebnisdateien"></svg></div>
+<figcaption>Abbildung 1. Oben das Panel, das bei jedem Start in Bruchteilen einer Sekunde entsteht, in der Mitte der Weg jeder Probe, unten das Laufprotokoll, in das jeder Schritt schreibt. Gold: das Panel und die drei Rechenkerne. Die Allel-Aufteilung braucht die KIV-2-Tiefe aus dem Schritt davor. Vor dem Lesen prüft das Programm alle Pfade, den Index und den Ausgabeordner; ein Fehler endet sofort mit seinem Fehlercode (AW-E…).</figcaption>
+</figure>
+
+<script type="application/json" id="schema-data">
+{
+ "lanes": [
+  {"y": 22, "label": "BEI JEDEM START: PANEL", "label_en": "AT EVERY START: PANEL"},
+  {"y": 232, "label": "JE PROBE: LAUF", "label_en": "PER SAMPLE: RUN"},
+  {"y": 560, "label": "PROTOKOLL", "label_en": "RUN LOG"}
+ ],
+ "boxes": [
+  {"id": "win", "x": 20, "y": 44, "w": 210, "h": 60, "kind": "in", "title": "GRCh38-Fenster", "lines": ["chr6:160,45-160,70 Mb"], "title_en": "GRCh38 window", "lines_en": ["chr6:160.45-160.70 Mb"]},
+  {"id": "mk", "x": 20, "y": 130, "w": 210, "h": 60, "kind": "in", "title": "Allel-Marker", "lines": ["580 31-mere"], "title_en": "Allele markers", "lines_en": ["580 31-mers"]},
+  {"id": "panel", "x": 250, "y": 44, "w": 220, "h": 146, "kind": "step", "title": "Panel bauen", "lines": ["KIV-2: 31-mere, die", "6x im Block stehen;", "Einzelkopie-Teil LPA;", "3 SNP-Stellen;", "Genomfilter (GRCh38)"], "title_en": "Build the panel", "lines_en": ["KIV-2: 31-mers found", "6x in the block;", "single-copy part LPA;", "3 SNP sites;", "genome filter (GRCh38)"]},
+  {"id": "db", "x": 510, "y": 110, "w": 460, "h": 80, "kind": "data", "title": "Panel im Speicher", "lines": ["KIV-2-, Einzelkopie-, SNP- und", "Marker-31-mere"], "title_en": "Panel in memory", "lines_en": ["KIV-2, single-copy, SNP and", "marker 31-mers"]},
+  {"id": "fq", "x": 20, "y": 256, "w": 152, "h": 70, "kind": "in", "title": "FASTQ", "lines": ["Paar, einzeln", "oder Strom"], "title_en": "FASTQ", "lines_en": ["pair, single", "or stream"]},
+  {"id": "bam", "x": 20, "y": 400, "w": 152, "h": 80, "kind": "in", "title": "BAM / CRAM", "lines": ["mit Index;", "CRAM ohne FASTA"], "title_en": "BAM / CRAM", "lines_en": ["with index;", "CRAM, no FASTA"]},
+  {"id": "rfq", "x": 188, "y": 256, "w": 162, "h": 70, "kind": "step", "title": "Lesen FASTQ", "lines": ["alle Reads,", "mehrere Threads"], "title_en": "Read FASTQ", "lines_en": ["all reads,", "several threads"]},
+  {"id": "rbam", "x": 188, "y": 400, "w": 162, "h": 80, "kind": "step", "title": "Lesen BAM/CRAM", "lines": ["LPA-Fenster chr6", "+ Reads ohne Ort"], "title_en": "Read BAM/CRAM", "lines_en": ["LPA window chr6", "+ unplaced reads"]},
+  {"id": "cnt", "x": 366, "y": 256, "w": 180, "h": 236, "kind": "step", "title": "Zählen", "lines": ["kanonische 31-mere", "je Read gegen", "das Panel;", "Mates ohne Partner", "fallen weg"], "title_en": "Count", "lines_en": ["canonical 31-mers", "per read against", "the panel;", "mates without", "partner dropped"]},
+  {"id": "cn", "x": 562, "y": 256, "w": 180, "h": 112, "kind": "core", "title": "KIV-2-Kopien", "lines": ["2 x Mittel KIV-2 /", "Mittel Einzelkopie", "95 %: 10-kb-Blöcke"], "title_en": "KIV-2 copies", "lines_en": ["2 x mean KIV-2 /", "mean single-copy", "95 %: 10 kb blocks"]},
+  {"id": "al", "x": 758, "y": 256, "w": 170, "h": 112, "kind": "core", "title": "Allele", "lines": ["Marker-Tiefe /", "KIV-2-Tiefe;", "Gipfel p und 1-p;", "mind. 40 Marker"], "title_en": "Alleles", "lines_en": ["marker depth /", "KIV-2 depth;", "peaks p and 1-p;", "at least 40"]},
+  {"id": "gt", "x": 562, "y": 392, "w": 180, "h": 100, "kind": "core", "title": "Genotypen", "lines": ["Stimme je Read;", "Binomialmodell;", "GQ < 20: unsicher"], "title_en": "Genotypes", "lines_en": ["one vote per read;", "binomial model;", "GQ < 20: unsure"]},
+  {"id": "wr", "x": 944, "y": 256, "w": 108, "h": 236, "kind": "step", "title": "Schreiben", "lines": ["5 Dateien"], "title_en": "Write", "lines_en": ["5 files"]},
+  {"id": "o1", "x": 1068, "y": 256, "w": 172, "h": 44, "kind": "out", "title": "PREFIX.tsv, .json", "lines": [], "title_en": "PREFIX.tsv, .json", "lines_en": []},
+  {"id": "o2", "x": 1068, "y": 316, "w": 172, "h": 44, "kind": "out", "title": ".details.json", "lines": [], "title_en": ".details.json", "lines_en": []},
+  {"id": "o3", "x": 1068, "y": 376, "w": 172, "h": 44, "kind": "out", "title": ".report.json", "lines": [], "title_en": ".report.json", "lines_en": []},
+  {"id": "o4", "x": 1068, "y": 436, "w": 172, "h": 44, "kind": "out", "title": ".html (DE/EN)", "lines": [], "title_en": ".html (DE/EN)", "lines_en": []},
+  {"id": "log", "x": 366, "y": 584, "w": 874, "h": 60, "kind": "out", "title": "PREFIX.log.jsonl und .log.txt", "lines": ["Kopf, jeder Schritt mit Zählungen, jede Entscheidung mit Grund und Wert, Fehlercodes"], "title_en": "PREFIX.log.jsonl and .log.txt", "lines_en": ["header, every step with counts, every decision with reason and value, error codes"]}
+ ],
+ "arrows": [
+  {"from": "win", "to": "panel", "route": "h"},
+  {"from": "mk", "to": "panel", "route": "h"},
+  {"from": "panel", "to": "db", "route": "h"},
+  {"from": "db", "to": "cnt", "route": "v"},
+  {"from": "db", "to": "cn", "route": "v"},
+  {"from": "fq", "to": "rfq", "route": "h"},
+  {"from": "bam", "to": "rbam", "route": "h"},
+  {"from": "rfq", "to": "cnt", "route": "h"},
+  {"from": "rbam", "to": "cnt", "route": "h"},
+  {"from": "cnt", "to": "cn", "route": "h"},
+  {"from": "cnt", "to": "gt", "route": "h"},
+  {"from": "cn", "to": "al", "route": "h"},
+  {"from": "al", "to": "wr", "route": "h"},
+  {"from": "gt", "to": "wr", "route": "h"},
+  {"from": "wr", "to": "o1", "route": "h"},
+  {"from": "wr", "to": "o2", "route": "h"},
+  {"from": "wr", "to": "o3", "route": "h"},
+  {"from": "wr", "to": "o4", "route": "h"},
+  {"from": "cnt", "to": "log", "route": "v"},
+  {"from": "gt", "to": "log", "route": "v"},
+  {"from": "al", "to": "log", "route": "v"},
+  {"from": "wr", "to": "log", "route": "v"}
+ ]
+}
+</script>
+<script>
+// zeichnet #schema-data; dieselben Regeln wie tests/ablauf.rs (route h: waagrecht in der Mitte der
+// gemeinsamen Höhe, route v: senkrecht in der Mitte der gemeinsamen Breite)
+(function(){
+const d=JSON.parse(document.getElementById('schema-data').textContent),s=document.getElementById('svg'),N='http://www.w3.org/2000/svg';
+const el=(t,a,p)=>{const e=document.createElementNS(N,t);for(const k in a)e.setAttribute(k,a[k]);(p||s).appendChild(e);return e};
+const defs=el('defs',{});const m=el('marker',{id:'ar',viewBox:'0 0 10 10',refX:9,refY:5,markerWidth:7,markerHeight:7,orient:'auto'},defs);el('path',{d:'M0 0L10 5L0 10z',fill:'currentColor'},m);
+for(const l of d.lanes){const t=el('text',{x:20,y:l.y,'font-size':15,'font-weight':500,style:'fill:var(--acc)'});t.textContent=l.label;el('line',{x1:20,y1:l.y+8,x2:1240,y2:l.y+8,stroke:'currentColor','stroke-opacity':.25})}
+const B={};for(const b of d.boxes){B[b.id]=b;const gold=b.kind==='data'||b.kind==='core';
+el('rect',{x:b.x,y:b.y,width:b.w,height:b.h,rx:5,fill:'none',stroke:gold?'var(--acc)':'currentColor','stroke-width':gold?2:1.2,'stroke-dasharray':b.kind==='out'?'4 3':''}).style.stroke=gold?'var(--acc)':'';
+const t=el('text',{x:b.x+8,y:b.y+22,'font-size':15,'font-weight':500});t.textContent=b.title;
+b.lines.forEach((ln,i)=>{const u=el('text',{x:b.x+8,y:b.y+40+i*19,'font-size':15,opacity:.75});u.textContent=ln})}
+for(const a of d.arrows){const A=B[a.from],C=B[a.to];let x1,y1,x2,y2;
+if(a.route==='h'){const y=(Math.max(A.y,C.y)+Math.min(A.y+A.h,C.y+C.h))/2;y1=y2=y;if(C.x>=A.x+A.w){x1=A.x+A.w;x2=C.x}else{x1=A.x;x2=C.x+C.w}}
+else{const x=(Math.max(A.x,C.x)+Math.min(A.x+A.w,C.x+C.w))/2;x1=x2=x;if(C.y>=A.y+A.h){y1=A.y+A.h;y2=C.y}else{y1=A.y;y2=C.y+C.h}}
+el('line',{x1,y1,x2,y2,stroke:'currentColor','stroke-width':1.2,'marker-end':'url(#ar)'})}
+})();
+</script>
+
+<h2 id="panel">Panel, bei jedem Start</h2>
+<table>
+<tr><th>Teil</th><th>Was es ist</th></tr>
+<tr><td>GRCh38-Fenster</td><td>chr6:160.450.000-160.700.000 aus GRCh38, im Programm enthalten. Darin liegt der KIV-2-Block mit 6 Kopien (Periode etwa 5,5 kb).</td></tr>
+<tr><td>KIV-2-31-mere</td><td>Die 31-mere, die im Fenster genau sechsmal mit KIV-2-Abstand vorkommen, ohne die, die der Genomfilter verwirft: 2737 (ohne Filter 2741).</td></tr>
+<tr><td>Einzelkopie-31-mere</td><td>31-mere des LPA-Gens außerhalb des KIV-2-Blocks, die im ganzen GRCh38 nur einmal vorkommen; ihre Tiefe gilt als zwei Kopien.</td></tr>
+<tr><td>SNP-31-mere</td><td>Alle 31-mere über rs10455872, rs3798220 und rs41272114, je mit Referenz- und Variantenbase.</td></tr>
+<tr><td>Genomfilter</td><td>31-mere, die auch anderswo in GRCh38 vorkommen, fallen weg (<code>APOE_GENOME_FILTER</code>).</td></tr>
+<tr><td>Allel-Marker</td><td>580 31-mere (data/kiv2_allele_markers.txt), die in mindestens 90 % der KIV-2-Kopien eines Entwicklungs-Haplotyps und in höchstens 80 % der Entwicklungs-Haplotypen vorkommen.</td></tr>
+</table>
+
+<h2 id="lauf">Lauf je Probe</h2>
+<table>
+<tr><th>Schritt im Protokoll</th><th>Was geschieht</th></tr>
+<tr><td><code>panel</code></td><td>Panel bauen, Zahl der 31-mere je Art ins Protokoll.</td></tr>
+<tr><td><code>reads</code></td><td>FASTQ: jedes Read, als Paar, einzeln, verschränkt oder über die Standardeingabe. BAM/CRAM: über den Index nur das LPA-Fenster von chr6 (GRCh38 160.450.000-160.700.000, GRCh37 160.871.032-161.121.032) und alle unplatzierten Reads; Sekundär- und Supplementär-Einträge fallen weg, Mates werden über den Namen gepaart, Mates ohne Partner zählen nicht. Jedes Read wird in kanonische 31-mere zerlegt und gegen das Panel gezählt. Alle Wege geben dasselbe Ergebnis (byte-gleich geprüft). CRAM wird mit dem eingebauten Stück von GRCh38 bzw. GRCh37 (LPA-Fenster mit 100 kb Rand) ohne Referenz-FASTA gelesen.</td></tr>
+<tr><td><code>copy_number</code></td><td>Siehe unten.</td></tr>
+<tr><td><code>genotypes</code></td><td>Siehe unten.</td></tr>
+<tr><td><code>alleles</code></td><td>Siehe unten.</td></tr>
+<tr><td><code>write</code></td><td>PREFIX.tsv, PREFIX.json, PREFIX.details.json, PREFIX.report.json, PREFIX.html.</td></tr>
+</table>
+
+<h2 id="kopien">KIV-2-Kopien</h2>
+<p>KIV-2-Kopien beider Chromosomen = 2 × mittlere Zählung der KIV-2-31-mere (Nullen eingeschlossen) / mittlere Zählung der Einzelkopie-31-mere. Das 95-%-Intervall ist ± 1,96 × Kopien × Streuung der Tiefe zwischen den 10-kb-Blöcken des Einzelkopie-Teils (Blöcke mit mindestens 2000 31-meren). Unter einer Einzelkopie-Tiefe von 2 endet der Lauf mit AW-E018.</p>
+
+<h2 id="allele">Allele</h2>
+<p>Für jeden der 580 Marker der Anteil an der KIV-2-Tiefe; berücksichtigt werden Anteile zwischen 0,08 und 0,92. Für p von 0,08 bis 0,50 zählt das Programm die Marker in einem Fenster von ± 0,03 um p und um 1−p; das kleinere der beiden ist die Stütze. Ist die beste Stütze mindestens 40, wird p aus den Markern beider Gipfel verfeinert, und die Kopien teilen sich in p × Kopien und (1−p) × Kopien. Sonst bleibt die Aufteilung offen (NA). Abschalten: <code>APOE_ALLELES=0</code>.</p>
+
+<h2 id="genotypen">Genotypen</h2>
+<p>Je Variante zählt jedes Read eine Stimme: für die Referenz, wenn mehr seiner 31-mere über der Stelle die Referenzbase tragen, sonst für die Variante (<code>APOE_GT_READS</code>); Binomialmodell mit Fehlerrate 0,01 für 0/0, 0/1 und 1/1. Die Qualität ist 10 × der Abstand der besten zur zweitbesten log10-Likelihood; unter 20 heißt der Genotyp „uncertain“ (<code>APOE_MIN_GQ</code>).</p>
+
+<h2 id="ausgabe">Ausgabe</h2>
+<table>
+<tr><th>Datei</th><th>Inhalt</th></tr>
+<tr><td><code>PREFIX.tsv</code></td><td>eine Zeile: KIV-2-Kopien mit 95-%-Intervall, Einzelkopie-Tiefe, kleineres und größeres Allel, je Variante Genotyp, Tiefen und Qualität</td></tr>
+<tr><td><code>PREFIX.json</code></td><td>dasselbe als JSON (Schema genome.lpa.v1), dazu Stütze der Aufteilung und Wirkung der Varianten</td></tr>
+<tr><td><code>PREFIX.details.json</code></td><td>Messwerte hinter dem Ergebnis (Schema genome.lpa.details.v1): Tiefe je 10-kb-Block, KIV-2 entlang der Wiederholung, Allel-Marker, Reads und 31-mere je Variante</td></tr>
+<tr><td><code>PREFIX.report.json</code></td><td>Berichtsteil für Genome (genome.report.v1), Deutsch und Englisch</td></tr>
+<tr><td><code>PREFIX.html</code></td><td>Ergebnisseite mit den Reitern Ergebnis und Details und Grafiken zu jedem Kernergebnis; Deutsch/Englisch und Reiter umschaltbar auch ohne JavaScript; druckbar mit Seitenzahlen</td></tr>
+<tr><td><code>PREFIX.log.jsonl</code>, <code>.log.txt</code></td><td>Laufprotokoll genome.log.v1</td></tr>
+</table>
+
+<h2 id="stand">Stand der Validierung</h2>
+<p>Auf <span data-v="check.txt:apoe-wgs KIV-2:n">145</span> Prüfproben mit assemblierten Haplotypen (HPRC) liegt die KIV-2-Kopienzahl im Mittel <span data-v="check.txt:apoe-wgs KIV-2:MAE">0.75</span> Kopien neben der Wahrheit, bei KILDA <span data-v="check.txt:KILDA KIV-2:MAE">3.44</span>. Auf eine Kopie genau: apoe-wgs <span data-v="check.txt:apoe-wgs KIV-2:within 1">104</span>, KILDA <span data-v="check.txt:KILDA KIV-2:within 1">5</span>. Auf <span data-v="dev.txt:apoe-wgs KIV-2:n">78</span> Entwicklungsproben: apoe-wgs <span data-v="dev.txt:apoe-wgs KIV-2:MAE">0.76</span>, KILDA <span data-v="dev.txt:KILDA KIV-2:MAE">3.59</span>. Auf <span data-v="unseen.txt:apoe-wgs KIV-2:n">57</span> ungesehenen Proben (HGSVC3), einmal mit dem eingefrorenen Stand gemessen: apoe-wgs <span data-v="unseen.txt:apoe-wgs KIV-2:MAE">0.75</span>, KILDA <span data-v="unseen.txt:KILDA KIV-2:MAE">3.75</span>. Laufzeit am MacBook Air M5 mit HG002 30x: BAM 0,43 s, FASTQ-Paar 263 s mit 4 Threads; KILDA 5683 s und 2873 s.</p>
+<div class="note">Alle Zahlen dieser Seite stammen aus <code>validation/results</code>, geschrieben von <code>apoe-wgs-validate</code>; ein Test vergleicht sie.</div>
+</div>
+</body>
+</html>

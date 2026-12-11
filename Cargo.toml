@@ -1,0 +1,35 @@
+[package]
+name = "apoe-wgs"
+version = "0.1.0"
+edition = "2024"
+description = "APOE genotype from whole-genome sequencing: rs429358 and rs7412 with quality, read-based phase and the e2/e3/e4 diplotype"
+license = "MIT"
+repository = "https://github.com/pjlabsdev/apoe-wgs"
+
+[lib]
+name = "apoewgs"
+path = "src/lib.rs"
+
+[dependencies]
+ahash = "0.8.12"
+flate2 = "1.1.11"
+md-5 = "0.11.0"
+noodles = { version = "0.119", features = ["bam", "cram", "sam", "bgzf", "core", "fasta", "csi"] }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = { version = "1.0.154", features = ["preserve_order"] }
+# only for `apoe-wgs-validate paper` (the report as PDF): cargo build --release --features paper
+typst = { version = "0.15.1", optional = true }
+typst-layout = { version = "0.15.1", optional = true }
+typst-pdf = { version = "0.15.1", optional = true }
+typst-svg = { version = "0.15.1", optional = true }
+
+[features]
+paper = ["dep:typst", "dep:typst-layout", "dep:typst-pdf", "dep:typst-svg"]
+
+[profile.release]
+opt-level = 3
+
+# noodles-cram 0.102.0 with one change (vendor/noodles-cram/PATCH.md): CRAM slices whose reference
+# part is not built into the program are decoded without the MD5 check; their bases come out as 0
+[patch.crates-io]
+noodles-cram = { path = "vendor/noodles-cram" }

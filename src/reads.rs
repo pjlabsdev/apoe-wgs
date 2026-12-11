@@ -1,0 +1,463 @@
+//! Read input: every read of two FASTQ files, of one FASTQ file (single-end or interleaved) or of
+//! the BAM/CRAM read set is placed on the APOE window (align.rs). Fragments (read pairs, or single
+//! reads) with at least one placed read are kept with their alignments. Both inputs feed the same
+//! collector, so they treat the same reads the same way.
+use crate::align::{self, Aln};
+use crate::db::Db;
+use std::io::{BufRead, BufReader, Read};
+use std::sync::Arc;
+
+/// a fragment with at least one read on the window: alignments of mate 1 and mate 2 (None: the
+/// mate is not on the window or there is no mate)
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Frag {
+    pub name: String,
+    pub mates: [Option<Aln>; 2],
+    pub paired: bool,
+}
+
+#[derive(Default, Clone, Copy, Debug, serde::Serialize)]
+pub struct Stats {
+    /// fragments (read pairs or single reads) and reads seen
+    pub fragments: u64,
+    pub reads: u64,
+    /// reads with an anchor 31-mer, reads aligned with at least the minimum score, reads longer
+    /// than align::MAX_LEN that were not aligned
+    pub anchored: u64,
+    pub aligned: u64,
+    pub too_long: u64,
+}
+
+pub struct Collected {
+    pub stats: Stats,
+    pub frags: Vec<Frag>,
+}
+
+/// bytes of the input files read so far, for the progress events
+static READ_BYTES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+struct Counting<R>(R);
+
+impl<R: Read> Read for Counting<R> {
+    fn read(&mut self, b: &mut [u8]) -> std::io::Result<usize> {
+        let n = self.0.read(b)?;
+        READ_BYTES.fetch_add(n as u64, std::sync::atomic::Ordering::Relaxed);
+        Ok(n)
+    }
+}
+
+/// progress event every 2 million fragments: bytes read of the input files against their size
+struct Progress {
+    total: u64,
+    since: f64,
+}
+
+impl Progress {
+    fn new(paths: &[&str]) -> Progress {
+        let total = paths.iter().filter(|p| **p != "-").filter_map(|p| std::fs::metadata(p).ok()).map(|m| m.len()).sum();
+        Progress { total, since: crate::runlog::secs() }
+    }
+    fn tick(&self, n: u64) {
+        if n % 2_000_000 == 0 && n > 0 {
+            let done = READ_BYTES.load(std::sync::atomic::Ordering::Relaxed);
+            if self.total > 0 {
+                crate::runlog::progress("reads", (done >> 20) as usize, (self.total >> 20).max(1) as usize, self.since);
+            } else {
+                crate::runlog::note("reads", &format!("{n} fragments so far"));
+            }
+            eprintln!("[reads] {n} fragments");
+        }
+    }
+}
+
+type Fail = (&'static str, String);
+
+pub struct Collector {
+    db: Arc<Db>,
+    c: Collected,
+    /// `apoe-wgs extract`: every pair goes here as interleaved FASTQ instead of being aligned
+    dump: Option<Box<dyn std::io::Write + Send>>,
+}
+
+impl Collector {
+    /// a collector that writes every pair as interleaved FASTQ (Phred+33) and aligns nothing
+    pub fn dump(db: Arc<Db>, w: Box<dyn std::io::Write + Send>) -> Collector {
+        Collector { db, c: Collected { stats: Stats::default(), frags: vec![] }, dump: Some(w) }
+    }
+
+    pub fn new(db: Arc<Db>) -> Collector {
+        Collector { db, c: Collected { stats: Stats::default(), frags: vec![] }, dump: None }
+    }
+
+    fn one(&mut self, s: &[u8], q: &[u8]) -> Option<Aln> {
+        let st = &mut self.c.stats;
+        st.reads += 1;
+        if s.len() > align::MAX_LEN {
+            if align::place(&self.db, s).is_some() {
+                st.too_long += 1;
+            }
+            return None;
+        }
+        align::place(&self.db, s)?;
+        st.anchored += 1;
+        let a = align::align(&self.db, s, q)?;
+        self.c.stats.aligned += 1;
+        Some(a)
+    }
+
+    /// one read pair (qualities: Phred without offset, or empty)
+    pub fn add(&mut self, name: &str, s1: &[u8], q1: &[u8], s2: &[u8], q2: &[u8]) {
+        if let Some(w) = self.dump.as_mut() {
+            for (s, q) in [(s1, q1), (s2, q2)] {
+                let q: Vec<u8> = if q.len() == s.len() { q.iter().map(|q| q + 33).collect() } else { vec![b'I'; s.len()] };
+                writeln!(w, "@{name}\n{}\n+\n{}", String::from_utf8_lossy(s), String::from_utf8_lossy(&q)).expect("write FASTQ");
+            }
+            return;
+        }
+        self.c.stats.fragments += 1;
+        let a = self.one(s1, q1);
+        let b = self.one(s2, q2);
+        if a.is_some() || b.is_some() {
+            self.c.frags.push(Frag { name: name.to_string(), mates: [a, b], paired: true });
+        }
+    }
+
+    /// one read without mate
+    pub fn add_single(&mut self, name: &str, s: &[u8], q: &[u8]) {
+        if let Some(w) = self.dump.as_mut() {
+            let q: Vec<u8> = if q.len() == s.len() { q.iter().map(|q| q + 33).collect() } else { vec![b'I'; s.len()] };
+            writeln!(w, "@{name}\n{}\n+\n{}", String::from_utf8_lossy(s), String::from_utf8_lossy(&q)).expect("write FASTQ");
+            return;
+        }
+        self.c.stats.fragments += 1;
+        if let Some(a) = self.one(s, q) {
+            self.c.frags.push(Frag { name: name.to_string(), mates: [Some(a), None], paired: false });
+        }
+    }
+
+    /// the fragments sorted by name (and content), so the result is the same for every thread
+    /// number and input order
+    pub fn finish(mut self) -> Collected {
+        self.c.frags.sort_unstable();
+        self.c
+    }
+
+    fn fork(&self) -> Collector {
+        Collector::new(self.db.clone())
+    }
+
+    fn merge(&mut self, o: Collected) {
+        let (s, t) = (&mut self.c.stats, o.stats);
+        s.fragments += t.fragments;
+        s.reads += t.reads;
+        s.anchored += t.anchored;
+        s.aligned += t.aligned;
+        s.too_long += t.too_long;
+        self.c.frags.extend(o.frags);
+    }
+}
+
+/// records per batch handed from the readers to the worker threads
+const BATCH: usize = 4096;
+
+/// one batch of records of one file: read names, sequences and qualities (Phred+33), packed
+#[derive(Default)]
+struct Batch {
+    names: Vec<String>,
+    seq: Vec<u8>,
+    qual: Vec<u8>,
+    ends: Vec<usize>,
+}
+
+impl Batch {
+    fn push(&mut self, x: &[String; 4]) {
+        self.names.push(qname(&x[0]));
+        self.seq.extend_from_slice(x[1].as_bytes());
+        // a quality line of another length than the sequence is dropped (no qualities)
+        if x[3].len() == x[1].len() {
+            self.qual.extend(x[3].bytes().map(|b| b.saturating_sub(33)));
+        } else {
+            self.qual.extend(std::iter::repeat_n(0xFF, x[1].len()));
+        }
+        self.ends.push(self.seq.len());
+    }
+    fn rec(&self, i: usize) -> (&str, &[u8], &[u8]) {
+        let s = if i == 0 { 0 } else { self.ends[i - 1] };
+        let e = self.ends[i];
+        let q = &self.qual[s..e];
+        (&self.names[i], &self.seq[s..e], if q.first() == Some(&0xFF) { &[] } else { q })
+    }
+}
+
+/// reads a FASTQ file in a thread of its own and sends batches; an error ends the stream. With
+/// `keep_pairs`, a batch never ends between two records of the same name (interleaved pairs).
+fn reader(path: String, keep_pairs: bool) -> std::sync::mpsc::Receiver<Result<Batch, Fail>> {
+    let (tx, rx) = std::sync::mpsc::sync_channel(8);
+    std::thread::spawn(move || {
+        let mut r = match open(&path) {
+            Ok(r) => r,
+            Err(e) => {
+                let _ = tx.send(Err(e));
+                return;
+            }
+        };
+        let mut x: [String; 4] = Default::default();
+        let mut pending = false;
+        loop {
+            let mut b = Batch::default();
+            if pending {
+                b.push(&x);
+                pending = false;
+            }
+            let mut last = false;
+            loop {
+                match next_rec(&mut *r, &mut x) {
+                    Ok(true) => {
+                        if b.ends.len() >= BATCH && !(keep_pairs && b.names.last().is_some_and(|n| *n == qname(&x[0]))) {
+                            pending = true;
+                            break;
+                        }
+                        b.push(&x);
+                    }
+                    Ok(false) => {
+                        last = true;
+                        break;
+                    }
+                    Err((c, e)) => {
+                        let _ = tx.send(Err((c, format!("{path}: {e}"))));
+                        return;
+                    }
+                }
+            }
+            if !b.ends.is_empty() && tx.send(Ok(b)).is_err() {
+                return;
+            }
+            if last {
+                return;
+            }
+        }
+    });
+    rx
+}
+
+/// worker threads: each takes batches (two files' worth of pairs, or one file whose consecutive
+/// records of the same name are pairs) and aligns them in a collector of its own
+struct Pool {
+    tx: Option<std::sync::mpsc::SyncSender<Vec<Batch>>>,
+    handles: Vec<std::thread::JoinHandle<Collected>>,
+}
+
+impl Pool {
+    fn new(col: &Collector, threads: usize) -> Pool {
+        let (tx, rx) = std::sync::mpsc::sync_channel::<Vec<Batch>>(2 * threads);
+        let rx = Arc::new(std::sync::Mutex::new(rx));
+        let handles = (0..threads.max(1))
+            .map(|_| {
+                let mut w = col.fork();
+                let rx = rx.clone();
+                std::thread::spawn(move || {
+                    loop {
+                        let job = rx.lock().unwrap().recv();
+                        let Ok(bs) = job else { break };
+                        if bs.len() == 2 {
+                            for i in 0..bs[0].ends.len() {
+                                let (n, s1, q1) = bs[0].rec(i);
+                                let (_, s2, q2) = bs[1].rec(i);
+                                w.add(n, s1, q1, s2, q2);
+                            }
+                        } else {
+                            let b = &bs[0];
+                            let mut i = 0;
+                            while i < b.ends.len() {
+                                let (n, s1, q1) = b.rec(i);
+                                if i + 1 < b.ends.len() && b.names[i + 1] == n {
+                                    let (_, s2, q2) = b.rec(i + 1);
+                                    w.add(n, s1, q1, s2, q2);
+                                    i += 2;
+                                } else {
+                                    w.add_single(n, s1, q1);
+                                    i += 1;
+                                }
+                            }
+                        }
+                    }
+                    w.c
+                })
+            })
+            .collect();
+        Pool { tx: Some(tx), handles }
+    }
+    fn send(&self, b: Vec<Batch>) {
+        self.tx.as_ref().unwrap().send(b).expect("worker thread");
+    }
+    fn finish(mut self, col: &mut Collector) {
+        self.tx = None;
+        for h in self.handles.drain(..) {
+            col.merge(h.join().expect("worker thread"));
+        }
+    }
+}
+
+fn open(path: &str) -> Result<Box<dyn BufRead>, Fail> {
+    if path == "-" {
+        return Ok(Box::new(BufReader::with_capacity(1 << 20, Counting(std::io::stdin()))));
+    }
+    let io = |e: std::io::Error| (if e.kind() == std::io::ErrorKind::NotFound { "AW-E010" } else { "AW-E015" }, format!("{path}: {e}"));
+    let mut f = std::fs::File::open(path).map_err(io)?;
+    let mut magic = [0u8; 2];
+    let n = f.read(&mut magic).map_err(io)?;
+    drop(f);
+    let f = std::fs::File::open(path).map_err(io)?;
+    if n == 2 && magic == [0x1f, 0x8b] {
+        Ok(Box::new(BufReader::with_capacity(1 << 20, flate2::read::MultiGzDecoder::new(BufReader::with_capacity(1 << 20, Counting(f))))))
+    } else {
+        Ok(Box::new(BufReader::with_capacity(1 << 20, Counting(f))))
+    }
+}
+
+fn next_rec(r: &mut dyn BufRead, buf: &mut [String; 4]) -> Result<bool, Fail> {
+    for (i, b) in buf.iter_mut().enumerate() {
+        b.clear();
+        let n = r.read_line(b).map_err(|e| (if e.kind() == std::io::ErrorKind::InvalidData { "AW-E016" } else { "AW-E015" }, e.to_string()))?;
+        if n == 0 {
+            if i == 0 {
+                return Ok(false);
+            }
+            return Err(("AW-E016", "FASTQ ends inside a record".into()));
+        }
+        while b.ends_with('\n') || b.ends_with('\r') {
+            b.pop();
+        }
+    }
+    if !buf[0].starts_with('@') {
+        return Err(("AW-E016", format!("not a FASTQ record: {}", buf[0].chars().take(80).collect::<String>())));
+    }
+    Ok(true)
+}
+
+fn qname(h: &str) -> String {
+    let n = h[1..].split_whitespace().next().unwrap_or("");
+    n.strip_suffix("/1").or_else(|| n.strip_suffix("/2")).unwrap_or(n).to_string()
+}
+
+/// all pairs of two FASTQ files: one reader thread per file, `threads` worker threads
+pub fn read_fastq(db: Arc<Db>, r1: &str, r2: &str, threads: usize) -> Result<Collected, Fail> {
+    let mut col = Collector::new(db);
+    let prog = Progress::new(&[r1, r2]);
+    let (a, b) = (reader(r1.to_string(), false), reader(r2.to_string(), false));
+    let pool = Pool::new(&col, threads);
+    let mut pairs: u64 = 0;
+    let res = (|| {
+        loop {
+            let (x, y) = (a.recv().ok().transpose()?, b.recv().ok().transpose()?);
+            let (x, y) = match (x, y) {
+                (None, None) => return Ok(()),
+                (Some(x), Some(y)) if x.ends.len() == y.ends.len() => (x, y),
+                _ => return Err(("AW-E016", format!("{r1} and {r2} have a different number of reads"))),
+            };
+            for (i, (n1, n2)) in x.names.iter().zip(&y.names).enumerate() {
+                if n1 != n2 {
+                    return Err(("AW-E016", format!("{r1} and {r2} are not in the same order: read {} is {n1} in R1 and {n2} in R2", pairs + i as u64 + 1)));
+                }
+            }
+            let n = x.ends.len() as u64;
+            pool.send(vec![x, y]);
+            for p in pairs + 1..=pairs + n {
+                prog.tick(p);
+            }
+            pairs += n;
+        }
+    })();
+    pool.finish(&mut col);
+    res.map(|_| col.finish())
+}
+
+/// every read of one FASTQ file (single-end, interleaved, or "-" for standard input); consecutive
+/// records of the same name are one pair
+pub fn read_single(db: Arc<Db>, path: &str, threads: usize) -> Result<Collected, Fail> {
+    let mut col = Collector::new(db);
+    let prog = Progress::new(&[path]);
+    let a = reader(path.to_string(), true);
+    let pool = Pool::new(&col, threads);
+    let mut n: u64 = 0;
+    let res = (|| {
+        while let Some(x) = a.recv().ok().transpose()? {
+            let k = x.ends.len() as u64;
+            pool.send(vec![x]);
+            for r in n + 1..=n + k {
+                if r % 2 == 0 {
+                    prog.tick(r / 2);
+                }
+            }
+            n += k;
+        }
+        Ok(())
+    })();
+    pool.finish(&mut col);
+    res.map(|_| col.finish())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn rc(s: &[u8]) -> Vec<u8> {
+        s.iter().rev().map(|&b| match b { b'A' => b'T', b'C' => b'G', b'G' => b'C', b'T' => b'A', x => x }).collect()
+    }
+
+    /// pairs tiling the built-in window (public domain), written as R1/R2 and as one interleaved
+    /// file, with enough foreign pairs around them for more than two batches
+    fn files(dir: &std::path::Path) -> (String, String, String) {
+        let w = Db::load().window;
+        let (mut a, mut b, mut il) = (String::new(), String::new(), String::new());
+        let mut n = 0;
+        let q = "I".repeat(150);
+        let mut add = |s1: &str, s2: &str, n: usize| {
+            a += &format!("@r{n}/1\n{s1}\n+\n{q}\n");
+            b += &format!("@r{n}/2\n{s2}\n+\n{q}\n");
+            il += &format!("@r{n}/1\n{s1}\n+\n{q}\n@r{n}/2\n{s2}\n+\n{q}\n");
+        };
+        let foreign: String = (0..150).map(|i| b"ACGT"[(i * 7 + i / 3) % 4] as char).collect();
+        for k in 0..9000 {
+            if k % 10 == 0 && (k / 10) * 7 + 400 <= w.len() {
+                let i = (k / 10) * 7;
+                let f = &w[i..i + 400];
+                add(&String::from_utf8(f[..150].to_vec()).unwrap(), &String::from_utf8(rc(&f[250..])).unwrap(), n);
+            } else {
+                add(&foreign, &foreign, n);
+            }
+            n += 1;
+        }
+        let p = |x: &str, t: &str| {
+            let p = dir.join(x);
+            std::fs::write(&p, t).unwrap();
+            p.to_string_lossy().into_owned()
+        };
+        (p("r1.fq", &a), p("r2.fq", &b), p("il.fq", &il))
+    }
+
+    fn key(c: &Collected) -> String {
+        format!("{:?} {:?}", c.stats, c.frags)
+    }
+
+    #[test]
+    fn same_result_for_every_thread_number() {
+        let dir = std::env::temp_dir().join(format!("apoe-wgs-threads-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (r1, r2, il) = files(&dir);
+        let db = Arc::new(Db::load());
+        let one = read_fastq(db.clone(), &r1, &r2, 1).unwrap();
+        assert!(one.frags.len() > 800, "{}", one.frags.len());
+        let one = key(&one);
+        for t in [2, 3, 8] {
+            assert_eq!(key(&read_fastq(db.clone(), &r1, &r2, t).unwrap()), one, "{t} threads");
+        }
+        assert_eq!(key(&read_single(db.clone(), &il, 3).unwrap()), one, "interleaved");
+        let short = dir.join("short.fq");
+        let t = std::fs::read_to_string(&r2).unwrap();
+        std::fs::write(&short, t.lines().take(t.lines().count() - 4).collect::<Vec<_>>().join("\n") + "\n").unwrap();
+        let Err(e) = read_fastq(db, &r1, &short.to_string_lossy(), 4) else { panic!("no error for a missing mate") };
+        assert!(e.1.contains("different number of reads"), "{}", e.1);
+        std::fs::remove_dir_all(&dir).ok();
+    }
+}

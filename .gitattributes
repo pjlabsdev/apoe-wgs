@@ -1,0 +1,6 @@
+* text=auto eol=lf
+*.pdf binary
+*.gz binary
+*.bam binary
+*.cram binary
+*.ttf binary
