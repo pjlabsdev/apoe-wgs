@@ -48,6 +48,10 @@ First version.
   genomes with 84 000 to 347 000 unplaced reads none carried an anchor and the result was the same
   (preliminary measurement, not in `validation/results`); a BAM with 30 million unplaced reads took
   22.7 s instead of under a second on the reference computer.
+- Run time on the reference computer (MacBook Air M5, median of 3, `validation/results/timing.tsv`):
+  HG002 30x BAM 0.07 s (0.42 s before; bcftools 1.24 0.07 s), a BAM with 30 million unplaced reads
+  0.07 s (22.7 s before), HG002 30x FASTQ pair with 4 threads 185 s (191 s before). FASTQ and BAM
+  give the same line.
 - Reads equal to the window outside the two sites skip the dynamic programming (`APOE_EXACT=0`:
   always full alignment). Byte-identical TSV, JSON and details on 280 genomes at 30x.
 - Result page: boxplots of the base quality per allele, and in the tab "Details" the matrix of the
