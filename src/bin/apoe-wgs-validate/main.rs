@@ -392,12 +392,140 @@ fn calibration(a: &[String]) {
     print!("{o}");
 }
 
+/// `pack SAMPLES.txt DIR OUT.tsv.gz`: the S.txt files of one caller (bcftools query lines) as one
+/// gzip file with lines "S<TAB>query line", as kept in validation/results/calls
+fn pack(a: &[String]) {
+    use std::io::Write;
+    let mut o = flate2::write::GzEncoder::new(std::fs::File::create(&a[2]).unwrap_or_else(|e| die(&format!("{}: {e}", a[2]))), flate2::Compression::best());
+    for s in read_text(&a[0]).lines().map(|l| l.trim()).filter(|l| !l.is_empty() && !l.starts_with('#')) {
+        let t = std::fs::read_to_string(format!("{}/{s}.txt", a[1])).unwrap_or_else(|e| die(&format!("{}/{s}.txt: {e}", a[1])));
+        for l in t.lines() {
+            writeln!(o, "{s}\t{l}").unwrap();
+        }
+    }
+    o.finish().unwrap();
+}
+
+/// `callers TRUTH.tsv SAMPLES.txt OUT.txt APOE NAME=CALLS...`: apoe-wgs and any number of general
+/// variant callers (results as bcftools query lines POS REF ALT GT GQ AD) against the same truth.
+/// A caller is counted as it calls (a missing genotype is no call) and, when it gives a genotype
+/// quality at every site, also with both sites required at quality 20 and at quality 30 or more.
+fn callers(a: &[String]) {
+    let tr = truth(&a[0]);
+    let samples: Vec<String> = read_text(&a[1]).lines().map(|l| l.trim().to_string()).filter(|l| !l.is_empty() && !l.starts_with('#')).collect();
+    let aj = apoe_calls(&a[3]);
+    let mut o = format!("# apoe-wgs-validate callers {}\n", a[..2].iter().chain(&a[3..]).map(|x| x.split('/').next_back().unwrap_or("")).collect::<Vec<_>>().join(" "));
+    let mut wrong_list = vec![];
+    let mut c = [0u64; 3];
+    for s in &samples {
+        let Some((_, _, t)) = tr.get(s) else { die(&format!("{s}: no truth")) };
+        let Some(j) = aj.get(s) else { die(&format!("{s}: no apoe-wgs result")) };
+        let call = j["apoe"]["call"].as_str().unwrap_or("");
+        c[if call == "uncertain" { 2 } else if call == t { 0 } else { 1 }] += 1;
+        if call != "uncertain" && call != t {
+            wrong_list.push(format!("apoe-wgs\t{s}\ttruth {t}\tcall {call}"));
+        }
+    }
+    o += &format!("apoe-wgs\tas_called\tn {}\tright {}\twrong {}\tno_call {}\n", samples.len(), c[0], c[1], c[2]);
+    for spec in &a[4..] {
+        let Some((name, path)) = spec.split_once('=') else { die(&format!("{spec}: NAME=CALLS expected")) };
+        let bj = bcf_calls(path);
+        // the genotype quality of the two sites; None when a site has none
+        let gq = |t: &str| -> Option<f64> {
+            let v: Vec<Option<f64>> = t.lines().map(|l| l.split('\t').nth(4).and_then(|x| x.parse().ok())).collect();
+            if v.len() < 2 || v.iter().any(|x| x.is_none()) { None } else { v.into_iter().flatten().reduce(f64::min) }
+        };
+        let all_gq = samples.iter().all(|s| bj.get(s).is_some_and(|t| bcf(t).is_none() || gq(t).is_some()));
+        for min in [0.0, 20.0, 30.0] {
+            if min > 0.0 && !all_gq {
+                continue;
+            }
+            let mut c = [0u64; 3];
+            for s in &samples {
+                let t = &tr[s].2;
+                let d = bj.get(s).filter(|x| min == 0.0 || gq(x).is_some_and(|q| q >= min)).and_then(|x| bcf(x));
+                match d {
+                    None => c[2] += 1,
+                    Some((d, _)) if d == *t => c[0] += 1,
+                    Some((d, _)) => {
+                        c[1] += 1;
+                        wrong_list.push(format!("{name}\t{}\t{s}\ttruth {t}\tcall {d}", if min > 20.0 { "quality_30" } else if min > 0.0 { "quality_20" } else { "as_called" }));
+                    }
+                }
+            }
+            o += &format!("{name}\t{}\tn {}\tright {}\twrong {}\tno_call {}\n", if min > 20.0 { "quality_30" } else if min > 0.0 { "quality_20" } else { "as_called" }, samples.len(), c[0], c[1], c[2]);
+        }
+    }
+    for w in &wrong_list {
+        o += &format!("wrong\t{w}\n");
+    }
+    std::fs::write(&a[2], &o).unwrap_or_else(|e| die(&format!("{}: {e}", a[2])));
+    print!("{o}");
+}
+
+/// `reps-callers TRUTH.tsv OUT.txt NAME=REPS.tsv[.gz]...`: general variant callers on the thinned
+/// copies (validation/scripts/replicates_callers.sh; lines sample, fraction, seed, POS REF ALT GT
+/// GQ AD, a line with POS 0 per copy). Per depth: as called, with a genotype quality of at least
+/// 20 and of at least 30 at both sites, and with at least 10 reads at both sites.
+fn reps_callers(a: &[String]) {
+    let tr = truth(&a[0]);
+    let label = |f: &str| match f { "45" => "15x", "30" => "10x", "15" => "5x", "10" => "3x", _ => die(&format!("unknown fraction {f}")) };
+    let order = ["15x", "10x", "5x", "3x"];
+    let rules = ["as_called", "quality_20", "quality_30", "min_depth_10"];
+    let mut o = format!("# apoe-wgs-validate reps-callers {}\n", a[..1].iter().chain(&a[2..]).map(|x| x.split('/').next_back().unwrap_or("")).collect::<Vec<_>>().join(" "));
+    let mut wrong: Vec<String> = vec![];
+    for spec in &a[2..] {
+        let Some((name, path)) = spec.split_once('=') else { die(&format!("{spec}: NAME=REPS expected")) };
+        // copy -> per site (alternative alleles, quality, depth)
+        let mut b: std::collections::BTreeMap<(String, String, u32), [Option<(usize, f64, u32)>; 2]> = Default::default();
+        for l in read_text(path).lines().filter(|l| !l.is_empty()) {
+            let f: Vec<&str> = l.split('\t').collect();
+            let e = b.entry((f[0].to_string(), f[1].to_string(), f[2].parse().unwrap_or_else(|_| die(&format!("{l}: seed"))))).or_default();
+            let k = match f[3] { "44908684" => 0, "44908822" => 1, _ => continue };
+            if !f[6].contains('.') {
+                let alt = f[6].split(['/', '|']).filter(|x| *x == "1").count();
+                e[k] = Some((alt, f[7].parse().unwrap_or(-1.0), f[8].split(',').filter_map(|x| x.parse::<u32>().ok()).sum()));
+            }
+        }
+        let mut c: std::collections::BTreeMap<(usize, usize), [u64; 3]> = Default::default();
+        for ((s, fr, seed), g) in &b {
+            let Some((_, _, t)) = tr.get(s) else { die(&format!("{s}: no truth")) };
+            let d = order.iter().position(|x| *x == label(fr)).unwrap();
+            for (r, rule) in rules.iter().enumerate() {
+                let k = match g {
+                    [Some((n1, q1, d1)), Some((n2, q2, d2))] if r == 0 || (r == 1 && q1.min(*q2) >= 20.0) || (r == 2 && q1.min(*q2) >= 30.0) || (r == 3 && *d1.min(d2) >= 10) => {
+                        let call = dip(*n1, *n2);
+                        if call != *t {
+                            wrong.push(format!("{name}\t{}\t{s}\tseed {seed}\t{rule}\ttruth {t}\tcall {call}\trs429358 {d1} reads quality {q1}\trs7412 {d2} reads quality {q2}", order[d]));
+                        }
+                        (call != *t) as usize
+                    }
+                    _ => 2,
+                };
+                c.entry((d, r)).or_default()[k] += 1;
+            }
+        }
+        for ((d, r), v) in &c {
+            o += &format!("{}\t{name}\t{}\tn {}\tright {}\twrong {}\tno_call {}\n", order[*d], rules[*r], v.iter().sum::<u64>(), v[0], v[1], v[2]);
+        }
+    }
+    wrong.sort();
+    for w in &wrong {
+        o += &format!("wrong\t{w}\n");
+    }
+    std::fs::write(&a[1], &o).unwrap_or_else(|e| die(&format!("{}: {e}", a[1])));
+    print!("{o}");
+}
+
 fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();
     match a.first().map(|s| s.as_str()) {
         Some("outside") if a.len() == 3 => outside(&a[1], &a[2]),
         Some("eval") => eval(&a[1..]),
         Some("collect") if a.len() == 5 => collect(&a[1..]),
+        Some("pack") if a.len() == 4 => pack(&a[1..]),
+        Some("callers") if a.len() >= 6 => callers(&a[1..]),
+        Some("reps-callers") if a.len() >= 4 => reps_callers(&a[1..]),
         Some("truth-vcf") if a.len() == 3 => truth_vcf(&a[1], &a[2]),
         Some("truth-pileup") if a.len() == 3 => truth_pileup(&a[1], &a[2]),
         Some("reps") if a.len() == 5 => reps(&a[1..]),
@@ -406,7 +534,7 @@ fn main() {
         Some("rare") if a.len() == 5 => rare(&a[1..]),
         Some("trios") if a.len() == 5 => trios(&a[1..]),
         Some("paper") => paper::main(&a[1..].iter().map(|s| s.as_str()).collect::<Vec<_>>()),
-        _ => die("usage: apoe-wgs-validate outside GENOME.fa OUT.txt.gz | eval TRUTH.tsv SAMPLES.txt APOE BCF OUT.txt [POINTS.tsv] | collect SAMPLES.txt APOE_DIR BCF_DIR OUT_PREFIX | truth-vcf PHASED.vcf.gz OUT.tsv | truth-pileup DIR OUT.tsv | reps TRUTH.tsv APOE_REPS.tsv.gz BCF_REPS.tsv.gz OUT.txt | calibration TRUTH.tsv APOE_REPS.tsv.gz OUT.txt | truth-rare PHASED.vcf.gz OUT.tsv | rare TRUTH.tsv SAMPLES.txt APOE OUT.txt | trios TRIOS.tsv APOE BCF OUT.txt | paper"),
+        _ => die("usage: apoe-wgs-validate outside GENOME.fa OUT.txt.gz | eval TRUTH.tsv SAMPLES.txt APOE BCF OUT.txt [POINTS.tsv] | collect SAMPLES.txt APOE_DIR BCF_DIR OUT_PREFIX | pack SAMPLES.txt DIR OUT.tsv.gz | callers TRUTH.tsv SAMPLES.txt OUT.txt APOE NAME=CALLS... | reps-callers TRUTH.tsv OUT.txt NAME=REPS.tsv.gz... | truth-vcf PHASED.vcf.gz OUT.tsv | truth-pileup DIR OUT.tsv | reps TRUTH.tsv APOE_REPS.tsv.gz BCF_REPS.tsv.gz OUT.txt | calibration TRUTH.tsv APOE_REPS.tsv.gz OUT.txt | truth-rare PHASED.vcf.gz OUT.tsv | rare TRUTH.tsv SAMPLES.txt APOE OUT.txt | trios TRIOS.tsv APOE BCF OUT.txt | paper"),
     }
 }
 
@@ -519,8 +647,9 @@ fn truth_rare(vcf: &str, out: &str) {
             missing = vec![false; names.len()];
             continue;
         }
+        // a pangenome VCF (field LV): top-level records only; a phased panel VCF has no such field
         let Some(r) = apoewgs::db::RARE.iter().find(|r| f[1] == r.pos.to_string()) else { continue };
-        if !f[7].split(';').any(|x| x == "LV=0") {
+        if f[7].split(';').any(|x| x.starts_with("LV=")) && !f[7].split(';').any(|x| x == "LV=0") {
             continue;
         }
         let alts: Vec<&str> = f[4].split(',').collect();

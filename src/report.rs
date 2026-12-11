@@ -495,6 +495,9 @@ mod tests {
                 assert!(r.contains(&want), "README lacks {want:?}");
             }
         }
+        let l = all("rare_panel");
+        let want = format!("| 1000 Genomes panel | 30x | {} | {} | {} | {} | {} | {} |", field(&l, "carriers "), field(&l, "found "), field(&l, "uncertain "), field(&l, "missed "), field(&l, "non_carriers "), field(&l, "wrongly_found "));
+        assert!(r.contains(&want) && r.contains("found all 56 at 30x"), "README lacks {want:?}");
     }
 
     /// the trio table of the README is validation/results/trios-frozen-2.txt

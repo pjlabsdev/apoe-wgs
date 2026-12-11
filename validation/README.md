@@ -21,6 +21,17 @@ Haplotype-resolved assemblies, independent of any read-based caller:
   the carriers of the five rare variants from the same HPRC VCF (231 samples): one carrier of
   Leu28Pro (HG00329) and four of Arg145Cys (HG00738, HG02109, HG02257, NA19043; HG02109 has no
   reads in the sample list). No genome carries Arg136Ser, Val236Glu or Arg251Gly.
+- Rare variants, carriers of the 1000 Genomes panel: `truth/kgp_panel_rare.vcf.gz` holds the
+  records of the phased panel of the 3 202 genomes (New York Genome Center 30x, GATK and
+  statistical phasing) at the five positions (`bcftools view -r` on the chr19 panel file), and
+  `apoe-wgs-validate truth-rare truth/kgp_panel_rare.vcf.gz truth/kgp_panel_rare.tsv` reads 56
+  carriers from it: 6 of Leu28Pro, 2 of Arg136Ser, 46 of Arg145Cys, 2 of Val236Glu and none of
+  Arg251Gly (no record). 28 of them are in the sets above; the other 28
+  (`samples/panel_carriers.txt`, `sources/1000g_panel_carriers_cram.tsv`) were fetched for this
+  check. The panel was called from the same reads by another program, so it is an independent
+  analysis, not independent sequencing. `samples/panel.txt` lists the 1 585 genomes of all sets
+  that are in the panel; their calls (`cat` of `results/calls/30x`, `unseen`, `trios` and
+  `panel_carriers` `.apoe.jsonl.gz`) against this truth give `results/rare_panel.txt`.
 
 ## Samples
 
@@ -122,6 +133,26 @@ bcftools 1.19 with the GRCh38 reference: `mpileup -f GRCh38.fa -T sites -a AD,DP
 on the same CRAMs (`scripts/run_set.sh`). bcftools does not phase; a double heterozygote is read
 as ε2/ε4, the usual convention.
 
+## Other callers
+
+No other program reports the APOE diplotype with a quality from whole-genome reads, so the
+comparison is with general variant callers on the two sites, as a user without apoe-wgs would
+run them: bcftools (above), GATK HaplotypeCaller 4.6.2.0 (`-ERC BP_RESOLUTION`, the two sites
+with 300 bases padding, defaults otherwise; the genotype and GQ of the gVCF) and FreeBayes 1.3.10
+(`--report-monomorphic --genotype-qualities`, 340 bases around the sites, defaults otherwise),
+both with the GRCh38 reference on the same CRAMs (`scripts/other_callers.sh`; a genotype allele
+other than the two bases of a site counts as no call). `apoe-wgs-validate pack` keeps their
+calls as `results/calls/SET.{gatk,freebayes}.tsv.gz`, and
+`apoe-wgs-validate callers truth/hprc.tsv samples/hprc.txt results/callers/30x.txt results/calls/30x.apoe.jsonl.gz bcftools=results/calls/30x.bcftools.tsv.gz gatk=results/calls/30x.gatk.tsv.gz freebayes=results/calls/30x.freebayes.tsv.gz`
+(and so on) counts every caller as called and with a genotype quality of at least 20 and at
+least 30 at both sites (bcftools gives no quality at a homozygous reference site). The callers do
+not phase the two sites; a double heterozygote is read as ε2/ε4. `scripts/replicates_callers.sh`
+runs FreeBayes on all 17 760 thinned copies and GATK on seeds 1 and 2 (1 776 copies; one JVM
+start per copy), and `apoe-wgs-validate reps-callers truth/hprc.tsv results/replicates_callers.txt freebayes=results/calls/replicates.freebayes.tsv.gz gatk=results/calls/replicates.gatk.tsv.gz`
+counts them per depth. The quality of FreeBayes at a site without the alternative allele does not
+fall with the number of reads (160 with two reads), so its quality filter mostly acts on the
+variant sites.
+
 ## Commands
 
 | Command | What it does |
@@ -143,6 +174,9 @@ as ε2/ε4, the usual convention.
 | `results/unseen-frozen-1.txt`, `results/unseen.txt` | unseen, frozen version and current version |
 | `results/depth15.txt`, `depth10.txt`, `depth5.txt` | all 222 HPRC genomes thinned |
 | `results/depth/{15x,10x,5x}_{dev,check}.txt` | the same per set, with one line per sample in `*_points.tsv` |
+| `results/rare_panel.txt` | rare variants at 30x against the carriers of the 1000 Genomes panel (56 carriers in 1 585 genomes) |
+| `results/callers/{30x,15x,10x,5x,unseen}.txt` | apoe-wgs, bcftools, GATK HaplotypeCaller and FreeBayes on the same reads |
+| `results/replicates_callers.txt` | FreeBayes (17 760) and GATK HaplotypeCaller (1 776) on the thinned copies |
 | `results/replicates.txt` | 20 thinned copies per genome at 15x, 10x, 5x and 3x |
 | `results/calibration.txt` | the same copies: stated quality against observed wrong diplotypes |
 | `results/experiments/prior_by_region.txt` | the same copies with haplotype frequencies per 1000 Genomes region (measured, not built in: one more certain wrong call at 5x) |

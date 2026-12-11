@@ -1,6 +1,6 @@
 # apoe-wgs-validate
 
-The validation program builds the truth, compares apoe-wgs and bcftools with it and writes every
+The validation program builds the truth, compares apoe-wgs, bcftools and other callers with it and writes every
 number of README, paper and pull requests (`validation/results`). The whole procedure is in
 [validation/README.md](../../validation/README.md).
 
@@ -9,7 +9,10 @@ apoe-wgs-validate truth-vcf PHASED.vcf.gz OUT.tsv
 apoe-wgs-validate truth-pileup DIR OUT.tsv
 apoe-wgs-validate eval TRUTH.tsv SAMPLES.txt APOE BCF OUT.txt [POINTS.tsv]
 apoe-wgs-validate collect SAMPLES.txt APOE_DIR BCF_DIR OUT_PREFIX
+apoe-wgs-validate pack SAMPLES.txt DIR OUT.tsv.gz
+apoe-wgs-validate callers TRUTH.tsv SAMPLES.txt OUT.txt APOE NAME=CALLS...
 apoe-wgs-validate reps TRUTH.tsv APOE_REPS.tsv.gz BCF_REPS.tsv.gz OUT.txt
+apoe-wgs-validate reps-callers TRUTH.tsv OUT.txt NAME=REPS.tsv.gz...
 apoe-wgs-validate calibration TRUTH.tsv APOE_REPS.tsv.gz OUT.txt
 apoe-wgs-validate truth-rare PHASED.vcf.gz OUT.tsv
 apoe-wgs-validate rare TRUTH.tsv SAMPLES.txt APOE OUT.txt
@@ -32,6 +35,13 @@ apoe-wgs-validate paper [OUT.pdf]          (build with --features paper)
   as ε2/ε4, the usual convention.
 - `collect`: the results of one run as two gzip files for the repository; `seconds` is set to 0, so
   a rerun gives the same bytes.
+- `pack`: the `S.txt` files of one other caller (lines of `bcftools query`: POS REF ALT GT GQ AD,
+  from `validation/scripts/other_callers.sh`) as one gzip file.
+- `callers`: apoe-wgs and any number of general variant callers against the same truth. A caller
+  counts as called (a missing genotype is no call) and, when it gives a genotype quality at every
+  site, with at least 20 and at least 30 at both sites. Double heterozygotes are read as ε2/ε4.
+- `reps-callers`: the same for the thinned copies (`validation/scripts/replicates_callers.sh`),
+  per depth, also with at least 10 reads at both sites.
 - `reps`: thinned copies of the same genomes (`validation/scripts/replicates.sh`; lines `sample`,
   `fraction`, `seed`, then the columns of `PREFIX.tsv`, or of `bcftools query`). Per depth: right,
   wrong and uncertain for apoe-wgs when a call needs quality 20, 30, 40 or 50, and for bcftools as
@@ -41,7 +51,7 @@ apoe-wgs-validate paper [OUT.pdf]          (build with --features paper)
   10-19, 20-29, 30-39, 40-49, 50+): copies, wrong diplotypes, the observed share with its 95 %
   interval (Wilson), the share the qualities state (mean of 10^(-Q/10)) and the number of wrong
   diplotypes this predicts.
-- `truth-rare`: the carriers of the five rare variants from the same phased assembly VCF, one line
+- `truth-rare`: the carriers of the five rare variants from the same phased assembly VCF or from a phased panel VCF (1000 Genomes), one line
   per sample (`sample`, comma list of rsIDs or `none`).
 - `rare`: the rare variants of apoe-wgs against that truth. Per variant and in total: carriers
   `found`, `uncertain` and `missed` (reported as not found), sites of non-carriers `not_found`,

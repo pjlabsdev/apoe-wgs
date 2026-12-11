@@ -23,7 +23,7 @@ const ABLAUF: &str = include_str!("../../../docs/ablauf.html");
 
 const TITLE: &str = "apoe-wgs: APOE genotype and diplotype from whole-genome sequencing, certain or marked as uncertain";
 
-const REFS: [(&str, &str); 11] = [
+const REFS: [(&str, &str); 13] = [
     ("farrer", "Farrer LA, Cupples LA, Haines JL, et al. Effects of age, sex, and ethnicity on the association between apolipoprotein E genotype and Alzheimer disease. A meta-analysis. JAMA. 1997;278(16):1349–1356."),
     ("mahley", "Mahley RW. Apolipoprotein E: from cardiovascular disease to neurodegenerative disorders. J Mol Med. 2016;94(7):739–746."),
     ("belloy", "Belloy ME, Andrews SJ, Le Guen Y, et al. APOE genotype and Alzheimer disease risk across age, sex, and population ancestry. JAMA Neurol. 2023;80(12):1284–1294."),
@@ -33,6 +33,8 @@ const REFS: [(&str, &str); 11] = [
     ("kgp", "Byrska-Bishop M, Evani US, Zhao X, et al. High-coverage whole-genome sequencing of the expanded 1000 Genomes Project cohort including 602 trios. Cell. 2022;185(18):3426–3440."),
     ("leguen", "Le Guen Y, Belloy ME, Grenier-Boley B, et al. Association of rare APOE missense variants V236E and R251G with risk of Alzheimer disease. JAMA Neurol. 2022;79(7):652–663."),
     ("arboleda", "Arboleda-Velasquez JF, Lopera F, O'Hare M, et al. Resistance to autosomal dominant Alzheimer's disease in an APOE3 Christchurch homozygote: a case report. Nat Med. 2019;25(11):1680–1683."),
+    ("gatk", "Poplin R, Ruano-Rubio V, DePristo MA, et al. Scaling accurate genetic variant discovery to tens of thousands of samples. bioRxiv. 2018. doi:10.1101/201178."),
+    ("freebayes", "Garrison E, Marth G. Haplotype-based variant detection from short-read sequencing. arXiv. 2012;1207.3907."),
     ("gotoh", "Gotoh O. An improved algorithm for matching biological sequences. J Mol Biol. 1982;162(3):705–708."),
     ("lpawgs", "Jungwirth P. lpa-wgs: KIV-2 copy number and Lp(a) variants of LPA from whole-genome sequencing. PJ Labs software report. 2026. doi:10.5281/zenodo.24794403."),
 ];
@@ -369,6 +371,41 @@ fn rep_table(reps: &Reps, minq: u32) -> String {
     format!("table(columns: 5, align: (left, left, right, right, right), {})", c.join(", "))
 }
 
+/// other callers on the thinned copies (validation/results/replicates_callers.txt):
+/// (depth, tool, rule) -> [right, wrong, no call]
+fn other_callers(path: &str) -> HashMap<(String, String, String), [u64; 3]> {
+    let mut m = HashMap::new();
+    for l in read(path).lines().filter(|l| !l.starts_with('#') && !l.starts_with("wrong")) {
+        let c: Vec<&str> = l.split('\t').collect();
+        let v: Vec<u64> = c[4..7].iter().map(|x| x.rsplit(' ').next().unwrap().parse().unwrap()).collect();
+        m.insert((c[0].to_string(), c[1].to_string(), c[2].to_string()), [v[0], v[1], v[2]]);
+    }
+    m
+}
+
+/// table 4: apoe-wgs, FreeBayes and GATK HaplotypeCaller on the thinned copies
+fn callers_table(reps: &Reps, oc: &HashMap<(String, String, String), [u64; 3]>, minq: u32) -> String {
+    let mut c: Vec<String> = ["Depth", "Caller, filter", "Copies", "Right", "Wrong", "No call"].iter().map(|s| format!("[*{s}*]")).collect();
+    for d in DEPTHS {
+        let mut rows: Vec<(String, [u64; 3])> = vec![("apoe-wgs".to_string(), reps.g(d, "apoe-wgs", minq))];
+        for (name, tool) in [("FreeBayes", "freebayes"), ("GATK", "gatk")] {
+            for (label, rule) in [("", "as_called"), (", GQ 20", "quality_20"), (", GQ 30", "quality_30")] {
+                rows.push((format!("{name}{label}"), *oc.get(&(d.to_string(), tool.to_string(), rule.to_string())).unwrap_or_else(|| panic!("replicates_callers: {d} {tool} {rule}"))));
+            }
+        }
+        for (i, (name, [r, w, u])) in rows.iter().enumerate() {
+            let dl = d.replace('x', "×");
+            c.push(cell(if i == 0 { &dl } else { "" }));
+            c.push(cell(name));
+            c.push(cell(&thousands(r + w + u)));
+            c.push(cell(&thousands(*r)));
+            c.push(cell(&thousands(*w)));
+            c.push(cell(&thousands(*u)));
+        }
+    }
+    format!("table(columns: 6, align: (left, left, right, right, right, right), {})", c.join(", "))
+}
+
 /// table 3: simulated double heterozygotes by depth and phase
 fn sim_table(sim: &[(String, Res, Res)]) -> String {
     let mut c: Vec<String> = ["Depth", "Phase", "Genomes", "Right", "Wrong", "Uncertain", "bcftools right"].iter().map(|s| format!("[*{s}*]")).collect();
@@ -548,6 +585,35 @@ pub fn main(a: &[&str]) {
     }
     put("rep_n", thousands(DEPTHS.len() as u64 * reps.g("15x", "apoe-wgs", minq).iter().sum::<u64>()));
     put("rep_table", rep_table(&reps, minq));
+    {
+        // other callers: the thinned copies (table 4) and the sets of 222 genomes (callers/DEPTH.txt)
+        let oc = other_callers(&format!("{res}/replicates_callers.txt"));
+        put("callers_table", callers_table(&reps, &oc, minq));
+        let gq20: Vec<[u64; 3]> = DEPTHS.iter().map(|d| oc[&(d.to_string(), "gatk".to_string(), "quality_20".to_string())]).collect();
+        put("gatk_q20_wrong", gq20.iter().map(|v| v[1]).sum::<u64>().to_string());
+        put("gatk_n", thousands(gq20.iter().map(|v| v.iter().sum::<u64>()).sum()));
+        for ((d, tool, rule), [r, w, u]) in &oc {
+            let k = format!("oc_{}_{tool}_{}", d.replace('x', ""), rule.replace("quality_", "q").replace("as_called", "all").replace("min_depth_10", "d10"));
+            put(&format!("{k}_n"), thousands(r + w + u));
+            put(&format!("{k}_right"), thousands(*r));
+            put(&format!("{k}_wrong"), thousands(*w));
+            put(&format!("{k}_right_pct"), format!("{:.1}", 100.0 * *r as f64 / (r + w + u) as f64));
+        }
+        for d in ["30x", "15x", "10x", "5x", "unseen"] {
+            let t = read(&format!("{res}/callers/{d}.txt"));
+            for l in t.lines().filter(|l| !l.starts_with('#') && !l.starts_with("wrong")) {
+                let c: Vec<&str> = l.split('\t').collect();
+                let v: Vec<u64> = c[2..6].iter().map(|x| x.rsplit(' ').next().unwrap().parse().unwrap()).collect();
+                // the text: all callers right at 30x and on the unseen set, apoe-wgs never wrong
+                assert!(!(d == "30x" || d == "unseen") || v[1] == v[0], "callers {d}: {l}");
+                assert!(c[0] != "apoe-wgs" || v[2] == 0, "callers {d}: {l}");
+                let k = format!("os_{}_{}_{}", d.replace('x', ""), c[0].replace('-', ""), c[1].replace("quality_", "q").replace("as_called", "all"));
+                put(&format!("{k}_right"), v[1].to_string());
+                put(&format!("{k}_wrong"), v[2].to_string());
+                put(&format!("{k}_none"), v[3].to_string());
+            }
+        }
+    }
     // calibration (validation/results/calibration.txt): stated quality against observed wrong diplotypes
     let cal = calibration(&format!("{res}/calibration.txt"));
     {
@@ -649,6 +715,19 @@ pub fn main(a: &[&str]) {
         }
     }
     assert!(missed == 1 && wrongly == 0 && missed_sim10 == 1, "the text names one missed simulated carrier at 10x and no wrong finding");
+    {
+        // carriers of the 1000 Genomes panel (validation/results/rare_panel.txt)
+        let t = read(&format!("{res}/rare_panel.txt"));
+        let f = |id: &str, k: &str| -> u64 { t.lines().find(|l| l.starts_with(&format!("{id}\t"))).and_then(|l| l.split('\t').find_map(|x| x.strip_prefix(&format!("{k} ")))).unwrap_or_else(|| panic!("rare_panel: {id} {k}")).parse().unwrap() };
+        assert!(f("all", "carriers") == f("all", "found") && f("all", "wrongly_found") == 0 && f("all", "non_carriers") == f("all", "not_found") && f("rs267606661", "carriers") == 0, "the text says all panel carriers were found and no other");
+        put("rp_carriers", f("all", "carriers").to_string());
+        put("rp_found", f("all", "found").to_string());
+        put("rp_not_found", thousands(f("all", "not_found")));
+        put("rp_genomes", thousands((f("all", "carriers") + f("all", "non_carriers")) / 5));
+        for (k, id) in [("l28p", "rs769452"), ("r136s", "rs121918393"), ("r145c", "rs769455"), ("v236e", "rs199768005")] {
+            put(&format!("rp_{k}"), f(id, "carriers").to_string());
+        }
+    }
     let rows = [("Development (30×)", "dev", &dev), ("Check (30×)", "check", &chk), ("Unseen (30×)", "unseen", &uns)];
     put("table", table(&rows.iter().map(|(a, b, c)| (*a, *b, *c)).collect::<Vec<_>>()));
     let src = cite(&fill(MAIN, &v));

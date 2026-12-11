@@ -1,0 +1,9 @@
+# apoe-wgs-validate callers hgsvc3.tsv unseen.txt unseen.apoe.jsonl.gz unseen.bcftools.tsv.gz unseen.gatk.tsv.gz unseen.freebayes.tsv.gz
+apoe-wgs	as_called	n 58	right 58	wrong 0	no_call 0
+bcftools	as_called	n 58	right 58	wrong 0	no_call 0
+gatk	as_called	n 58	right 58	wrong 0	no_call 0
+gatk	quality_20	n 58	right 58	wrong 0	no_call 0
+gatk	quality_30	n 58	right 58	wrong 0	no_call 0
+freebayes	as_called	n 58	right 58	wrong 0	no_call 0
+freebayes	quality_20	n 58	right 58	wrong 0	no_call 0
+freebayes	quality_30	n 58	right 58	wrong 0	no_call 0
