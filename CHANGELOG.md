@@ -132,6 +132,20 @@ First version.
   in all. Counting the linked variant fully in both directions was measured and not built in: more
   certain calls (5x 2440, 3x 956), but the wrong call at 5x stayed and a new one came at 3x
   (`validation/results/experiments/linked_both_directions.txt`).
+- Comparison with GATK HaplotypeCaller 4.6.2.0 and FreeBayes 1.3.10 on the same reads
+  (`validation/scripts/other_callers.sh`, `replicates_callers.sh`; `apoe-wgs-validate pack`,
+  `callers`, `reps-callers`; `validation/results/callers`, `replicates_callers.txt`; table 4 of
+  the report). At 30x all callers call all 222 HPRC and
+  58 unseen genomes right. Thinned copies, wrong calls at 15x / 10x / 5x / 3x: apoe-wgs 0 / 0 /
+  0 / 0 of 4 440 each; FreeBayes as called 1 / 11 / 166 / 477 of 4 440, with genotype quality 30
+  1 / 10 / 155 / 448; GATK as called 0 / 1 / 16 / 46 of 444, with genotype quality 20 none.
+  Copies called: GATK at quality 20 99 / 97 / 41 / 11 %, at quality 30 97 / 82 / 11 / 2 %;
+  apoe-wgs at quality 30 99.8 / 96 / 41 / 13 %.
+- Rare variants against the carriers of the 1000 Genomes panel (`validation/results/rare_panel.txt`):
+  the phased panel of the 3 202 genomes names 56 carriers (6 Leu28Pro, 2 Arg136Ser Christchurch,
+  46 Arg145Cys, 2 Val236Glu Jacksonville). All 56 were found at 30x, and none of the other 7 869
+  sites in the 1 585 panel genomes that were run was reported as found. `truth-rare` also reads a
+  panel VCF.
 - Calibration `apoe-wgs-validate calibration` (`validation/results/calibration.txt`, figure 4 of
   the report): the 17 716 thinned copies with reads at both sites, counted with their most likely
   diplotype by stated quality. Wrong diplotypes observed / stated by the qualities: 73 / 89.6

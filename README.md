@@ -168,10 +168,56 @@ finding at one of the sites of non-carriers:
 | simulated | 15x | 708 | 704 | 4 | 0 | 2792 | 0 |
 | simulated | 10x | 708 | 683 | 24 | 1 | 2792 | 0 |
 | simulated | 5x | 708 | 529 | 179 | 0 | 2792 | 0 |
+| 1000 Genomes panel | 30x | 56 | 56 | 0 | 0 | 7869 | 0 |
 
 No variant was wrongly found at any depth. At 30x and 15x no carrier was missed; with fewer reads
 carriers become uncertain, and one simulated carrier at 10x was reported as not found (all 12
 reads at the site came from the chromosome without the variant).
+
+The last row are real carriers again: the phased panel of the 3 202 genomes of the 1000 Genomes
+30x data names 56 carriers (6 Leu28Pro, 2 Christchurch, 46 Arg145Cys and 2 Jacksonville; none of
+Arg251Gly). apoe-wgs found all 56 at 30x and no other carrier in the 1 585 panel genomes that
+were run (`validation/results/rare_panel.txt`). The panel was called from the same reads by
+another program.
+
+Other callers (`validation/results/callers`): no other program reports the APOE diplotype with
+a quality from whole-genome reads, so apoe-wgs is compared with general variant callers at the two
+sites: bcftools 1.19, GATK HaplotypeCaller 4.6.2.0 and FreeBayes 1.3.10 on the same reads of the
+222 HPRC genomes, as called and with a genotype quality of at least 20 or 30 at both sites
+(right / wrong / no call; apoe-wgs `as_called` is its default, quality 30):
+
+| caller | calls counted | 30x | 15x | 10x | 5x |
+|---|---|---|---|---|---|
+| apoe-wgs | as_called | 222 / 0 / 0 | 222 / 0 / 0 | 208 / 0 / 14 | 92 / 0 / 130 |
+| bcftools | as_called | 222 / 0 / 0 | 221 / 1 / 0 | 219 / 3 / 0 | 213 / 9 / 0 |
+| gatk | as_called | 222 / 0 / 0 | 222 / 0 / 0 | 220 / 2 / 0 | 213 / 9 / 0 |
+| gatk | quality_20 | 222 / 0 / 0 | 220 / 0 / 2 | 210 / 0 / 12 | 94 / 0 / 128 |
+| gatk | quality_30 | 222 / 0 / 0 | 214 / 0 / 8 | 186 / 0 / 36 | 31 / 0 / 191 |
+| freebayes | as_called | 222 / 0 / 0 | 222 / 0 / 0 | 220 / 2 / 0 | 214 / 8 / 0 |
+| freebayes | quality_20 | 222 / 0 / 0 | 219 / 0 / 3 | 212 / 2 / 8 | 178 / 8 / 36 |
+| freebayes | quality_30 | 222 / 0 / 0 | 219 / 0 / 3 | 207 / 1 / 14 | 173 / 8 / 41 |
+
+At 30x all four agree with the truth, also on the 58 unseen genomes. The same on the thinned
+copies (`validation/results/replicates_callers.txt`; FreeBayes on all 20 copies per genome and
+depth, GATK on 2; right / wrong, the rest is no call):
+
+| caller | calls counted | copies per depth | 15x | 10x | 5x | 3x |
+|---|---|---|---|---|---|---|
+| apoe-wgs | quality 30 | 4440 | 4430 / 0 | 4264 / 0 | 1839 / 0 | 588 / 0 |
+| freebayes | as_called | 4440 | 4439 / 1 | 4429 / 11 | 4268 / 166 | 3907 / 477 |
+| freebayes | quality_20 | 4440 | 4411 / 1 | 4243 / 11 | 3548 / 158 | 3193 / 452 |
+| freebayes | quality_30 | 4440 | 4398 / 1 | 4172 / 10 | 3355 / 155 | 3032 / 448 |
+| gatk | as_called | 444 | 444 / 0 | 443 / 1 | 428 / 16 | 398 / 46 |
+| gatk | quality_20 | 444 | 440 / 0 | 431 / 0 | 181 / 0 | 47 / 0 |
+| gatk | quality_30 | 444 | 432 / 0 | 365 / 0 | 51 / 0 | 8 / 0 |
+
+With fewer reads the callers without a filter give wrong diplotypes, and the quality of FreeBayes
+removes few of them. GATK with a genotype quality of at least 20 made no wrong call in its 1 776
+copies and calls about as many copies as apoe-wgs at quality 30; at the same quality 30 it calls
+far fewer (10x 82 % against 96 %, 5x 11 % against 41 %). apoe-wgs gives 7 reads without the
+variant a quality of 25 to 28 where GATK gives 21, and asks for 30. The general callers do not
+phase the two sites (ε1/ε3 against ε2/ε4), do not notice a mixed sample and need the reference
+genome.
 
 Other inputs: FASTQ, BAM and CRAM with the same reads give byte-identical results, also with 1, 2
 or 8 threads and with or without the reference FASTA; the same reads on GRCh37 give the same

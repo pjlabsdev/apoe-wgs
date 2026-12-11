@@ -1,0 +1,10 @@
+# apoe-wgs-validate callers hprc.tsv hprc.txt 15x.apoe.jsonl.gz 15x.bcftools.tsv.gz 15x.gatk.tsv.gz 15x.freebayes.tsv.gz
+apoe-wgs	as_called	n 222	right 222	wrong 0	no_call 0
+bcftools	as_called	n 222	right 221	wrong 1	no_call 0
+gatk	as_called	n 222	right 222	wrong 0	no_call 0
+gatk	quality_20	n 222	right 220	wrong 0	no_call 2
+gatk	quality_30	n 222	right 214	wrong 0	no_call 8
+freebayes	as_called	n 222	right 222	wrong 0	no_call 0
+freebayes	quality_20	n 222	right 219	wrong 0	no_call 3
+freebayes	quality_30	n 222	right 219	wrong 0	no_call 3
+wrong	bcftools	as_called	HG00323	truth e3/e4	call e3/e3

@@ -69,3 +69,61 @@ fn readme_calibration_matches_results() {
     }
     assert_eq!(rows, 6);
 }
+
+/// the table of the other callers shows validation/results/callers/DEPTH.txt
+#[test]
+fn readme_callers_match_results() {
+    let t = std::fs::read_to_string(format!("{ROOT}/README.md")).unwrap().replace("\r\n", "\n");
+    let mut rows = 0;
+    for (tool, rules) in [("apoe-wgs", &["as_called"][..]), ("bcftools", &["as_called"]), ("gatk", &["as_called", "quality_20", "quality_30"]), ("freebayes", &["as_called", "quality_20", "quality_30"])] {
+        for rule in rules {
+            let cells: Vec<String> = ["30x", "15x", "10x", "5x"]
+                .iter()
+                .map(|d| {
+                    let r = std::fs::read_to_string(format!("{ROOT}/validation/results/callers/{d}.txt")).unwrap();
+                    let l = r.lines().find(|l| l.starts_with(&format!("{tool}\t{rule}\t"))).unwrap_or_else(|| panic!("{d}: {tool} {rule}"));
+                    let v: Vec<&str> = l.split('\t').skip(3).map(|f| f.rsplit(' ').next().unwrap()).collect();
+                    format!("{} / {} / {}", v[0], v[1], v[2])
+                })
+                .collect();
+            let want = format!("| {tool} | {rule} | {} |", cells.join(" | "));
+            assert!(t.contains(&want), "README lacks {want:?}");
+            rows += 1;
+        }
+    }
+    assert_eq!(rows, 8);
+    // the text: all agree at 30x and on the unseen set, apoe-wgs without a wrong call
+    for d in ["30x", "unseen", "15x", "10x", "5x"] {
+        let r = std::fs::read_to_string(format!("{ROOT}/validation/results/callers/{d}.txt")).unwrap();
+        for l in r.lines().filter(|l| !l.starts_with('#') && !l.starts_with("wrong")) {
+            assert!(!(d == "30x" || d == "unseen" || l.starts_with("apoe-wgs")) || l.contains("\twrong 0\t"), "{d}: {l}");
+            assert!(!(d == "30x" || d == "unseen") || l.contains("\tno_call 0"), "{d}: {l}");
+        }
+    }
+}
+
+/// the table of the other callers on the thinned copies shows validation/results/replicates_callers.txt
+#[test]
+fn readme_replicates_callers_match_results() {
+    let t = std::fs::read_to_string(format!("{ROOT}/README.md")).unwrap().replace("\r\n", "\n");
+    let r = std::fs::read_to_string(format!("{ROOT}/validation/results/replicates_callers.txt")).unwrap();
+    let get = |d: &str, tool: &str, rule: &str| -> [u64; 3] {
+        let l = r.lines().find(|l| l.starts_with(&format!("{d}\t{tool}\t{rule}\t"))).unwrap_or_else(|| panic!("{d} {tool} {rule}"));
+        let v: Vec<u64> = l.split('\t').skip(3).map(|f| f.rsplit(' ').next().unwrap().parse().unwrap()).collect();
+        [v[0], v[1], v[2]]
+    };
+    for tool in ["freebayes", "gatk"] {
+        for rule in ["as_called", "quality_20", "quality_30"] {
+            let cells: Vec<String> = ["15x", "10x", "5x", "3x"].iter().map(|d| format!("{} / {}", get(d, tool, rule)[1], get(d, tool, rule)[2])).collect();
+            let want = format!("| {tool} | {rule} | {} | {} |", get("15x", tool, rule)[0], cells.join(" | "));
+            assert!(t.contains(&want), "README lacks {want:?}");
+        }
+    }
+    // the text: GATK with quality 20 without a wrong call in 1 776 copies; shares at quality 30
+    let d = ["15x", "10x", "5x", "3x"];
+    assert_eq!(d.iter().map(|d| get(d, "gatk", "quality_20")[2]).sum::<u64>(), 0);
+    assert_eq!(d.iter().map(|d| get(d, "gatk", "quality_20")[0]).sum::<u64>(), 1776);
+    let pct = |x: &str| (100.0 * get(x, "gatk", "quality_30")[1] as f64 / get(x, "gatk", "quality_30")[0] as f64).round() as u64;
+    assert_eq!((pct("10x"), pct("5x")), (82, 11));
+    assert!(t.contains("10x 82 % against 96 %, 5x 11 % against 41 %"));
+}

@@ -1,0 +1,51 @@
+# apoe-wgs-validate callers hprc.tsv hprc.txt 5x.apoe.jsonl.gz 5x.bcftools.tsv.gz 5x.gatk.tsv.gz 5x.freebayes.tsv.gz
+apoe-wgs	as_called	n 222	right 92	wrong 0	no_call 130
+bcftools	as_called	n 222	right 213	wrong 9	no_call 0
+gatk	as_called	n 222	right 213	wrong 9	no_call 0
+gatk	quality_20	n 222	right 94	wrong 0	no_call 128
+gatk	quality_30	n 222	right 31	wrong 0	no_call 191
+freebayes	as_called	n 222	right 214	wrong 8	no_call 0
+freebayes	quality_20	n 222	right 178	wrong 8	no_call 36
+freebayes	quality_30	n 222	right 173	wrong 8	no_call 41
+wrong	bcftools	as_called	HG00323	truth e3/e4	call e3/e3
+wrong	bcftools	as_called	HG00544	truth e3/e4	call e3/e3
+wrong	bcftools	as_called	HG01891	truth e3/e4	call e3/e3
+wrong	bcftools	as_called	HG02040	truth e2/e4	call e1/e4
+wrong	bcftools	as_called	HG02392	truth e2/e3	call e2/e2
+wrong	bcftools	as_called	HG02668	truth e2/e3	call e3/e3
+wrong	bcftools	as_called	HG03139	truth e3/e4	call e3/e3
+wrong	bcftools	as_called	HG03874	truth e2/e3	call e3/e3
+wrong	bcftools	as_called	NA18570	truth e2/e3	call e3/e3
+wrong	gatk	as_called	HG00323	truth e3/e4	call e3/e3
+wrong	gatk	as_called	HG00544	truth e3/e4	call e3/e3
+wrong	gatk	as_called	HG01891	truth e3/e4	call e3/e3
+wrong	gatk	as_called	HG02040	truth e2/e4	call e1/e4
+wrong	gatk	as_called	HG02155	truth e2/e3	call e3/e3
+wrong	gatk	as_called	HG02392	truth e2/e3	call e2/e2
+wrong	gatk	as_called	HG03139	truth e3/e4	call e3/e3
+wrong	gatk	as_called	HG03874	truth e2/e3	call e3/e3
+wrong	gatk	as_called	NA18570	truth e2/e3	call e3/e3
+wrong	freebayes	as_called	HG00323	truth e3/e4	call e3/e3
+wrong	freebayes	as_called	HG00544	truth e3/e4	call e3/e3
+wrong	freebayes	as_called	HG01891	truth e3/e4	call e3/e3
+wrong	freebayes	as_called	HG02040	truth e2/e4	call e1/e4
+wrong	freebayes	as_called	HG02392	truth e2/e3	call e2/e2
+wrong	freebayes	as_called	HG03139	truth e3/e4	call e3/e3
+wrong	freebayes	as_called	HG03874	truth e2/e3	call e3/e3
+wrong	freebayes	as_called	NA18570	truth e2/e3	call e3/e3
+wrong	freebayes	quality_20	HG00323	truth e3/e4	call e3/e3
+wrong	freebayes	quality_20	HG00544	truth e3/e4	call e3/e3
+wrong	freebayes	quality_20	HG01891	truth e3/e4	call e3/e3
+wrong	freebayes	quality_20	HG02040	truth e2/e4	call e1/e4
+wrong	freebayes	quality_20	HG02392	truth e2/e3	call e2/e2
+wrong	freebayes	quality_20	HG03139	truth e3/e4	call e3/e3
+wrong	freebayes	quality_20	HG03874	truth e2/e3	call e3/e3
+wrong	freebayes	quality_20	NA18570	truth e2/e3	call e3/e3
+wrong	freebayes	quality_30	HG00323	truth e3/e4	call e3/e3
+wrong	freebayes	quality_30	HG00544	truth e3/e4	call e3/e3
+wrong	freebayes	quality_30	HG01891	truth e3/e4	call e3/e3
+wrong	freebayes	quality_30	HG02040	truth e2/e4	call e1/e4
+wrong	freebayes	quality_30	HG02392	truth e2/e3	call e2/e2
+wrong	freebayes	quality_30	HG03139	truth e3/e4	call e3/e3
+wrong	freebayes	quality_30	HG03874	truth e2/e3	call e3/e3
+wrong	freebayes	quality_30	NA18570	truth e2/e3	call e3/e3
