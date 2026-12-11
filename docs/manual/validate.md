@@ -12,6 +12,7 @@ apoe-wgs-validate collect SAMPLES.txt APOE_DIR BCF_DIR OUT_PREFIX
 apoe-wgs-validate reps TRUTH.tsv APOE_REPS.tsv.gz BCF_REPS.tsv.gz OUT.txt
 apoe-wgs-validate truth-rare PHASED.vcf.gz OUT.tsv
 apoe-wgs-validate rare TRUTH.tsv SAMPLES.txt APOE OUT.txt
+apoe-wgs-validate trios TRIOS.tsv APOE BCF OUT.txt
 apoe-wgs-validate outside GENOME.fa OUT.txt.gz
 apoe-wgs-validate paper [OUT.pdf]          (build with --features paper)
 ```
@@ -39,6 +40,12 @@ apoe-wgs-validate paper [OUT.pdf]          (build with --features paper)
 - `rare`: the rare variants of apoe-wgs against that truth. Per variant and in total: carriers
   `found`, `uncertain` and `missed` (reported as not found), sites of non-carriers `not_found`,
   uncertain and `wrongly_found`; every miss and every wrong finding by name.
+- `trios`: inheritance in parent-child trios (lines `child`, `father`, `mother`), a truth that
+  needs no other caller. A trio is complete when all three diplotypes are certain and consistent
+  when the child can have one haplotype from each parent; `informative` leaves out families in
+  which every allele is ε3. The same per site, and for bcftools (double heterozygotes read as
+  ε2/ε4). Rare variants: a variant found in a child must not be `not_found` in both parents, and
+  a homozygous parent must not have a child `not_found`. Every inconsistent trio by name.
 - `outside`: the window positions whose 31-mer occurs elsewhere in the genome
   (`data/grch38_outside_offsets.txt.gz`).
 - `paper`: the report `docs/paper/apoe-wgs-report.pdf` from `validation/results`.

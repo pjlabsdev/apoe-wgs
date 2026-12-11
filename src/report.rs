@@ -489,6 +489,24 @@ mod tests {
         }
     }
 
+    /// the trio table of the README is validation/results/trios-frozen-2.txt
+    #[test]
+    fn readme_trios() {
+        let root = env!("CARGO_MANIFEST_DIR");
+        let t = std::fs::read_to_string(format!("{root}/validation/results/trios-frozen-2.txt")).unwrap();
+        let r = std::fs::read_to_string(format!("{root}/README.md")).unwrap().replace("\r\n", "\n");
+        for tool in ["apoe-wgs", "bcftools"] {
+            let l = t.lines().find(|l| l.starts_with(&format!("{tool}\t"))).unwrap();
+            let want = format!("| {tool} | {} | {} | {} | {} | {} | {} |", field(l, "trios "), field(l, "complete "), field(l, "consistent "), field(l, "inconsistent "), field(l, "informative "), field(l, "double_het_children "));
+            assert!(r.contains(&want), "README lacks {want:?}");
+        }
+        let s = t.lines().find(|l| l.starts_with("samples\t")).unwrap();
+        assert_eq!((field(s, "n "), field(s, "certain ")), ("1277", "1277"));
+        let carriers: u64 = t.lines().filter(|l| l.starts_with("rs") && l.contains("carriers ")).map(|l| field(l, "carriers ").parse::<u64>().unwrap()).sum();
+        let kids: (u64, u64) = t.lines().filter(|l| l.starts_with("rs") && l.contains("carriers ")).fold((0, 0), |a, l| (a.0 + field(l, "children_found ").parse::<u64>().unwrap(), a.1 + field(l, "with_carrier_parent ").parse::<u64>().unwrap()));
+        assert!(carriers == 21 && kids == (6, 6) && r.contains("21 carriers of rare variants") && r.contains("all 6 carrier children"));
+    }
+
     /// README states the validation numbers of validation/results
     #[test]
     fn readme_numbers() {

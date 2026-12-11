@@ -58,6 +58,13 @@ First version.
   30x/15x/10x/5x 708/704/683/529, the rest uncertain, one carrier at 10x reported as not found
   (12 reads, none with the variant); no variant wrongly found at 2 792 sites of non-carriers at
   any depth. The ε diplotypes and every earlier result file are unchanged.
+- Second unseen set (`apoe-wgs-validate trios`, `validation/results/trios-frozen-2.txt`, tag
+  `unseen-frozen-2`, measured once): 428 parent-child trios of the 1000 Genomes 30x data, 1 277
+  genomes in no other set, inheritance as truth. All 1 277 diplotypes certain, 428 of 428 trios
+  consistent (266 informative, 21 children heterozygous at both sites, all ε2/ε4 from the reads
+  as the parents require); both sites 428 of 428. 21 carriers of rare variants (2 Leu28Pro, 2
+  Christchurch, 17 Arg145Cys), all 6 carrier children with a carrier parent. bcftools is
+  consistent in all 428 as well.
 - Result page: the quality check said "quality at least 20" after the threshold became 30; it now
   shows the threshold in use, and the method text describes the joint model.
 - BAM/CRAM: only the APOE window is read through the index; the unplaced reads at the end of the

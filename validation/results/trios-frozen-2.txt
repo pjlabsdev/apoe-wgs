@@ -1,0 +1,11 @@
+# apoe-wgs-validate trios trios.tsv trios.apoe.jsonl.gz trios.bcftools.tsv.gz
+samples	n 1277	certain 1277	uncertain 0
+apoe-wgs	trios 428	complete 428	consistent 428	inconsistent 0	informative 266	informative_consistent 266	double_het_children 21	double_het_consistent 21
+bcftools	trios 428	complete 428	consistent 428	inconsistent 0	informative 266	informative_consistent 266	double_het_children 21	double_het_consistent 21
+rs429358	trios 428	complete 428	consistent 428	inconsistent 0
+rs7412	trios 428	complete 428	consistent 428	inconsistent 0
+rs769452	carriers 2	children_found 1	with_carrier_parent 1	parent_uncertain 0	inconsistent 0
+rs121918393	carriers 2	children_found 0	with_carrier_parent 0	parent_uncertain 0	inconsistent 0
+rs769455	carriers 17	children_found 5	with_carrier_parent 5	parent_uncertain 0	inconsistent 0
+rs199768005	carriers 0	children_found 0	with_carrier_parent 0	parent_uncertain 0	inconsistent 0
+rs267606661	carriers 0	children_found 0	with_carrier_parent 0	parent_uncertain 0	inconsistent 0

@@ -40,7 +40,7 @@ ran on the same reads; it does not phase, so its double heterozygotes count as �
 `apoe-wgs-validate` ([validation](validation/README.md), `validation/results`). The development
 and check sets decided every change, so neither is unseen. The unseen set (58 HGSVC3 genomes in no
 other set) was measured once with the frozen version (tag `unseen-frozen-1`); the current version
-gives the same 58 calls.
+gives the same 58 calls. A second unseen set of 428 trios follows below.
 
 Diplotypes (right, wrong, uncertain; bcftools right and wrong):
 
@@ -74,6 +74,21 @@ The one wrong call is a heterozygous site that showed the same allele in all 11 
 is a probability, and `APOE_MIN_GQ=40` left no wrong call in these copies. Both sites
 heterozygous was also simulated on 140 genomes for ε2/ε4 and ε1/ε3
 ([validation](validation/README.md), `validation/results/sim`).
+
+Second unseen set, inheritance as truth (`validation/results/trios-frozen-2.txt`): 428
+parent-child trios of the 1000 Genomes 30x data, 1 277 genomes that are in no other set, measured
+once with a frozen version (tag `unseen-frozen-2`). A child must have one haplotype from each
+parent.
+
+| tool | trios | complete | consistent | inconsistent | informative | double_het_children |
+|---|---|---|---|---|---|---|
+| apoe-wgs | 428 | 428 | 428 | 0 | 266 | 21 |
+| bcftools | 428 | 428 | 428 | 0 | 266 | 21 |
+
+All 1 277 diplotypes were certain (lowest quality 49) and every trio is consistent, also the 266
+in which not every allele is ε3 and the 21 with a child heterozygous at both sites (all phased
+from the reads as ε2/ε4, as the parents require). The set holds 21 carriers of rare variants (2
+Leu28Pro, 2 Christchurch, 17 Arg145Cys); all 6 carrier children have a carrier parent.
 
 Rare variants (`validation/results/rare_*.txt` and `sim_rare/`): the HPRC truth holds four
 carriers with reads (one of Leu28Pro, three of Arg145Cys); for all five variants 140 e3/e3
