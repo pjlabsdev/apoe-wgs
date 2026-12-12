@@ -65,8 +65,8 @@ open out/sample.html                                   # Linux: xdg-open
   ε2/ε4 and ε1/ε3; bcftools does not phase.
 - **The number of ε4 alleles on its own**, with its own quality: certain more often than the whole
   diplotype at low depth, and never wrong when certain.
-- **Checks what a genotype call usually ignores:** five rare variants that change an ε allele
-  (Christchurch, Jacksonville and three more), a linked variant that objects to a missed ε2, and
+- **Checks what a genotype call usually ignores:** seven rare variants that change an ε allele
+  (Christchurch, Jacksonville, the two changes of ε7 and three more), a linked variant that objects to a missed ε2, and
   a second genome mixed into the sample.
 - **One program, nothing else to install:** Rust, the APOE window of GRCh38 and GRCh37 built in;
   macOS, Linux and Windows; FASTQ, BAM and CRAM; MCP server for agents (`apoe-wgs mcp`).
