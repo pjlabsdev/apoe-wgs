@@ -41,7 +41,7 @@ const REFS: [(&str, &str); 18] = [
     ("lambert", "Lambert JC, Pasquier F, Cottel D, et al. A new polymorphism in the APOE promoter associated with risk of developing Alzheimer's disease. Hum Mol Genet. 1998;7(3):533–540."),
     ("leqembi", "Eisai Inc. LEQEMBI (lecanemab-irmb) injection, prescribing information, section 5.1. U.S. Food and Drug Administration; 2025."),
     ("gotoh", "Gotoh O. An improved algorithm for matching biological sequences. J Mol Biol. 1982;162(3):705–708."),
-    ("lpawgs", "Jungwirth P. lpa-wgs: KIV-2 copy number and Lp(a) variants of LPA from whole-genome sequencing. PJ Labs software report. 2026. doi:10.5281/zenodo.24794403."),
+    ("lpawgs", "Jungwirth P. lpa-wgs: KIV-2 copy number and Lp(a) variants of LPA from whole-genome sequencing. PJ Labs software report. 2026. doi:10.5281/zenodo.24794404."),
 ];
 
 fn read(p: &str) -> String {
