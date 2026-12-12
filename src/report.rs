@@ -34,9 +34,9 @@ pub const VALIDATION: [Val; 6] = [
 /// rare variants at 30x: real carriers in the HPRC genomes (validation/results/rare_30x.txt) and
 /// simulated carriers (validation/results/sim_rare/30x.txt); (carriers, found), then the sites of
 /// non-carriers in both together and how many of them were reported as found. A test compares.
-pub const RARE_REAL: (u64, u64) = (4, 4);
-pub const RARE_SIM: (u64, u64) = (708, 708);
-pub const RARE_NON_CARRIER: (u64, u64) = (3898, 0);
+pub const RARE_REAL: (u64, u64) = (6, 6);
+pub const RARE_SIM: (u64, u64) = (1000, 1000);
+pub const RARE_NON_CARRIER: (u64, u64) = (6428, 0);
 
 /// lowest depth at the sites (fragments with a usable base) the validation covers: the 10x set of
 /// validation/results/depth10.txt
@@ -103,7 +103,8 @@ const MSG: &[(&str, &str, &str)] = &[
     ("val-depth5", "Auf 5x ausgedünnt: { $right } richtig, { $wrong } falsch, { $uncertain } unsicher (zu wenige Reads für eine sichere Aussage); bcftools { $bcf_right } richtig, { $bcf_wrong } falsch", "Thinned to 5x: { $right } right, { $wrong } wrong, { $uncertain } uncertain (too few reads for a certain call); bcftools { $bcf_right } right, { $bcf_wrong } wrong"),
     ("val-depth10", "Auf 10x ausgedünnt: { $right } richtig, { $wrong } falsch, { $uncertain } unsicher; bcftools { $bcf_right } richtig, { $bcf_wrong } falsch", "Thinned to 10x: { $right } right, { $wrong } wrong, { $uncertain } uncertain; bcftools { $bcf_right } right, { $bcf_wrong } wrong"),
     ("limit-two-sites", "apoe-wgs liest nur rs429358 und rs7412. Seltene weitere Varianten in APOE (z. B. Christchurch R136S, APOE3-Jacksonville) werden nicht bestimmt.", "apoe-wgs reads only rs429358 and rs7412. Rare further variants in APOE (e.g. Christchurch R136S, APOE3-Jacksonville) are not determined."),
-    ("limit-seven-sites", "apoe-wgs liest rs429358, rs7412 und fünf seltene Varianten (Leu28Pro, Arg136Ser, Arg145Cys, Val236Glu, Arg251Gly). Andere seltene Varianten in APOE, Deletionen und Kopienzahländerungen werden nicht bestimmt.", "apoe-wgs reads rs429358, rs7412 and five rare variants (Leu28Pro, Arg136Ser, Arg145Cys, Val236Glu, Arg251Gly). Other rare variants in APOE, deletions and copy number changes are not determined."),
+    ("limit-seven-sites", "apoe-wgs liest rs429358, rs7412 und { $n } seltene Varianten ({ $list }). Andere seltene Varianten in APOE, Deletionen und Kopienzahländerungen werden nicht bestimmt.", "apoe-wgs reads rs429358, rs7412 and { $n } rare variants ({ $list }). Other rare variants in APOE, deletions and copy number changes are not determined."),
+    ("mean-e7", "Glu244Lys und Glu245Lys liegen zusammen auf einem Chromosom und bilden das Allel ε7, das vor allem in Ostasien vorkommt und in Studien mit erhöhten Blutfetten beschrieben ist. Dass beide auf demselben Chromosom liegen, bestimmt apoe-wgs nicht.", "Glu244Lys and Glu245Lys lie together on one chromosome and form the allele ε7, which is found mostly in East Asia and is described with raised blood lipids in studies. apoe-wgs does not determine that both lie on the same chromosome."),
     ("table-rare", "Seltene Varianten in APOE", "Rare variants in APOE"),
     ("col-variant", "Variante", "Variant"),
     ("col-rsid", "rs-Nummer", "rs number"),
@@ -299,7 +300,7 @@ pub fn build(prefix: &str) -> Result<Value, String> {
     if !rare.is_empty() {
         validation.push(json!({"id": "rare", "text": tx("val-rare", json!({"real": RARE_REAL.0, "real_found": RARE_REAL.1, "sim": RARE_SIM.0, "sim_found": RARE_SIM.1, "nc": RARE_NON_CARRIER.0, "nc_wrong": RARE_NON_CARRIER.1})), "source": "validation/results/rare_30x.txt, validation/results/sim_rare/30x.txt"}));
     }
-    let mut limits: Vec<Value> = [if rare.is_empty() { "limit-two-sites" } else { "limit-seven-sites" }, "limit-gc", "limit-short"].iter().map(|k| json!({"text": tx(k, json!({})), "sample": false})).collect();
+    let mut limits: Vec<Value> = [if rare.is_empty() { "limit-two-sites" } else { "limit-seven-sites" }, "limit-gc", "limit-short"].iter().map(|k| json!({"text": if *k == "limit-seven-sites" { tx(k, json!({"n": rare.len(), "list": rare.iter().map(|x| s(&x["name"])).collect::<Vec<_>>().join(", ")})) } else { tx(k, json!({})) }, "sample": false})).collect();
     if mind < MIN_DEPTH {
         limits.push(json!({"text": tx("limit-low-depth", json!({})), "sample": true}));
     }
@@ -318,6 +319,9 @@ pub fn build(prefix: &str) -> Result<Value, String> {
     }
     if !rare_found.is_empty() {
         meaning.push(tx("mean-rare", json!({})));
+        if rare_found.iter().any(|x| s(&x["name"]).contains("ε7")) {
+            meaning.push(tx("mean-e7", json!({})));
+        }
     }
     if best == "e3/e3" {
         meaning.push(tx("mean-e3", json!({})));
@@ -505,7 +509,7 @@ mod tests {
         }
         let l = all("rare_panel");
         let want = format!("| 1000 Genomes panel | 30x | {} | {} | {} | {} | {} | {} |", field(&l, "carriers "), field(&l, "found "), field(&l, "uncertain "), field(&l, "missed "), field(&l, "non_carriers "), field(&l, "wrongly_found "));
-        assert!(r.contains(&want) && r.contains("found all 56 at 30x"), "README lacks {want:?}");
+        assert!(r.contains(&want) && r.contains("found all 61 at 30x"), "README lacks {want:?}");
     }
 
     /// the trio table of the README is validation/results/trios-frozen-2.txt

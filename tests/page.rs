@@ -45,8 +45,8 @@ fn page_with_details_tab_figures_and_switches_without_script() {
     }
     assert_eq!(h.matches("<td class=\"hit\">").count(), 2);
     assert_eq!(h.matches("<span class=\"dx on\">ε2/ε4").count(), 2);
-    // rare variants: all five in the JSON and as a table in both languages
-    assert_eq!(j["rare_variants"].as_array().unwrap().len(), 5);
+    // rare variants: all seven in the JSON and as a table in both languages
+    assert_eq!(j["rare_variants"].as_array().unwrap().len(), 7);
     assert_eq!(h.matches("rs121918393").count(), 4, "per language one table row and one decision in the details tab");
     assert!(h.contains("Seltene Varianten in APOE") && h.contains("Rare variants in APOE"));
     let post = det["posterior"].as_array().unwrap();

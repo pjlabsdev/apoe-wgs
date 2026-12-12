@@ -696,7 +696,7 @@ pub fn call(frags: &[crate::reads::Frag]) -> Result {
     }
     spans.sort_unstable();
     let mixture: Option<Mixture> = if crate::db::mixture_on() && joint_on() { Some(mixture_of(&panel_counts(&kept, bq))) } else { None };
-    let rare: Vec<RareCall> = if crate::db::rare_on() { (0..crate::db::RARE.len()).map(|k| rare_call(k, &kept, bq, mixture.as_ref())).collect() } else { vec![] };
+    let rare: Vec<RareCall> = if crate::db::rare_on() { (0..crate::db::rare_n()).map(|k| rare_call(k, &kept, bq, mixture.as_ref())).collect() } else { vec![] };
     let sites: Vec<SiteCall> = (0..2).map(|k| site_call(k, &obs[k], conflicts[k], low[k])).collect();
     let (n1, n2) = (alt_n(&sites[0]), alt_n(&sites[1]));
     let mut q = sites[0].gq.min(sites[1].gq);

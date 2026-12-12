@@ -4,7 +4,8 @@
 Heterozygous carriers of each rare APOE variant that apoe-wgs reports, from the reads of a real
 genome. Every fragment is put on haplotype A or B by a hash of its name (both mates together);
 on haplotype A the reference base at the variant is changed to the variant base, qualities
-unchanged. One BAM per variant: OUT_PREFIX.<rs number>.bam
+unchanged. One BAM per variant: OUT_PREFIX.<rs number>.bam, and OUT_PREFIX.rs_e7.bam for e7 (its
+two changes, three bases apart, on the same fragments).
 
 Depth, base qualities, read ends and errors stay those of the real genome. Needs pysam and
 samtools (for the index).
@@ -12,25 +13,27 @@ samtools (for the index).
 import sys, zlib, subprocess
 import pysam
 
-RARE = (("rs769452", 44907853, "T", "C"), ("rs121918393", 44908756, "C", "A"), ("rs769455", 44908783, "C", "T"),
-        ("rs199768005", 44909057, "T", "A"), ("rs267606661", 44909101, "C", "G"))
+RARE = (("rs769452", ((44907853, "T", "C"),)), ("rs121918393", ((44908756, "C", "A"),)), ("rs769455", ((44908783, "C", "T"),)),
+        ("rs199768005", ((44909057, "T", "A"),)), ("rs267606661", ((44909101, "C", "G"),)),
+        ("rs_e7", ((44909080, "G", "A"), (44909083, "G", "A"))))
 
 
 def main():
     src, fasta, out = sys.argv[1:4]
-    for rs, pos, ref, alt in RARE:
+    for rs, changes in RARE:
         with pysam.AlignmentFile(src, reference_filename=fasta) as inp, pysam.AlignmentFile(f"{out}.{rs}.bam", "wb", template=inp) as o:
             for read in inp:
-                if not read.is_unmapped and read.query_sequence is not None and zlib.crc32(read.query_name.encode()) & 1 == 0 \
-                        and read.reference_start < pos <= read.reference_end:
-                    for qi, ri in read.get_aligned_pairs(matches_only=True):
-                        if ri == pos - 1:
-                            if read.query_sequence[qi] == ref:
-                                q = read.query_qualities
-                                s = read.query_sequence
-                                read.query_sequence = s[:qi] + alt + s[qi + 1:]
-                                read.query_qualities = q
-                            break
+                for pos, ref, alt in changes:
+                    if not read.is_unmapped and read.query_sequence is not None and zlib.crc32(read.query_name.encode()) & 1 == 0 \
+                            and read.reference_start < pos <= read.reference_end:
+                        for qi, ri in read.get_aligned_pairs(matches_only=True):
+                            if ri == pos - 1:
+                                if read.query_sequence[qi] == ref:
+                                    q = read.query_qualities
+                                    s = read.query_sequence
+                                    read.query_sequence = s[:qi] + alt + s[qi + 1:]
+                                    read.query_qualities = q
+                                break
                 o.write(read)
         subprocess.run(["samtools", "index", f"{out}.{rs}.bam"], check=True)
 

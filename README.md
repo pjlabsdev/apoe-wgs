@@ -2,8 +2,8 @@
 
 APOE genotype from whole-genome sequencing reads: the genotypes of rs429358 and rs7412 with their
 quality and read depth, the phase of the two sites from the reads, the APOE diplotype (ε2/ε2,
-ε2/ε3, ε2/ε4, ε3/ε3, ε3/ε4, ε4/ε4, and the rare ε1), and five rare variants that change what an
-ε allele does (Christchurch, Jacksonville, Arg251Gly, Arg145Cys, Leu28Pro). A single Rust program, no external tool at
+ε2/ε3, ε2/ε4, ε3/ε3, ε3/ε4, ε4/ε4, and the rare ε1), and rare variants that change what an
+ε allele does (Christchurch, Jacksonville, Arg251Gly, Arg145Cys, Leu28Pro, and the two changes of ε7). A single Rust program, no external tool at
 run time, no reference genome needed (the APOE window of GRCh38 and GRCh37 is built into the
 program). It replaces genotyping the two sites with bcftools. Research use only; not a diagnosis.
 
@@ -35,7 +35,8 @@ Not released yet. What is new is in the section "Unreleased" of [CHANGELOG.md](C
   window: when they show a second genome and it explains a heterozygous site, the result is
   uncertain with the reason `mixture` (`APOE_MIXTURE=0` switches the test off).
 - **Rare variants:** Leu28Pro (rs769452), Arg136Ser Christchurch (rs121918393), Arg145Cys
-  (rs769455), Val236Glu Jacksonville (rs199768005) and Arg251Gly (rs267606661) are each reported
+  (rs769455), Val236Glu Jacksonville (rs199768005), Arg251Gly (rs267606661) and the two changes
+  of ε7, Glu244Lys (rs140808909) and Glu245Lys (rs190853081; `APOE_E7=0`: without these two), are each reported
   as found, not found or uncertain, with the reads behind it (`APOE_RARE=0` switches this off).
 - **Output:** `PREFIX.tsv`, `PREFIX.json` (`genome.apoe.v1`), the measurements behind it
   `PREFIX.details.json` (`genome.apoe.details.v1`), a result page `PREFIX.html` in German and
@@ -64,8 +65,8 @@ open out/sample.html                                   # Linux: xdg-open
   ε2/ε4 and ε1/ε3; bcftools does not phase.
 - **The number of ε4 alleles on its own**, with its own quality: certain more often than the whole
   diplotype at low depth, and never wrong when certain.
-- **Checks what a genotype call usually ignores:** five rare variants that change an ε allele
-  (Christchurch, Jacksonville and three more), a linked variant that objects to a missed ε2, and
+- **Checks what a genotype call usually ignores:** seven rare variants that change an ε allele
+  (Christchurch, Jacksonville, the two changes of ε7 and three more), a linked variant that objects to a missed ε2, and
   a second genome mixed into the sample.
 - **One program, nothing else to install:** Rust, the APOE window of GRCh38 and GRCh37 built in;
   macOS, Linux and Windows; FASTQ, BAM and CRAM; MCP server for agents (`apoe-wgs mcp`).
@@ -169,7 +170,9 @@ parent.
 All 1 277 diplotypes were certain (lowest quality 49) and every trio is consistent, also the 266
 in which not every allele is ε3 and the 21 with a child heterozygous at both sites (all phased
 from the reads as ε2/ε4, as the parents require). The set holds 21 carriers of rare variants (2
-Leu28Pro, 2 Christchurch, 17 Arg145Cys); all 6 carrier children have a carrier parent. With the
+Leu28Pro, 2 Christchurch, 17 Arg145Cys); all 6 carrier children have a carrier parent. The two
+changes of ε7, read by the current version, are found in one parent and its child
+(`validation/results/trios.txt`). With the
 allele balance check added afterwards (`validation/results/trios.txt`), one of the 1 277 genomes is
 reported as uncertain: its two alleles are split 6 to 34 at both sites, which does not look like
 one balanced diploid genome; the other 427 trios stay consistent.
@@ -206,33 +209,36 @@ diplotype of the unmixed child, which agrees with inheritance.
 
 apoe-wgs made no certain wrong call in these 1 712 mixed samples; bcftools made 35.
 
-Rare variants (`validation/results/rare_*.txt` and `sim_rare/`): the HPRC truth holds four
-carriers with reads (one of Leu28Pro, three of Arg145Cys); for all five variants 140 e3/e3
-genomes were also given the variant in half of their fragments (simulated carriers, together with
-the real ones among them 708). "Missed" is a carrier reported as not found, "wrongly found" a
-finding at one of the sites of non-carriers:
+Rare variants (`validation/results/rare_*.txt` and `sim_rare/`): the HPRC truth holds five
+carriers with reads (one of Leu28Pro, three of Arg145Cys, one of ε7); for every variant 140 e3/e3
+genomes were also given the variant in half of their fragments (simulated carriers; for ε7 both
+changes on the same fragments). A carrier of ε7 counts once for each of its two changes, so the
+table counts carried variants: 6 real and, with the real ones among the simulated genomes,
+1000 simulated. "Missed" is a carried variant reported as not found, "wrongly found" a finding
+at one of the sites of non-carriers:
 
 | set | depth | carriers | found | uncertain | missed | sites of non-carriers | wrongly found |
 |---|---|---|---|---|---|---|---|
-| HPRC | 30x | 4 | 4 | 0 | 0 | 1106 | 0 |
-| HPRC | 15x | 4 | 4 | 0 | 0 | 1106 | 0 |
-| HPRC | 10x | 4 | 3 | 1 | 0 | 1106 | 0 |
-| HPRC | 5x | 4 | 2 | 2 | 0 | 1106 | 0 |
-| simulated | 30x | 708 | 708 | 0 | 0 | 2792 | 0 |
-| simulated | 15x | 708 | 704 | 4 | 0 | 2792 | 0 |
-| simulated | 10x | 708 | 683 | 24 | 1 | 2792 | 0 |
-| simulated | 5x | 708 | 529 | 179 | 0 | 2792 | 0 |
-| 1000 Genomes panel | 30x | 56 | 56 | 0 | 0 | 7869 | 0 |
+| HPRC | 30x | 6 | 6 | 0 | 0 | 1548 | 0 |
+| HPRC | 15x | 6 | 6 | 0 | 0 | 1548 | 0 |
+| HPRC | 10x | 6 | 5 | 1 | 0 | 1548 | 0 |
+| HPRC | 5x | 6 | 4 | 2 | 0 | 1548 | 0 |
+| simulated | 30x | 1000 | 1000 | 0 | 0 | 4880 | 0 |
+| simulated | 15x | 1000 | 996 | 4 | 0 | 4880 | 0 |
+| simulated | 10x | 1000 | 964 | 35 | 1 | 4880 | 0 |
+| simulated | 5x | 1000 | 757 | 243 | 0 | 4880 | 0 |
+| 1000 Genomes panel | 30x | 66 | 66 | 0 | 0 | 11043 | 0 |
 
 No variant was wrongly found at any depth. At 30x and 15x no carrier was missed; with fewer reads
 carriers become uncertain, and one simulated carrier at 10x was reported as not found (all 12
 reads at the site came from the chromosome without the variant).
 
 The last row are real carriers again: the phased panel of the 3 202 genomes of the 1000 Genomes
-30x data names 56 carriers (6 Leu28Pro, 2 Christchurch, 46 Arg145Cys and 2 Jacksonville; none of
-Arg251Gly). apoe-wgs found all 56 at 30x and no other carrier in the 1 585 panel genomes that
-were run (`validation/results/rare_panel.txt`). The panel was called from the same reads by
-another program.
+30x data names 61 carriers (6 Leu28Pro, 2 Christchurch, 46 Arg145Cys, 2 Jacksonville and 5 of
+ε7, each with both of its changes; none of Arg251Gly). apoe-wgs found all 61 at 30x and no other
+carrier in the 1 587 panel genomes that were run (`validation/results/rare_panel.txt`). The
+panel was called from the same reads by another program; the one ε7 carrier among the HPRC
+genomes (HG00408) is confirmed by its assembly.
 
 Other callers (`validation/results/callers`): no other program reports the APOE diplotype with
 a quality from whole-genome reads, so apoe-wgs is compared with general variant callers at the two

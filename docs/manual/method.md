@@ -134,7 +134,7 @@ variant of the window is linked closely enough (best r² 0.38).
 Reads of a second person show at every position where the two people differ, not only at the two
 sites. apoe-wgs therefore counts the fragments of both alleles at 50 known variants of the window
 (the biallelic single-base variants of the 1000 Genomes phased panel with an allele frequency of
-at least 0.1 %, without the two sites and the five rare variants; two positions next to a repeat
+at least 0.1 %, without the two sites and the rare variants; two positions next to a repeat
 are left out because they are unequal in clean genomes). Positions with at least 3 fragments of
 each allele are tested together: the likelihood ratio of the observed split against an even split,
 summed over the positions, is compared with a chi-square distribution with one degree of freedom
@@ -155,8 +155,9 @@ cannot be told apart, and then the two sites are the same as well.
 
 ## Rare variants
 
-Five rare missense variants that change what an ε allele does are read from the same fragments
-(`APOE_RARE=0` switches this off; the output is then as before):
+Rare missense variants that change what an ε allele does are read from the same fragments
+(`APOE_RARE=0` switches this off; the output is then as before). The last two rows together
+are the allele ε7 (`APOE_E7=0`: these two are not reported, as before):
 
 | Name | rsID | GRCh38 | Change (NM_000041.4) |
 |---|---|---|---|
@@ -165,13 +166,15 @@ Five rare missense variants that change what an ε allele does are read from the
 | Arg145Cys | rs769455 | chr19:44908783 C>T | c.487C>T, p.Arg163Cys |
 | Val236Glu (Jacksonville) | rs199768005 | chr19:44909057 T>A | c.761T>A, p.Val254Glu |
 | Arg251Gly | rs267606661 | chr19:44909101 C>G | c.805C>G, p.Arg269Gly |
+| Glu244Lys (ε7) | rs140808909 | chr19:44909080 G>A | c.784G>A, p.Glu262Lys |
+| Glu245Lys (ε7) | rs190853081 | chr19:44909083 G>A | c.787G>A, p.Glu263Lys |
 
 The names count from the mature protein (18 residues less than HGVS). A unit test translates the
 coding sequence from the built-in window and checks every codon change of this table.
 
 Each variant is called on its own: fragments as at the two main sites (duplicates once, mates must
 agree, base quality 13 or more), likelihoods of ref/ref, ref/alt and alt/alt, and a prior of 0.1 %
-for the variant allele (the five have population frequencies between about 0.001 % and 1 %, one
+for the variant allele (they have population frequencies between about 0.001 % and 1 %, one
 value keeps the rule simple). The positions are not masked in the alignment: one mismatch costs
 far less than the smallest score needed.
 
@@ -182,12 +185,16 @@ far less than the smallest score needed.
 - `uncertain`: neither; `not_covered`: no fragment.
 
 apoe-wgs does not say on which chromosome a variant lies. Christchurch was described on ε3,
-Jacksonville on ε3, Arg251Gly and Leu28Pro on ε4, Arg145Cys on ε3. The ε diplotype itself is
+Jacksonville on ε3, Arg251Gly and Leu28Pro on ε4, Arg145Cys on ε3. ε7 is ε3 with Glu244Lys and
+Glu245Lys on the same chromosome; it is found mostly in East Asia (about 0.3 % of the
+chromosomes) and was described with raised blood lipids. Its two changes lie three bases apart
+and are called one by one like every other variant; a carrier shows both, and the diplotype of
+an ε3/ε7 genome is reported as ε3/ε3 with both changes found. The ε diplotype itself is
 called as without them. Measured on real carriers and on simulated ones: see
 [validation](../../validation/README.md).
 
 ## What the result does not cover
 
-- Only rs429358, rs7412 and the five rare variants above. Other rare APOE variants, deletions
+- Only rs429358, rs7412 and the rare variants above. Other rare APOE variants, deletions
   and copy number changes are not typed.
 - The result is research use only and not a diagnosis.

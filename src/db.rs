@@ -48,13 +48,31 @@ pub struct Rare {
     pub change: &'static str,
 }
 
-pub const RARE: [Rare; 5] = [
+pub const RARE: [Rare; 7] = [
     Rare { id: "rs769452", name: "Leu28Pro", pos: 44_907_853, refb: b'T', alt: b'C', change: "p.Leu46Pro (c.137T>C)" },
     Rare { id: "rs121918393", name: "Arg136Ser (Christchurch)", pos: 44_908_756, refb: b'C', alt: b'A', change: "p.Arg154Ser (c.460C>A)" },
     Rare { id: "rs769455", name: "Arg145Cys", pos: 44_908_783, refb: b'C', alt: b'T', change: "p.Arg163Cys (c.487C>T)" },
     Rare { id: "rs199768005", name: "Val236Glu (Jacksonville)", pos: 44_909_057, refb: b'T', alt: b'A', change: "p.Val254Glu (c.761T>A)" },
     Rare { id: "rs267606661", name: "Arg251Gly", pos: 44_909_101, refb: b'C', alt: b'G', change: "p.Arg269Gly (c.805C>G)" },
+    // e7 (Maeda 1989: Glu244,245 -> Lys244,245): two changes three bases apart that travel together
+    // (all 5 carriers of the 1000 Genomes panel carry both on one chromosome); each is called on
+    // its own. They stay the last entries: APOE_E7=0 reads the first RARE_BEFORE_E7 only.
+    Rare { id: "rs140808909", name: "Glu244Lys (ε7)", pos: 44_909_080, refb: b'G', alt: b'A', change: "p.Glu262Lys (c.784G>A)" },
+    Rare { id: "rs190853081", name: "Glu245Lys (ε7)", pos: 44_909_083, refb: b'G', alt: b'A', change: "p.Glu263Lys (c.787G>A)" },
 ];
+
+/// the rare variants before e7 was added
+pub const RARE_BEFORE_E7: usize = 5;
+
+/// APOE_E7=0: the two changes of e7 are not reported (the output of the version before)
+pub fn e7_on() -> bool {
+    std::env::var("APOE_E7").as_deref() != Ok("0")
+}
+
+/// how many entries of RARE are called and reported
+pub fn rare_n() -> usize {
+    if e7_on() { RARE.len() } else { RARE_BEFORE_E7 }
+}
 
 /// APOE_RARE=0: only rs429358 and rs7412 are read and reported (the output of the version before)
 pub fn rare_on() -> bool {
@@ -266,12 +284,12 @@ mod tests {
         let cds: Vec<u8> = pos.iter().map(|&p| w[p - OFFSET]).collect();
         assert_eq!(&cds[..3], b"ATG");
         let aa = |c: &[u8]| match c {
-            b"CTG" => "Leu", b"CCG" => "Pro", b"CGC" | b"CGT" => "Arg", b"AGC" => "Ser", b"TGC" | b"TGT" => "Cys", b"GTG" => "Val", b"GAG" => "Glu", b"GGC" => "Gly",
+            b"CTG" => "Leu", b"CCG" => "Pro", b"CGC" | b"CGT" => "Arg", b"AGC" => "Ser", b"TGC" | b"TGT" => "Cys", b"GTG" => "Val", b"GAG" => "Glu", b"GGC" => "Gly", b"AAG" => "Lys",
             _ => "?",
         };
         // (position, alternative base, protein position with signal peptide, amino acids)
         let mut all: Vec<(usize, u8, usize, &str, &str)> = vec![(SITES[0].pos, SITES[0].alt, 130, "Cys", "Arg"), (SITES[1].pos, SITES[1].alt, 176, "Arg", "Cys")];
-        for (r, want) in RARE.iter().zip([(46, "Leu", "Pro"), (154, "Arg", "Ser"), (163, "Arg", "Cys"), (254, "Val", "Glu"), (269, "Arg", "Gly")]) {
+        for (r, want) in RARE.iter().zip([(46, "Leu", "Pro"), (154, "Arg", "Ser"), (163, "Arg", "Cys"), (254, "Val", "Glu"), (269, "Arg", "Gly"), (262, "Glu", "Lys"), (263, "Glu", "Lys")]) {
             assert_eq!(w[r.pos - OFFSET], r.refb, "{}", r.id);
             assert!(r.change.contains(&format!("p.{}{}{}", want.1, want.0, want.2)), "{}", r.change);
             assert!(r.name.starts_with(&format!("{}{}{}", want.1, want.0 - 18, want.2)), "{}", r.name);

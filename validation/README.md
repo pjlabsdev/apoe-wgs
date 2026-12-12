@@ -18,18 +18,22 @@ Haplotype-resolved assemblies, independent of any read-based caller:
   `apoe-wgs-validate truth-pileup truth/hgsvc3_pileup truth/hgsvc3.tsv` gives 64 samples.
 - The four samples in both truths agree.
 - Rare variants: `apoe-wgs-validate truth-rare truth/hprc2_apoe.vcf.gz truth/hprc_rare.tsv` reads
-  the carriers of the five rare variants from the same HPRC VCF (231 samples): one carrier of
-  Leu28Pro (HG00329) and four of Arg145Cys (HG00738, HG02109, HG02257, NA19043; HG02109 has no
-  reads in the sample list). No genome carries Arg136Ser, Val236Glu or Arg251Gly.
+  the carriers of the rare variants from the same HPRC VCF (231 samples): one carrier of
+  Leu28Pro (HG00329), four of Arg145Cys (HG00738, HG02109, HG02257, NA19043; HG02109 has no
+  reads in the sample list) and one of ε7 (HG00408, both changes on one haplotype). No genome
+  carries Arg136Ser, Val236Glu or Arg251Gly.
 - Rare variants, carriers of the 1000 Genomes panel: `truth/kgp_panel_rare.vcf.gz` holds the
   records of the phased panel of the 3 202 genomes (New York Genome Center 30x, GATK and
-  statistical phasing) at the five positions (`bcftools view -r` on the chr19 panel file), and
-  `apoe-wgs-validate truth-rare truth/kgp_panel_rare.vcf.gz truth/kgp_panel_rare.tsv` reads 56
-  carriers from it: 6 of Leu28Pro, 2 of Arg136Ser, 46 of Arg145Cys, 2 of Val236Glu and none of
-  Arg251Gly (no record). 28 of them are in the sets above; the other 28
+  statistical phasing) at the seven positions (`bcftools view -r` on the chr19 panel file), and
+  `apoe-wgs-validate truth-rare truth/kgp_panel_rare.vcf.gz truth/kgp_panel_rare.tsv` reads 61
+  carriers from it: 6 of Leu28Pro, 2 of Arg136Ser, 46 of Arg145Cys, 2 of Val236Glu, 5 of ε7
+  (HG00406, HG00408, HG00452, HG00453, NA19002; each with both changes on one haplotype) and
+  none of Arg251Gly (no record). The panel also lists 44 909 082 G>A in the same five genomes;
+  their reads show A at 44 909 080 and 44 909 083 only, as the HPRC assembly of HG00408 does. 31
+  of the carriers are in the sets above; the other 30
   (`samples/panel_carriers.txt`, `sources/1000g_panel_carriers_cram.tsv`) were fetched for this
   check. The panel was called from the same reads by another program, so it is an independent
-  analysis, not independent sequencing. `samples/panel.txt` lists the 1 585 genomes of all sets
+  analysis, not independent sequencing. `samples/panel.txt` lists the 1 587 genomes of all sets
   that are in the panel; their calls (`cat` of `results/calls/30x`, `unseen`, `trios` and
   `panel_carriers` `.apoe.jsonl.gz`) against this truth give `results/rare_panel.txt`.
 
@@ -138,15 +142,16 @@ the set is a check set since then.
 
 ## Simulated carriers of the rare variants
 
-Real carriers exist for two of the five variants only, so each variant is also written into the
-reads of the 140 e3/e3 genomes (`scripts/simulate_rare.py`, one half of the fragments chosen by a
-hash of the name, as above): 700 simulated heterozygous carriers. `scripts/simulate_rare_set.sh`
+Real carriers exist for three of the variants only (Leu28Pro, Arg145Cys, ε7), so each variant is
+also written into the reads of the 140 e3/e3 genomes (`scripts/simulate_rare.py`, one half of the
+fragments chosen by a hash of the name, as above; for ε7, `SAMPLE_rs_e7`, both changes on the
+same fragments): 840 simulated heterozygous carriers. `scripts/simulate_rare_set.sh`
 runs apoe-wgs at 30x and on one thinned copy at 15x, 10x and 5x. The truth
 (`scripts/sim_rare_truth.py samples/sim_e3.txt truth/hprc_rare.tsv truth/sim_rare.tsv samples/sim_rare.txt`)
 holds the simulated variant and the variants the source genome really carries.
 `apoe-wgs-validate rare truth/sim_rare.tsv samples/sim_rare.txt results/calls/sim_rare/30x.apoe.jsonl.gz results/sim_rare/30x.txt`
-(and so on) gives `results/sim_rare/`. Every run also tests the other four positions as
-non-carrier sites.
+(and so on) gives `results/sim_rare/`. Every run also tests the other positions as
+non-carrier sites. A carrier of ε7 counts once for each of its two changes.
 
 ## Baseline
 
@@ -195,7 +200,7 @@ variant sites.
 | `results/unseen-frozen-1.txt`, `results/unseen.txt` | unseen, frozen version and current version |
 | `results/depth15.txt`, `depth10.txt`, `depth5.txt` | all 222 HPRC genomes thinned |
 | `results/depth/{15x,10x,5x}_{dev,check}.txt` | the same per set, with one line per sample in `*_points.tsv` |
-| `results/rare_panel.txt` | rare variants at 30x against the carriers of the 1000 Genomes panel (56 carriers in 1 585 genomes) |
+| `results/rare_panel.txt` | rare variants at 30x against the carriers of the 1000 Genomes panel (61 carriers in 1 587 genomes) |
 | `results/callers/{30x,15x,10x,5x,unseen}.txt` | apoe-wgs, bcftools, GATK HaplotypeCaller and FreeBayes on the same reads |
 | `results/replicates_callers.txt` | FreeBayes (17 760) and GATK HaplotypeCaller (1 776) on the thinned copies |
 | `results/replicates.txt` | 20 thinned copies per genome at 15x, 10x, 5x and 3x |

@@ -23,7 +23,7 @@ const ABLAUF: &str = include_str!("../../../docs/ablauf.html");
 
 const TITLE: &str = "apoe-wgs: APOE genotype and diplotype from whole-genome sequencing, certain or marked as uncertain";
 
-const REFS: [(&str, &str); 14] = [
+const REFS: [(&str, &str); 15] = [
     ("farrer", "Farrer LA, Cupples LA, Haines JL, et al. Effects of age, sex, and ethnicity on the association between apolipoprotein E genotype and Alzheimer disease. A meta-analysis. JAMA. 1997;278(16):1349–1356."),
     ("mahley", "Mahley RW. Apolipoprotein E: from cardiovascular disease to neurodegenerative disorders. J Mol Med. 2016;94(7):739–746."),
     ("belloy", "Belloy ME, Andrews SJ, Le Guen Y, et al. APOE genotype and Alzheimer disease risk across age, sex, and population ancestry. JAMA Neurol. 2023;80(12):1284–1294."),
@@ -35,6 +35,7 @@ const REFS: [(&str, &str); 14] = [
     ("arboleda", "Arboleda-Velasquez JF, Lopera F, O'Hare M, et al. Resistance to autosomal dominant Alzheimer's disease in an APOE3 Christchurch homozygote: a case report. Nat Med. 2019;25(11):1680–1683."),
     ("gatk", "Poplin R, Ruano-Rubio V, DePristo MA, et al. Scaling accurate genetic variant discovery to tens of thousands of samples. bioRxiv. 2018. doi:10.1101/201178."),
     ("freebayes", "Garrison E, Marth G. Haplotype-based variant detection from short-read sequencing. arXiv. 2012;1207.3907."),
+    ("maeda", "Maeda H, Nakamura H, Kobori S, et al. Identification of human apolipoprotein E variant gene: apolipoprotein E7 (Glu244,245 to Lys244,245). J Biochem. 1989;105(1):51–54."),
     ("leqembi", "Eisai Inc. LEQEMBI (lecanemab-irmb) injection, prescribing information, section 5.1. U.S. Food and Drug Administration; 2025."),
     ("gotoh", "Gotoh O. An improved algorithm for matching biological sequences. J Mol Biol. 1982;162(3):705–708."),
     ("lpawgs", "Jungwirth P. lpa-wgs: KIV-2 copy number and Lp(a) variants of LPA from whole-genome sequencing. PJ Labs software report. 2026. doi:10.5281/zenodo.24794403."),
@@ -740,7 +741,8 @@ pub fn main(a: &[&str]) {
         put("tr_dh", f("apoe-wgs", "double_het_children").to_string());
         put("tr_bconsistent", f("bcftools", "consistent").to_string());
         assert!(f("apoe-wgs", "inconsistent") == 0 && f("samples", "uncertain") == 0 && f("apoe-wgs", "double_het_children") == f("apoe-wgs", "double_het_consistent"), "the text says all trios are consistent");
-        let ids: Vec<&str> = apoewgs::db::RARE.iter().map(|r| r.id).collect();
+        // the frozen measurement was made with the five variants of that version
+        let ids: Vec<&str> = apoewgs::db::RARE[..apoewgs::db::RARE_BEFORE_E7].iter().map(|r| r.id).collect();
         assert!(ids.iter().all(|i| f(i, "inconsistent") == 0) && f("rs199768005", "carriers") + f("rs267606661", "carriers") == 0 && ids.iter().all(|i| f(i, "children_found") == f(i, "with_carrier_parent")));
         put("tr_carriers", ids.iter().map(|i| f(i, "carriers")).sum::<u64>().to_string());
         put("tr_kids", ids.iter().map(|i| f(i, "children_found")).sum::<u64>().to_string());
@@ -769,7 +771,11 @@ pub fn main(a: &[&str]) {
         put("rp_carriers", f("all", "carriers").to_string());
         put("rp_found", f("all", "found").to_string());
         put("rp_not_found", thousands(f("all", "not_found")));
-        put("rp_genomes", thousands((f("all", "carriers") + f("all", "non_carriers")) / 5));
+        put("rp_genomes", thousands((f("all", "carriers") + f("all", "non_carriers")) / apoewgs::db::RARE.len() as u64));
+        // e7: every carrier carries both changes; genomes that carry a variant = carried variants less one per e7 carrier
+        assert_eq!(f("rs140808909", "carriers"), f("rs190853081", "carriers"));
+        put("rp_e7", f("rs140808909", "carriers").to_string());
+        put("rp_genomes_car", (f("all", "carriers") - f("rs140808909", "carriers")).to_string());
         for (k, id) in [("l28p", "rs769452"), ("r136s", "rs121918393"), ("r145c", "rs769455"), ("v236e", "rs199768005")] {
             put(&format!("rp_{k}"), f(id, "carriers").to_string());
         }
