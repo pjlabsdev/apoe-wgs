@@ -105,6 +105,31 @@ pub fn rare_n() -> usize {
     if e7_on() { RARE_DEL } else { RARE_BEFORE_E7 }
 }
 
+/// Three common variants in the promoter of APOE, named by their distance from the start of
+/// transcription. They are among the known variants of PANEL (the same reads); `af` is the
+/// frequency of the other allele in the 1000 Genomes panel, the prior of the genotype.
+pub struct Promoter {
+    pub id: &'static str,
+    pub name: &'static str,
+    pub pos: usize,
+    pub refb: u8,
+    pub alt: u8,
+    pub af: f64,
+}
+
+pub const PROMOTER: [Promoter; 3] = [
+    Promoter { id: "rs449647", name: "-491 A/T", pos: 44_905_307, refb: b'A', alt: b'T', af: 0.205 },
+    Promoter { id: "rs769446", name: "-427 T/C", pos: 44_905_371, refb: b'T', alt: b'C', af: 0.064 },
+    Promoter { id: "rs405509", name: "-219 T/G", pos: 44_905_579, refb: b'T', alt: b'G', af: 0.535 },
+];
+
+/// APOE_PROMOTER=0: the three promoter variants are not reported (the output of the version
+/// before). They are read with the known variants of the window, so APOE_MIXTURE=0 also leaves
+/// them out.
+pub fn promoter_on() -> bool {
+    std::env::var("APOE_PROMOTER").as_deref() != Ok("0") && mixture_on()
+}
+
 /// APOE_RARE=0: only rs429358 and rs7412 are read and reported (the output of the version before)
 pub fn rare_on() -> bool {
     std::env::var("APOE_RARE").as_deref() != Ok("0")

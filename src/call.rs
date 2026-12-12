@@ -424,7 +424,117 @@ fn rare_call(k: usize, kept: &[&Frag], bq: u8, mix: Option<&Mixture>) -> RareCal
     RareCall { id: s.id, name: s.name, change: s.change, pos_grch38: s.pos, ref_base: rb, alt_base: ab, status, best: gts[bi].clone(), gq, pl, depth, ref_count: r, alt_count: a, other_count: o }
 }
 
+/// the genotype of one promoter variant of db::PROMOTER
+#[derive(Clone, Debug, serde::Serialize)]
+pub struct PromoterCall {
+    pub id: &'static str,
+    pub name: &'static str,
+    pub pos_grch38: usize,
+    pub ref_base: String,
+    pub alt_base: String,
+    /// the genotype ("A/A", "A/T", "T/T") when its quality reaches min_gq, the reads alone reach
+    /// PROMOTER_MIN_READS_Q for the same genotype and a heterozygous genotype passes the allele
+    /// balance and shows no sign of a second genome, otherwise "uncertain"
+    pub genotype: String,
+    /// most likely genotype ("no reads" without a fragment) and its quality
+    pub best: String,
+    pub gq: u32,
+    /// quality of the most likely genotype from the reads alone (needed PROMOTER_MIN_READS_Q)
+    pub reads_quality: u32,
+    /// Phred-scaled likelihoods of the three genotypes from the reads alone (0 = most likely)
+    pub pl: [u32; 3],
+    pub depth: u32,
+    pub ref_count: u32,
+    pub alt_count: u32,
+    pub other_count: u32,
+}
+
+/// One promoter variant from the kept fragments, counted as at the two sites (one base per
+/// fragment, mates must agree, bases from min_bq): likelihoods of the three genotypes, prior from
+/// the allele frequency (Hardy-Weinberg), quality of the most likely genotype.
+/// Lowest quality from the reads alone for a promoter genotype. Measured on the 17,760 thinned
+/// copies (53,280 genotypes): with the limit of 30 alone 4 wrong genotypes (a heterozygous site
+/// that showed one allele), with 40 none (validation/results/promoter/replicates.txt).
+pub const PROMOTER_MIN_READS_Q: u32 = 40;
+/// Mixture quality from which a heterozygous promoter genotype must be well balanced
+/// (PROMOTER_MIX_BALANCE); from min_gq() it is not given at all. Measured on the mixed samples:
+/// the six wrong genotypes at 10 % and 20 % foreign reads were all heterozygous with a mixture
+/// quality of 12 or more (validation/results/promoter/mix_*.txt).
+pub const PROMOTER_MIX_Q: u32 = 10;
+/// Highest Phred of the allele balance (balance()) of a heterozygous promoter genotype when the
+/// mixture quality is PROMOTER_MIX_Q or more: 5 means a split as unequal has a probability of
+/// about 0.28 or more in one genome. Measured: with 7, one wrong genotype in the HPRC samples
+/// with 20 % foreign reads; with 6 and 5 none there, none in the thinned copies and none in
+/// the mixed trio children, which were not used to set it (validation/results/promoter).
+pub const PROMOTER_MIX_BALANCE: u32 = 5;
+
+fn promoter_call(k: usize, kept: &[&Frag], bq: u8, mix: Option<&Mixture>) -> PromoterCall {
+    let s = &crate::db::PROMOTER[k];
+    let pk = crate::db::PANEL.iter().position(|p| p.0 == s.pos).expect("promoter variant in PANEL");
+    let mut ll = [0f64; 3];
+    let (mut r, mut a, mut o) = (0u32, 0u32, 0u32);
+    for f in kept {
+        let v: Vec<Obs> = f.mates.iter().flatten().filter_map(|m| m.panel.get(pk).copied().flatten()).filter(|x| x.base != b'-' && x.base != b'N' && x.qual >= bq).collect();
+        let x = match v.as_slice() {
+            [x] => *x,
+            [x, y] if x.base == y.base => if x.qual >= y.qual { *x } else { *y },
+            _ => continue,
+        };
+        let (pr, pa) = (p_base(x.base, s.refb, x.qual), p_base(x.base, s.alt, x.qual));
+        ll[0] += pr.log10();
+        ll[1] += (0.5 * pr + 0.5 * pa).log10();
+        ll[2] += pa.log10();
+        if x.base == s.refb {
+            r += 1
+        } else if x.base == s.alt {
+            a += 1
+        } else {
+            o += 1
+        }
+    }
+    let top = ll.iter().cloned().fold(f64::MIN, f64::max);
+    let pl = ll.map(|l| ((-10.0 * (l - top)).round() as u32).min(9999));
+    let p = s.af;
+    let pri = [(1.0 - p) * (1.0 - p), 2.0 * p * (1.0 - p), p * p];
+    let lp: Vec<f64> = (0..3).map(|i| ll[i] + pri[i].log10()).collect();
+    let m = lp.iter().cloned().fold(f64::MIN, f64::max);
+    let post: Vec<f64> = lp.iter().map(|x| 10f64.powf(x - m)).collect();
+    let z: f64 = post.iter().sum();
+    let bi = (0..3).max_by(|&a, &b| post[a].total_cmp(&post[b]).then(b.cmp(&a))).unwrap();
+    let gq = phred((z - post[bi]) / z);
+    let (rb, ab) = (s.refb as char, s.alt as char);
+    let gts = [format!("{rb}/{rb}"), format!("{rb}/{ab}"), format!("{ab}/{ab}")];
+    let depth = r + a + o;
+    // quality of the same genotype from the reads alone (all three genotypes equally likely
+    // beforehand): the frequency of the variant must not carry a genotype the reads do not
+    let fm: f64 = ll.iter().map(|l| 10f64.powf(l - top)).sum();
+    let bf = (0..3).max_by(|&a, &b| ll[a].total_cmp(&ll[b]).then(b.cmp(&a))).unwrap();
+    let rq = phred((fm - 1.0) / fm);
+    // a heterozygous genotype needs balanced alleles and a sample without a sign of a second
+    // genome (the window test at PROMOTER_MIX_Q, lower than the limit of the diplotype)
+    let not_one = bi == 1 && ((balance_on() && balance(r, a) >= min_gq()) || mix.is_some_and(|m| m.quality >= min_gq() || (m.quality >= PROMOTER_MIX_Q && balance(r, a) > PROMOTER_MIX_BALANCE)));
+    let called = depth > 0 && gq >= min_gq() && bf == bi && rq >= PROMOTER_MIN_READS_Q && !not_one;
+    PromoterCall {
+        id: s.id,
+        name: s.name,
+        pos_grch38: s.pos,
+        ref_base: rb.to_string(),
+        alt_base: ab.to_string(),
+        genotype: if called { gts[bi].clone() } else { "uncertain".into() },
+        best: if depth == 0 { "no reads".into() } else { gts[bi].clone() },
+        gq: if depth == 0 { 0 } else { gq },
+        reads_quality: if depth == 0 || bf != bi { 0 } else { rq },
+        pl,
+        depth,
+        ref_count: r,
+        alt_count: a,
+        other_count: o,
+    }
+}
+
 pub struct Result {
+    /// the promoter variants of db::PROMOTER (empty with APOE_PROMOTER=0 or APOE_MIXTURE=0)
+    pub promoter: Vec<PromoterCall>,
     pub sites: Vec<SiteCall>,
     pub phase: Phase,
     pub diplotype: Diplotype,
@@ -696,6 +806,7 @@ pub fn call(frags: &[crate::reads::Frag]) -> Result {
     }
     spans.sort_unstable();
     let mixture: Option<Mixture> = if crate::db::mixture_on() && joint_on() { Some(mixture_of(&panel_counts(&kept, bq))) } else { None };
+    let promoter: Vec<PromoterCall> = if crate::db::promoter_on() { (0..crate::db::PROMOTER.len()).map(|k| promoter_call(k, &kept, bq, mixture.as_ref())).collect() } else { vec![] };
     let rare: Vec<RareCall> = if crate::db::rare_on() { (0..crate::db::RARE.len()).filter(|&k| crate::db::rare_used(k)).map(|k| rare_call(k, &kept, bq, mixture.as_ref())).collect() } else { vec![] };
     let sites: Vec<SiteCall> = (0..2).map(|k| site_call(k, &obs[k], conflicts[k], low[k])).collect();
     let (n1, n2) = (alt_n(&sites[0]), alt_n(&sites[1]));
@@ -868,6 +979,7 @@ pub fn call(frags: &[crate::reads::Frag]) -> Result {
         },
     );
     Result {
+        promoter,
         diplotype: Diplotype { call: if called { best.clone() } else { "uncertain".into() }, best, quality: q, alternative, note_key: note },
         sites,
         phase: ph,
@@ -957,6 +1069,42 @@ mod tests {
         assert_eq!(st(10, 0), ("not_found", "GCTC/GCTC".to_string()));
         assert_eq!(st(12, 1).0, "uncertain");
         assert_eq!(st(12, 10), ("found", "GCTC/G".to_string()));
+    }
+
+    /// a promoter genotype needs the reads alone (quality 40), never the frequency, and a
+    /// heterozygous one needs balanced alleles and no sign of a second genome
+    #[test]
+    fn promoter_genotype_needs_the_reads() {
+        use crate::db::{PANEL, PROMOTER};
+        let st = |k: usize, refs: usize, alts: usize, mixq: Option<u32>| {
+            let pk = PANEL.iter().position(|p| p.0 == PROMOTER[k].pos).unwrap();
+            let fr: Vec<Frag> = (0..refs).map(|i| (i, PROMOTER[k].refb)).chain((0..alts).map(|i| (200 + i, PROMOTER[k].alt))).map(|(i, base)| {
+                let mut panel = vec![None; PANEL.len()];
+                panel[pk] = Some(Obs { base, qual: 30 });
+                let a = Aln { start: i as u32, end: i as u32 + 150, reverse: false, score: 150, edits: 0, sites: [None, None], rare: Default::default(), panel };
+                Frag { name: format!("p{i}"), mates: [Some(a), None], paired: true }
+            }).collect();
+            let kept: Vec<&Frag> = fr.iter().collect();
+            let m = mixq.map(|quality| Mixture { quality, tested: 1, fraction: None, sites: vec![] });
+            let c = promoter_call(k, &kept, 13, m.as_ref());
+            assert_eq!((c.ref_count, c.alt_count), (refs as u32, alts as u32));
+            (c.genotype, c.best)
+        };
+        assert_eq!(st(0, 0, 0, None), ("uncertain".to_string(), "no reads".to_string()));
+        // rs449647 A>T: enough reads of one kind
+        assert_eq!(st(0, 20, 0, None).0, "A/A");
+        assert_eq!(st(0, 0, 20, None).0, "T/T");
+        assert_eq!(st(0, 12, 11, None).0, "A/T");
+        // few reads: the frequency alone would say A/A, the reads alone do not reach 40
+        assert_eq!(st(0, 6, 0, None), ("uncertain".to_string(), "A/A".to_string()));
+        // heterozygous: uneven alleles or a sign of a second genome make it uncertain
+        assert_eq!(st(0, 30, 5, None), ("uncertain".to_string(), "A/T".to_string()));
+        assert_eq!(st(0, 12, 11, Some(PROMOTER_MIX_Q)).0, "A/T");
+        assert_eq!(st(0, 15, 8, Some(PROMOTER_MIX_Q)).0, "uncertain");
+        assert_eq!(st(0, 15, 8, Some(PROMOTER_MIX_Q - 1)).0, "A/T");
+        assert_eq!(st(0, 12, 11, Some(30)).0, "uncertain");
+        // a homozygous genotype does not depend on the mixture test
+        assert_eq!(st(2, 0, 20, Some(99)).0, "G/G");
     }
 
     fn frag(name: &str, start: u32, b1: Option<u8>, b2: Option<u8>) -> Frag {

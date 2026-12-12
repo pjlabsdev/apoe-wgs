@@ -21,6 +21,7 @@
 | `APOE_BALANCE` | on | `0`: a heterozygous genotype is not checked for its allele balance, as before (see [method](method.md)) |
 | `APOE_DEL167` | on | `0`: the deletion Leu167del (Leu149del) is not read and not reported; TSV, JSON and details are then as before |
 | `APOE_E7` | on | `0`: the two changes of ε7 (Glu244Lys, Glu245Lys) are not reported; TSV, JSON and details are then as before |
+| `APOE_PROMOTER` | on | `0`: the three promoter variants (rs449647, rs769446, rs405509) are not reported (no field `promoter`, no columns, no log decisions), as before; also off with `APOE_MIXTURE=0` |
 | `APOE_RARE` | on | `0`: the rare APOE variants (see [method](method.md)) are not read and not reported; all files are then as before |
 | `APOE_BUILTIN_REF` | on | `0`: a CRAM needs its reference FASTA again; by default GRCh38 and GRCh37 decode with the [built-in reference](build-refpack.md), with the same reads or an error |
 | `APOE_IO_RETRIES` | 6 | retries of a failed read of a BAM/CRAM (waits 5, 10, 20 ... s) |

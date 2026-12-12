@@ -1,0 +1,9 @@
+# apoe-wgs-validate promoter hprc_promoter.tsv hprc.txt 30x.apoe.jsonl.gz 30x.bcftools.tsv.gz
+apoe-wgs all	n 666	right 650	wrong 0	uncertain 16
+apoe-wgs rs449647	n 222	right 213	wrong 0	uncertain 9
+apoe-wgs rs769446	n 222	right 222	wrong 0	uncertain 0
+apoe-wgs rs405509	n 222	right 215	wrong 0	uncertain 7
+bcftools all	n 666	right 666	wrong 0	uncertain 0
+bcftools rs449647	n 222	right 222	wrong 0	uncertain 0
+bcftools rs769446	n 222	right 222	wrong 0	uncertain 0
+bcftools rs405509	n 222	right 222	wrong 0	uncertain 0

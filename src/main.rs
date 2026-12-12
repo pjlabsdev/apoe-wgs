@@ -192,6 +192,13 @@ fn main() {
         tsv += &format!("\t{}\t{}\t{}", e.count.map(|c| c.to_string()).unwrap_or_else(|| "uncertain".into()), e.best, e.quality);
         runlog::decision("e4_count", "APOE", &e.count.map(|c| c.to_string()).unwrap_or_else(|| "uncertain".into()), e.note_key, json!({"best": e.best, "quality": e.quality, "probabilities": e.probabilities, "min_gq": call::min_gq()}));
     }
+    if !r.promoter.is_empty() {
+        tsv = tsv.replacen('\n', &format!("{}\n", r.promoter.iter().map(|x| format!("\t{}", x.id)).collect::<String>()), 1);
+        for x in &r.promoter {
+            tsv += &format!("\t{}", x.genotype);
+            runlog::decision("genotypes", x.id, &x.genotype, &format!("promoter {}: GQ {} (needed {}), reads alone {} (needed {}), {} reads: {} {}, {} {}, {} other; best {}", x.name, x.gq, call::min_gq(), x.reads_quality, call::PROMOTER_MIN_READS_Q, x.depth, x.ref_count, x.ref_base, x.alt_count, x.alt_base, x.other_count, x.best), json!(x));
+        }
+    }
     tsv += "\n";
     let mut j = json!({
         "schema": "genome.apoe.v1",
@@ -214,6 +221,9 @@ fn main() {
     }
     if let Some(e) = &r.e4 {
         j["e4"] = json!(e);
+    }
+    if !r.promoter.is_empty() {
+        j["promoter"] = json!(r.promoter);
     }
     let step = runlog::begin("write");
     let w = |p: String, s: String| std::fs::write(&p, s).unwrap_or_else(|e| errors::fail("AW-E020", &format!("{p}: {e}")));

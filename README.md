@@ -40,6 +40,11 @@ Not released yet. What is new is in the section "Unreleased" of [CHANGELOG.md](C
   as found, not found or uncertain, with the reads behind it (`APOE_RARE=0` switches this off).
   So is one deletion of three bases, Leu167del (Leu149del, rs515726148), a known cause of
   autosomal dominant hypercholesterolaemia (`APOE_DEL167=0`: without it).
+- **Promoter variants:** the genotypes of -491 A/T (rs449647), -427 T/C (rs769446) and -219 T/G
+  (rs405509), each with its quality or as uncertain (`APOE_PROMOTER=0` switches this off).
+  A genotype is stated only when the reads alone carry it: 650 of 666 at 30x and 521 at 15x on
+  the 222 HPRC genomes, none wrong at any depth or in the mixed samples
+  (`validation/results/promoter`).
 - **Output:** `PREFIX.tsv`, `PREFIX.json` (`genome.apoe.v1`), the measurements behind it
   `PREFIX.details.json` (`genome.apoe.details.v1`), a result page `PREFIX.html` in German and
   English with the tabs "Result" and "Details" and figures of every core result (the switches work

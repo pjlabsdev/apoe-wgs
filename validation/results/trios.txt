@@ -12,3 +12,6 @@ rs267606661	carriers 0	children_found 0	with_carrier_parent 0	parent_uncertain 0
 rs140808909	carriers 2	children_found 1	with_carrier_parent 1	parent_uncertain 0	inconsistent 0
 rs190853081	carriers 2	children_found 1	with_carrier_parent 1	parent_uncertain 0	inconsistent 0
 rs515726148	carriers 0	children_found 0	with_carrier_parent 0	parent_uncertain 0	inconsistent 0
+rs449647	trios 428	complete 393	consistent 393	inconsistent 0	informative 236	certain_genomes 1241
+rs769446	trios 428	complete 417	consistent 417	inconsistent 0	informative 75	certain_genomes 1266
+rs405509	trios 428	complete 388	consistent 388	inconsistent 0	informative 296	certain_genomes 1237
