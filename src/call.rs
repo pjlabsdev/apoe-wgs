@@ -460,10 +460,17 @@ pub struct PromoterCall {
 /// copies (53,280 genotypes): with the limit of 30 alone 4 wrong genotypes (a heterozygous site
 /// that showed one allele), with 40 none (validation/results/promoter/replicates.txt).
 pub const PROMOTER_MIN_READS_Q: u32 = 40;
-/// Mixture quality from which a heterozygous promoter genotype is not given. Measured on the
-/// mixed samples: the six wrong genotypes at 10 % and 20 % foreign reads were all heterozygous
-/// with a mixture quality of 12 or more (validation/results/promoter/mix_*.txt).
+/// Mixture quality from which a heterozygous promoter genotype must be well balanced
+/// (PROMOTER_MIX_BALANCE); from min_gq() it is not given at all. Measured on the mixed samples:
+/// the six wrong genotypes at 10 % and 20 % foreign reads were all heterozygous with a mixture
+/// quality of 12 or more (validation/results/promoter/mix_*.txt).
 pub const PROMOTER_MIX_Q: u32 = 10;
+/// Highest Phred of the allele balance (balance()) of a heterozygous promoter genotype when the
+/// mixture quality is PROMOTER_MIX_Q or more: 5 means a split as unequal has a probability of
+/// about 0.28 or more in one genome. Measured: with 7, one wrong genotype in the HPRC samples
+/// with 20 % foreign reads; with 6 and 5 none there, none in the thinned copies and none in
+/// the mixed trio children, which were not used to set it (validation/results/promoter).
+pub const PROMOTER_MIX_BALANCE: u32 = 5;
 
 fn promoter_call(k: usize, kept: &[&Frag], bq: u8, mix: Option<&Mixture>) -> PromoterCall {
     let s = &crate::db::PROMOTER[k];
@@ -509,7 +516,7 @@ fn promoter_call(k: usize, kept: &[&Frag], bq: u8, mix: Option<&Mixture>) -> Pro
     let rq = phred((fm - 1.0) / fm);
     // a heterozygous genotype needs balanced alleles and a sample without a sign of a second
     // genome (the window test at PROMOTER_MIX_Q, lower than the limit of the diplotype)
-    let not_one = bi == 1 && ((balance_on() && balance(r, a) >= min_gq()) || mix.is_some_and(|m| m.quality >= PROMOTER_MIX_Q));
+    let not_one = bi == 1 && ((balance_on() && balance(r, a) >= min_gq()) || mix.is_some_and(|m| m.quality >= min_gq() || (m.quality >= PROMOTER_MIX_Q && balance(r, a) > PROMOTER_MIX_BALANCE)));
     let called = depth > 0 && gq >= min_gq() && bf == bi && rq >= PROMOTER_MIN_READS_Q && !not_one;
     PromoterCall {
         id: s.id,
@@ -1097,8 +1104,10 @@ mod tests {
         assert_eq!(st(0, 6, 0, None), ("uncertain".to_string(), "A/A".to_string()));
         // heterozygous: uneven alleles or a sign of a second genome make it uncertain
         assert_eq!(st(0, 30, 5, None), ("uncertain".to_string(), "A/T".to_string()));
-        assert_eq!(st(0, 12, 11, Some(PROMOTER_MIX_Q)).0, "uncertain");
-        assert_eq!(st(0, 12, 11, Some(PROMOTER_MIX_Q - 1)).0, "A/T");
+        assert_eq!(st(0, 12, 11, Some(PROMOTER_MIX_Q)).0, "A/T");
+        assert_eq!(st(0, 15, 8, Some(PROMOTER_MIX_Q)).0, "uncertain");
+        assert_eq!(st(0, 15, 8, Some(PROMOTER_MIX_Q - 1)).0, "A/T");
+        assert_eq!(st(0, 12, 11, Some(30)).0, "uncertain");
         // a homozygous genotype does not depend on the mixture test
         assert_eq!(st(2, 0, 20, Some(99)).0, "G/G");
     }

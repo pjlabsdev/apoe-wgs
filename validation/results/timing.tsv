@@ -1,4 +1,4 @@
 tool	input	wall_s	cpu_s	max_rss_mb	note
-apoe-wgs	the HG002 30× BAM	0.07	0.07	43	median of 3, commit 87edcff, window through the index
-bcftools 1.24	the same BAM at the two sites	0.07	0.08	112	median of 3, mpileup -a AD,DP | call -m, hs38d1.fa
-apoe-wgs	the HG002 30× FASTQ pair (712 million reads)	185.1	614.3	48	median of 3 (177.8, 185.1, 187.3), 4 threads
+apoe-wgs	the HG002 30× BAM	0.04	0.03	44	median of 7, commit f27594d, 1 thread (4 threads: 0.04 s, 0.04 s CPU), window through the index
+bcftools 1.24	the same BAM at the two sites	0.07	0.08	112	median of 7, mpileup -r at the two sites -a AD,DP | call -m, hs38d1.fa
+apoe-wgs	the HG002 30× FASTQ pair (712 million reads)	185.1	614.3	48	median of 3 (177.8, 185.1, 187.3), 4 threads, commit 87edcff

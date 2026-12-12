@@ -1,5 +1,10 @@
-# apoe-wgs-validate promoter hprc_promoter.tsv hprc.txt 05.apoe.jsonl.gz -
-apoe-wgs all	n 666	right 550	wrong 0	uncertain 116
-apoe-wgs rs449647	n 222	right 177	wrong 0	uncertain 45
-apoe-wgs rs769446	n 222	right 204	wrong 0	uncertain 18
-apoe-wgs rs405509	n 222	right 169	wrong 0	uncertain 53
+# apoe-wgs-validate promoter hprc_promoter.tsv hprc.txt 05.apoe.jsonl.gz mix_05.bcftools.tsv.gz
+apoe-wgs all	n 666	right 563	wrong 0	uncertain 103
+apoe-wgs rs449647	n 222	right 180	wrong 0	uncertain 42
+apoe-wgs rs769446	n 222	right 207	wrong 0	uncertain 15
+apoe-wgs rs405509	n 222	right 176	wrong 0	uncertain 46
+bcftools all	n 666	right 665	wrong 1	uncertain 0
+bcftools rs449647	n 222	right 221	wrong 1	uncertain 0
+bcftools rs769446	n 222	right 222	wrong 0	uncertain 0
+bcftools rs405509	n 222	right 222	wrong 0	uncertain 0
+wrong	bcftools	HG01496	rs449647	truth 2	called 1	AD 5,30
