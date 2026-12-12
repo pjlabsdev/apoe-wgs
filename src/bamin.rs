@@ -172,6 +172,7 @@ pub fn stream(path: &str, reference: Option<&str>, threads: usize, col: &mut Col
     if !cands.iter().any(|c| std::path::Path::new(c).is_file()) {
         crate::errors::fail("AW-E013", &format!("{path}: no index ({})", cands.join(", ")));
     }
+    col.parallel(threads);
     let mut p = Pairer { open: AHashMap::new(), col, records: 0, pairs: 0, open_bytes: 0, peak_open: 0, peak_bytes: 0 };
     let tries = io_retries();
     let mut attempt = 0;
@@ -214,7 +215,13 @@ pub fn stream(path: &str, reference: Option<&str>, threads: usize, col: &mut Col
             p.col.add_single(&nm, &s, &q);
         }
     }
+    p.col.flush();
     (p.records, p.pairs, single)
+}
+
+fn fast_header_on() -> bool {
+    static V: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *V.get_or_init(|| std::env::var("APOE_FAST_HEADER").as_deref() != Ok("0"))
 }
 
 fn err<E: std::fmt::Display>(e: E) -> std::io::Error {
@@ -288,7 +295,20 @@ fn pass(path: &str, reference: Option<&str>, threads: usize, skip: u64, p: &mut 
             workers,
             std::io::BufReader::with_capacity(8 << 20, f),
         ));
-        let header = rd.read_header()?;
+        // The header text (thousands of @SQ lines in a WGS BAM) is skipped: the names and lengths
+        // of the contigs are read from the binary list behind it, which is what the index and
+        // the records refer to (APOE_FAST_HEADER=0: the text is parsed as before).
+        let header = if fast_header_on() {
+            let mut hr = rd.header_reader();
+            if hr.read_magic_number()? != *b"BAM\x01" {
+                return Err(std::io::Error::new(std::io::ErrorKind::InvalidData, "invalid BAM header"));
+            }
+            hr.raw_sam_header_reader()?.discard_to_end()?;
+            let refs = hr.read_reference_sequences()?;
+            noodles::sam::Header::builder().set_reference_sequences(refs).build()
+        } else {
+            rd.read_header()?
+        };
         let index = bam::fs::read_associated_index(path)
             .or_else(|_| {
                 let alt = path.strip_suffix(".bam").map(|b| format!("{b}.bai")).unwrap_or_default();

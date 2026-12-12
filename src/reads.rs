@@ -77,32 +77,130 @@ pub struct Collector {
     c: Collected,
     /// `apoe-wgs extract`: every pair goes here as interleaved FASTQ instead of being aligned
     dump: Option<Box<dyn std::io::Write + Send>>,
+    /// threads for aligning (BAM/CRAM input; the FASTQ pool has its own workers): with more
+    /// than one, fragments wait in `pend` and are aligned in batches
+    par: usize,
+    pend: Vec<Waiting>,
+}
+
+/// a fragment waiting for alignment: name, first read, second read (bases and qualities)
+type Waiting = (String, Vec<u8>, Vec<u8>, Option<(Vec<u8>, Vec<u8>)>);
+
+/// a fragment after alignment: name, first read, second read (each with its counts)
+type Done = (String, (Option<Aln>, [u64; 3]), Option<(Option<Aln>, [u64; 3])>);
+
+/// fragments per batch of the parallel alignment
+const PAR_BATCH: usize = 4096;
+
+/// APOE_PAR_ALIGN=0: reads of a BAM or CRAM are aligned one after the other on one thread, as
+/// before (the result is the same)
+fn par_align_on() -> bool {
+    static V: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *V.get_or_init(|| std::env::var("APOE_PAR_ALIGN").as_deref() != Ok("0"))
+}
+
+/// one read: its alignment and what it adds to the counts (anchored, aligned, too long)
+fn align_one(db: &Db, s: &[u8], q: &[u8]) -> (Option<Aln>, [u64; 3]) {
+    if s.len() > align::MAX_LEN {
+        return (None, [0, 0, align::place(db, s).is_some() as u64]);
+    }
+    let Some((rev, diag, _)) = align::place(db, s) else { return (None, [0, 0, 0]) };
+    let a = align::align_placed(db, s, q, rev, diag);
+    let n = a.is_some() as u64;
+    (a, [1, n, 0])
 }
 
 impl Collector {
     /// a collector that writes every pair as interleaved FASTQ (Phred+33) and aligns nothing
     pub fn dump(db: Arc<Db>, w: Box<dyn std::io::Write + Send>) -> Collector {
-        Collector { db, c: Collected { stats: Stats::default(), frags: vec![] }, dump: Some(w) }
+        Collector { db, c: Collected { stats: Stats::default(), frags: vec![] }, dump: Some(w), par: 1, pend: vec![] }
     }
 
     pub fn new(db: Arc<Db>) -> Collector {
-        Collector { db, c: Collected { stats: Stats::default(), frags: vec![] }, dump: None }
+        Collector { db, c: Collected { stats: Stats::default(), frags: vec![] }, dump: None, par: 1, pend: vec![] }
     }
 
     fn one(&mut self, s: &[u8], q: &[u8]) -> Option<Aln> {
+        let (a, n) = align_one(&self.db, s, q);
+        self.count(n);
+        a
+    }
+
+    fn count(&mut self, n: [u64; 3]) {
         let st = &mut self.c.stats;
         st.reads += 1;
-        if s.len() > align::MAX_LEN {
-            if align::place(&self.db, s).is_some() {
-                st.too_long += 1;
-            }
-            return None;
+        st.anchored += n[0];
+        st.aligned += n[1];
+        st.too_long += n[2];
+    }
+
+    /// align with `threads` threads from now on (BAM/CRAM input)
+    pub fn parallel(&mut self, threads: usize) {
+        if par_align_on() && self.dump.is_none() {
+            self.par = threads.max(1);
         }
-        align::place(&self.db, s)?;
-        st.anchored += 1;
-        let a = align::align(&self.db, s, q)?;
-        self.c.stats.aligned += 1;
-        Some(a)
+    }
+
+    /// align the waiting fragments: the batch is split among the threads (the fragments are
+    /// sorted at the end, so the result does not depend on the number of threads)
+    pub fn flush(&mut self) {
+        if self.pend.is_empty() {
+            return;
+        }
+        let pend = std::mem::take(&mut self.pend);
+        let db = self.db.clone();
+        let chunk = pend.len().div_ceil(self.par).max(64);
+        let work = |part: Vec<Waiting>| -> Vec<Done> {
+            part.into_iter()
+                .map(|(name, s1, q1, m)| {
+                    let a = align_one(&db, &s1, &q1);
+                    let b = m.map(|(s2, q2)| align_one(&db, &s2, &q2));
+                    (name, a, b)
+                })
+                .collect()
+        };
+        let res: Vec<Vec<Done>> = if pend.len() <= chunk {
+            vec![work(pend)]
+        } else {
+            let mut parts: Vec<Vec<Waiting>> = vec![];
+            let mut it = pend.into_iter();
+            loop {
+                let part: Vec<Waiting> = it.by_ref().take(chunk).collect();
+                if part.is_empty() {
+                    break;
+                }
+                parts.push(part);
+            }
+            let work = &work;
+            std::thread::scope(|sc| {
+                let hs: Vec<_> = parts.into_iter().map(|part| sc.spawn(move || work(part))).collect();
+                hs.into_iter().map(|h| h.join().expect("alignment thread")).collect()
+            })
+        };
+        for (name, (a, n), b) in res.into_iter().flatten() {
+            self.c.stats.fragments += 1;
+            self.count(n);
+            match b {
+                Some((b, n)) => {
+                    self.count(n);
+                    if a.is_some() || b.is_some() {
+                        self.c.frags.push(Frag { name, mates: [a, b], paired: true });
+                    }
+                }
+                None => {
+                    if a.is_some() {
+                        self.c.frags.push(Frag { name, mates: [a, None], paired: false });
+                    }
+                }
+            }
+        }
+    }
+
+    fn wait(&mut self, name: &str, s1: &[u8], q1: &[u8], m: Option<(&[u8], &[u8])>) {
+        self.pend.push((name.to_string(), s1.to_vec(), q1.to_vec(), m.map(|(s, q)| (s.to_vec(), q.to_vec()))));
+        if self.pend.len() >= PAR_BATCH {
+            self.flush();
+        }
     }
 
     /// one read pair (qualities: Phred without offset, or empty)
@@ -113,6 +211,9 @@ impl Collector {
                 writeln!(w, "@{name}\n{}\n+\n{}", String::from_utf8_lossy(s), String::from_utf8_lossy(&q)).expect("write FASTQ");
             }
             return;
+        }
+        if self.par > 1 {
+            return self.wait(name, s1, q1, Some((s2, q2)));
         }
         self.c.stats.fragments += 1;
         let a = self.one(s1, q1);
@@ -129,6 +230,9 @@ impl Collector {
             writeln!(w, "@{name}\n{}\n+\n{}", String::from_utf8_lossy(s), String::from_utf8_lossy(&q)).expect("write FASTQ");
             return;
         }
+        if self.par > 1 {
+            return self.wait(name, s, q, None);
+        }
         self.c.stats.fragments += 1;
         if let Some(a) = self.one(s, q) {
             self.c.frags.push(Frag { name: name.to_string(), mates: [Some(a), None], paired: false });
@@ -138,6 +242,7 @@ impl Collector {
     /// the fragments sorted by name (and content), so the result is the same for every thread
     /// number and input order
     pub fn finish(mut self) -> Collected {
+        self.flush();
         self.c.frags.sort_unstable();
         self.c
     }

@@ -32,6 +32,10 @@ decoy and HLA included) are removed (`APOE_GENOME_FILTER`, 1 198 window position
    score. Every alignment with a gap scores at most the read length minus 7, so the full
    alignment gives exactly this stretch. The matrices of the other reads are filled by
    anti-diagonals (`APOE_FAST_ALIGN=0`: the plain loop; the result is the same).
+   The reads of a BAM or CRAM are collected and aligned on all threads at once
+   (`APOE_PAR_ALIGN=0`: one after the other); the fragments are sorted afterwards, so the result
+   does not depend on the number of threads. Of a BAM header only the binary list of contigs is
+   read, not its text (`APOE_FAST_HEADER=0`: the text is parsed as well).
 3. A site counts for a read when the alignment covers it with at least 1 aligned base on each
    side (`APOE_FLANK`; 5 in the first version); the base there and its quality are kept. Reads longer than 1 000 bases are
    not used (counted as `too_long`).

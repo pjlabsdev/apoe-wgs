@@ -218,6 +218,19 @@ fn align_with(db: &Db, seq: &[u8], qual: &[u8], short_cut: bool, fast: bool) -> 
         return None;
     }
     let (rev, diag, _) = place(db, seq)?;
+    align_at(db, seq, qual, rev, diag, short_cut, fast)
+}
+
+/// the alignment of a read that `place` put on `diag` (so a caller that has placed the read
+/// does not place it twice)
+pub fn align_placed(db: &Db, seq: &[u8], qual: &[u8], rev: bool, diag: i64) -> Option<Aln> {
+    if seq.len() > MAX_LEN {
+        return None;
+    }
+    align_at(db, seq, qual, rev, diag, exact_on(), fast_on())
+}
+
+fn align_at(db: &Db, seq: &[u8], qual: &[u8], rev: bool, diag: i64, short_cut: bool, fast: bool) -> Option<Aln> {
     let (s, q): (Vec<u8>, Vec<u8>) = if rev {
         (revcomp(seq), qual.iter().rev().copied().collect())
     } else {
