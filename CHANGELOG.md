@@ -156,6 +156,11 @@ First version.
   each (`APOE_CRC_MIB=64`: as before). A whole-genome 1000 Genomes BAM (HG00096, GRCh37, 9.8 MB
   index), cloud, 4 threads: 115 ms before, 35 ms now; same reads, same result. New unit test:
   the smaller index gives the same records as the whole one.
+  On the reference Mac the HG002 30x BAM takes 0.019 s instead of 0.041 s, with 18 MB instead
+  of 45 MB (bcftools 1.24: 0.083 s, 113 MB; medians of 9 interleaved runs,
+  `validation/results/timing.tsv`); the result is byte-identical. The HG002 30x FASTQ pair,
+  runs alternating with the build before the speed work: 209, 227 and 238 s against 196, 222
+  and 233 s (CPU time 0 to 7 % apart, within the drift of the computer over the series).
 - Reads of a BAM or CRAM are aligned on all threads at once (`APOE_PAR_ALIGN=0`: on one thread
   as before), each read is placed once instead of twice, and the text of a BAM header is no
   longer parsed (`APOE_FAST_HEADER=0`: as before; only the binary list of contigs is needed).
