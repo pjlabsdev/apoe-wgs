@@ -544,7 +544,7 @@ pub fn main(a: &[&str]) {
     put("title", TITLE.into());
     put("version", version.clone());
     put("date", date);
-    put("doi", if doi.is_empty() { "assigned at the first release".into() } else { doi.clone() });
+    put("doi", if doi.is_empty() { apoewgs::report::DOI.to_string() } else { doi.clone() });
     for (p, r) in [("dev", &dev), ("chk", &chk), ("uns", &uns), ("x15", &d15), ("x10", &d10), ("x5", &d5)] {
         for k in ["n", "right", "wrong", "uncertain", "uncertain_best_right", "double_het", "double_het_right", "phase_from_reads"] {
             put(&format!("{p}_{k}"), r.g("apoe-wgs", k).to_string());

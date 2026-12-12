@@ -1,13 +1,16 @@
 # apoe-wgs
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25129891.svg)](https://doi.org/10.5281/zenodo.25129891)
+
 APOE genotype from whole-genome sequencing reads: the genotypes of rs429358 and rs7412 with their
 quality and read depth, the phase of the two sites from the reads, the APOE diplotype (ε2/ε2,
 ε2/ε3, ε2/ε4, ε3/ε3, ε3/ε4, ε4/ε4, and the rare ε1), and rare variants that change what an
-ε allele does (Christchurch, Jacksonville, Arg251Gly, Arg145Cys, Leu28Pro, and the two changes of ε7). A single Rust program, no external tool at
+ε allele does (Christchurch, Jacksonville, Arg251Gly, Arg145Cys, Leu28Pro, the two changes of ε7, and the deletion Leu167del) and three promoter variants (rs449647, rs769446, rs405509). A single Rust program, no external tool at
 run time, no reference genome needed (the APOE window of GRCh38 and GRCh37 is built into the
 program). It replaces genotyping the two sites with bcftools. Research use only; not a diagnosis.
 
-Not released yet. What is new is in the section "Unreleased" of [CHANGELOG.md](CHANGELOG.md).
+Current release: 1.0.0 (12 December 2026), DOI [10.5281/zenodo.25129892](https://doi.org/10.5281/zenodo.25129892) (all versions: [10.5281/zenodo.25129891](https://doi.org/10.5281/zenodo.25129891)). Software report:
+[PDF](docs/paper/apoe-wgs-report.pdf), [HTML](docs/paper/apoe-wgs-report.html). What changed: [CHANGELOG.md](CHANGELOG.md).
 
 - **Input:** paired FASTQ, one FASTQ (single-end, interleaved or standard input), or an indexed
   BAM/CRAM on GRCh38 or GRCh37, with or without the reference FASTA (only the APOE window of
@@ -53,14 +56,15 @@ Not released yet. What is new is in the section "Unreleased" of [CHANGELOG.md](C
 
 ## Quickstart
 
-Not released yet, so for now from source (Rust 1.85 or newer, nothing else):
+Download `apoe-wgs-macos.zip`, `apoe-wgs-linux-x86_64.zip` or `apoe-wgs-windows-x86_64.zip` from the
+[latest release](https://github.com/pjlabsdev/apoe-wgs/releases/latest), unpack it and run:
 
 ```bash
-git clone https://github.com/pjlabsdev/apoe-wgs && cd apoe-wgs
-cargo build --release
-./target/release/apoe-wgs sample.cram out/sample 8     # GRCh38 or GRCh37, no reference needed
-open out/sample.html                                   # Linux: xdg-open
+./apoe-wgs sample.cram out/sample 8     # GRCh38 or GRCh37, no reference needed
+open out/sample.html                    # Linux: xdg-open
 ```
+
+From source (Rust 1.85 or newer, nothing else): `cargo build --release`.
 
 ## Why this is different
 
