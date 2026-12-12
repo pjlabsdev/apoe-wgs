@@ -1,7 +1,7 @@
 {
   "title": "apoe-wgs: APOE genotype (rs429358, rs7412) and APOE diplotype from whole-genome sequencing",
   "upload_type": "software",
-  "description": "<p>Single Rust program that determines the genotypes of rs429358 and rs7412 with quality and read depth, the phase of the two sites from the reads, and the APOE diplotype (e2/e2 to e4/e4) from short-read whole-genome sequencing (FASTQ, BAM or CRAM on GRCh38 or GRCh37, without reference genome), with no external tool at run time. Checked against haplotype-resolved assemblies (HPRC release 2, HGSVC3) and compared with bcftools on the same 1000 Genomes 30x reads: 222 of 222 HPRC genomes and 58 of 58 unseen HGSVC3 genomes right with no uncertain call; thinned to 5x no wrong call (39 of 222 reported as uncertain), while bcftools made 9 wrong calls. Research use only.</p>",
+  "description": "<p>Single Rust program that determines the genotypes of rs429358 and rs7412 with quality and read depth, the phase of the two sites from the reads, the APOE diplotype (e2/e2 to e4/e4, and e1), the number of e4 alleles with its own quality, eight rare variants (Leu28Pro, Arg136Ser Christchurch, Arg145Cys, Val236Glu Jacksonville, Arg251Gly, the two changes of the allele e7 and the deletion Leu167del) and three promoter variants (rs449647, rs769446, rs405509) from short-read whole-genome sequencing (FASTQ, BAM or CRAM on GRCh38 or GRCh37, without a reference genome), with no external tool at run time. A call that the reads do not decide is reported as uncertain instead of guessed; an allele-balance test and a mixture test over the window keep mixed samples from giving a certain wrong call.</p><p>Checked against haplotype-resolved assemblies (HPRC release 2, HGSVC3) and compared with bcftools, GATK HaplotypeCaller and FreeBayes on the same 1000 Genomes 30x reads: all 222 HPRC genomes and all 58 unseen HGSVC3 genomes right and certain at 30x; all 428 unseen trios (1,277 genomes) consistent with inheritance; in 17,760 thinned copies (15x to 3x) 11,121 certain calls, none wrong (bcftools 759 wrong calls). All numbers are produced by the validation program apoe-wgs-validate from the files in the repository. Research use only.</p>",
   "creators": [
     {
       "name": "Jungwirth, Peter",
@@ -10,7 +10,15 @@
     }
   ],
   "license": "mit",
-  "keywords": ["APOE", "apolipoprotein E", "rs429358", "rs7412", "genotyping", "whole-genome sequencing", "Rust"],
+  "keywords": [
+    "APOE",
+    "apolipoprotein E",
+    "rs429358",
+    "rs7412",
+    "genotyping",
+    "whole-genome sequencing",
+    "Rust"
+  ],
   "access_right": "open",
-  "version": "0.1.0"
+  "version": "1.0.0"
 }

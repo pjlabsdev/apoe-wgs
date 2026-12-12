@@ -567,7 +567,7 @@ pub fn main(a: &[&str]) {
     let tp = format!("{res}/timing.tsv");
     let timing = if std::path::Path::new(&tp).exists() {
         let rows: Vec<Vec<String>> = read(&tp).lines().skip(1).map(|l| l.split('\t').map(|s| s.to_string()).collect()).collect();
-        let mut s = String::from("On a MacBook Air (Apple M5, 16 GB, 4 threads, nothing else running, median of three runs; `validation/results/timing.tsv`), ");
+        let mut s = String::from("On a MacBook Air (Apple M5, 16 GB, no other computing job running, medians of repeated runs; `validation/results/timing.tsv`), ");
         let parts: Vec<String> = rows.iter().map(|r| format!("{} on {} took {} s wall time ({} s CPU, {} MB)", r[0], r[1], r[2], r[3], r[4])).collect();
         s += &parts.join("; ");
         s += ".";

@@ -2,10 +2,12 @@
 
 ## Unreleased
 
-- `CONTRIBUTING.md` and issue forms for bug reports, feature requests and validation requests; the README says which validation data are wanted most.
-- README: a "Quickstart" box and a section "Why this is different" at the top, so that a first visitor sees in a few lines how to start and what the tool does better; every number there also stands in the tables further down (test `tests/readme_top.rs`).
+## 1.0.0
+
 First version.
 
+- `CONTRIBUTING.md` and issue forms for bug reports, feature requests and validation requests; the README says which validation data are wanted most.
+- README: a "Quickstart" box and a section "Why this is different" at the top, so that a first visitor sees in a few lines how to start and what the tool does better; every number there also stands in the tables further down (test `tests/readme_top.rs`).
 - APOE from whole-genome short reads (FASTQ pair, one FASTQ, BAM or CRAM on GRCh38 or GRCh37):
   genotypes of rs429358 and rs7412 with quality, depth and reads per allele, the phase of the two
   sites from fragments over both, and the diplotype ε2/ε2 to ε4/ε4 (and ε1). Below quality 30 a
@@ -154,6 +156,11 @@ First version.
   each (`APOE_CRC_MIB=64`: as before). A whole-genome 1000 Genomes BAM (HG00096, GRCh37, 9.8 MB
   index), cloud, 4 threads: 115 ms before, 35 ms now; same reads, same result. New unit test:
   the smaller index gives the same records as the whole one.
+  On the reference Mac the HG002 30x BAM takes 0.019 s instead of 0.041 s, with 18 MB instead
+  of 45 MB (bcftools 1.24: 0.083 s, 113 MB; medians of 9 interleaved runs,
+  `validation/results/timing.tsv`); the result is byte-identical. The HG002 30x FASTQ pair,
+  runs alternating with the build before the speed work: 209, 227 and 238 s against 196, 222
+  and 233 s (CPU time 0 to 7 % apart, within the drift of the computer over the series).
 - Reads of a BAM or CRAM are aligned on all threads at once (`APOE_PAR_ALIGN=0`: on one thread
   as before), each read is placed once instead of twice, and the text of a BAM header is no
   longer parsed (`APOE_FAST_HEADER=0`: as before; only the binary list of contigs is needed).
@@ -166,7 +173,8 @@ First version.
   matrices of the other reads are filled by anti-diagonals with 16-bit values, which the
   compiler turns into vector code; the switches are read once per run. A 30x region BAM
   (1,971 reads): 129 ms before, 39 ms now (bcftools 1.19 on the same file about 300 ms); the
-  same reads as CRAM 213 ms before, 97 ms now. All outputs but the run times are identical on
+  same reads as CRAM 213 ms before, 97 ms now. On the reference Mac the HG002 30x BAM takes
+  0.04 s instead of 0.07 s (bcftools 1.24: 0.07 s; medians of 7 runs). All outputs but the run times are identical on
   2,253 genomes (222 HPRC at 30x and their 666 thinned copies, 1,277 trio genomes, 58 unseen
   and 28 carrier genomes), and a test aligns 6,000 random reads with substitutions, N,
   insertions, deletions and foreign ends on every path.
