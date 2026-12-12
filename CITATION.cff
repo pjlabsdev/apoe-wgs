@@ -9,13 +9,13 @@ authors:
     orcid: "https://orcid.org/0009-0001-3351-1179"
 repository-code: "https://github.com/pjlabsdev/apoe-wgs"
 license: MIT
-doi: 10.5281/zenodo.25129891
+doi: 10.5281/zenodo.25129892
 identifiers:
   - type: doi
-    value: 10.5281/zenodo.25129891
+    value: 10.5281/zenodo.25129892
     description: all versions
   - type: doi
-    value: 10.5281/zenodo.25129892
+    value: 10.5281/zenodo.25129893
     description: version 1.0.0
 version: 1.0.0
 date-released: 2026-12-12

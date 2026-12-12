@@ -1,6 +1,6 @@
 # apoe-wgs
 
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25129891.svg)](https://doi.org/10.5281/zenodo.25129891)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25129892.svg)](https://doi.org/10.5281/zenodo.25129892)
 
 APOE genotype from whole-genome sequencing reads: the genotypes of rs429358 and rs7412 with their
 quality and read depth, the phase of the two sites from the reads, the APOE diplotype (ε2/ε2,
@@ -9,7 +9,7 @@ quality and read depth, the phase of the two sites from the reads, the APOE dipl
 run time, no reference genome needed (the APOE window of GRCh38 and GRCh37 is built into the
 program). It replaces genotyping the two sites with bcftools. Research use only; not a diagnosis.
 
-Current release: 1.0.0 (12 December 2026), DOI [10.5281/zenodo.25129892](https://doi.org/10.5281/zenodo.25129892) (all versions: [10.5281/zenodo.25129891](https://doi.org/10.5281/zenodo.25129891)). Software report:
+Current release: 1.0.0 (12 December 2026), DOI [10.5281/zenodo.25129893](https://doi.org/10.5281/zenodo.25129893) (all versions: [10.5281/zenodo.25129892](https://doi.org/10.5281/zenodo.25129892)). Software report:
 [PDF](docs/paper/apoe-wgs-report.pdf), [HTML](docs/paper/apoe-wgs-report.html). What changed: [CHANGELOG.md](CHANGELOG.md).
 
 - **Input:** paired FASTQ, one FASTQ (single-end, interleaved or standard input), or an indexed
