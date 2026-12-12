@@ -17,6 +17,8 @@
 | `APOE_FAST_ALIGN` | on | `0`: the plain matrix loop of the alignment for every read that needs it, as before; the result is the same, only slower |
 | `APOE_PAR_ALIGN` | on | `0`: the reads of a BAM or CRAM are aligned one after the other on one thread, as before; the result is the same for every number of threads |
 | `APOE_FAST_HEADER` | on | `0`: the text of a BAM header (thousands of contig lines in a whole-genome file) is parsed, as before; otherwise only the binary list of contigs behind it is read, which the index and the records refer to |
+| `APOE_FAST_INDEX` | on | `0`: the whole index of a BAM is read and its blocks are unpacked ahead on several threads, as before; otherwise, when only the window is read, the `.bai` is reduced to the contig of the window without the chunks that begin behind it, and one thread reads the few blocks. The records are the same |
+| `APOE_CRC_MIB` | 1 | `64`: the checksum of an input above 2 GiB in the log covers its first and last 64 MiB, as before; otherwise its first and last MiB (64 MiB each took longer than the rest of a run on a whole-genome BAM) |
 | `APOE_WINDOW_ONLY` | on | `0`: a BAM/CRAM is also scanned for unplaced reads at the end of the file, as before (no anchored read among them on five 30x genomes; costs the time to read them) |
 | `APOE_E4COUNT` | on | `0`: the number of ε4 alleles is not stated on its own (no field `e4`, no columns `e4_*`, no log decision `e4_count`), as before; also off with `APOE_JOINT=0` |
 | `APOE_LINKED` | on | `0`: the variant linked to rs7412 does not object to a diplotype without ε2, as before (see [method](method.md)); also off with `APOE_MIXTURE=0` |
