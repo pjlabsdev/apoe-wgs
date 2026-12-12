@@ -21,7 +21,8 @@ pub const MAX_LEN: usize = 1000;
 
 /// minimum alignment score, as bwa-mem's -T
 pub fn min_score() -> i32 {
-    std::env::var("APOE_MIN_SCORE").ok().and_then(|v| v.parse().ok()).unwrap_or(30)
+    static V: std::sync::OnceLock<i32> = std::sync::OnceLock::new();
+    *V.get_or_init(|| std::env::var("APOE_MIN_SCORE").ok().and_then(|v| v.parse().ok()).unwrap_or(30))
 }
 
 /// a site is read only with at least this many aligned bases on each side of it inside the
@@ -31,7 +32,8 @@ pub fn min_score() -> i32 {
 /// instead of 218, at 15x and 30x all 222 as before; no certain call wrong at any depth (0 and 1
 /// gave the same results)
 pub fn flank() -> usize {
-    std::env::var("APOE_FLANK").ok().and_then(|v| v.parse().ok()).unwrap_or(1)
+    static V: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+    *V.get_or_init(|| std::env::var("APOE_FLANK").ok().and_then(|v| v.parse().ok()).unwrap_or(1))
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -110,7 +112,8 @@ pub fn place(db: &Db, s: &[u8]) -> Option<(bool, i64, u32)> {
 
 /// APOE_EXACT=0: every read goes through the full alignment, as before
 fn exact_on() -> bool {
-    std::env::var("APOE_EXACT").as_deref() != Ok("0")
+    static V: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *V.get_or_init(|| std::env::var("APOE_EXACT").as_deref() != Ok("0"))
 }
 
 /// Short cut for a read that equals the window along its diagonal at every base outside the two
@@ -207,10 +210,10 @@ fn exact(s: &[u8], q: &[u8], w: &[u8], diag: i64, rev: bool, lo: usize, hi: usiz
 
 /// align a read (sequencing orientation; qual is Phred without offset, may be empty) to the window
 pub fn align(db: &Db, seq: &[u8], qual: &[u8]) -> Option<Aln> {
-    align_with(db, seq, qual, exact_on())
+    align_with(db, seq, qual, exact_on(), fast_on())
 }
 
-fn align_with(db: &Db, seq: &[u8], qual: &[u8], short_cut: bool) -> Option<Aln> {
+fn align_with(db: &Db, seq: &[u8], qual: &[u8], short_cut: bool, fast: bool) -> Option<Aln> {
     if seq.len() > MAX_LEN {
         return None;
     }
@@ -235,6 +238,132 @@ fn align_with(db: &Db, seq: &[u8], qual: &[u8], short_cut: bool) -> Option<Aln> 
         }
     }
     // Gotoh local alignment, read along rows, window segment along columns
+    let (n, m) = (s.len(), refseg.len());
+    if !fast {
+        return align_full(&s, &q, refseg, lo, rev, &site_at);
+    }
+    // The same matrices as in align_full, filled faster: the three matrices are kept per thread
+    // and only their borders are set (every inner cell is written before it is read), and the
+    // window bases carry the mask (0 = one of the two sites), so the inner loop has no call.
+    // The result is the same cell by cell (APOE_FAST_ALIGN=0: the plain loop, for comparison).
+    let col: Vec<u8> = (0..m).map(|j| if masked(j) { 0 } else { refseg[j] }).collect();
+    if diag >= lo as i64 {
+        if let Some((pairs, best)) = ungapped(&s, refseg, diag as usize - lo, &col) {
+            return emit(&s, &q, refseg, lo, rev, &site_at, &pairs, best);
+        }
+    }
+    // The matrices are laid out by anti-diagonal (row k = i + j, slot i): a cell needs only cells
+    // of the two anti-diagonals before it, so the cells of one anti-diagonal are independent and
+    // the compiler computes several at once. 16-bit values are enough (scores up to MAX_LEN).
+    let w1 = n + 1;
+    let rows = n + m + 1;
+    let mut bufs = BUFS.with(|b| std::mem::take(&mut *b.borrow_mut()));
+    let need = rows * w1;
+    for v in bufs.iter_mut() {
+        if v.len() < need {
+            v.resize(need, 0);
+        }
+    }
+    let [mut h, mut e, mut f] = bufs;
+    const NEG: i16 = -20000;
+    let (go, ge) = ((GAP_OPEN + GAP_EXT) as i16, GAP_EXT as i16);
+    // read bases with N as a value that equals no window base; window bases reversed, so that
+    // both run forward along an anti-diagonal
+    let sq: Vec<u8> = s.iter().map(|&b| if b == b'N' { 1 } else { b }).collect();
+    let colr: Vec<u8> = col.iter().rev().copied().collect();
+    let mut kmax = vec![0i16; rows];
+    let mut scb = vec![0i8; w1];
+    for k in 0..rows {
+        if k <= m {
+            h[k * w1] = 0;
+            f[k * w1] = NEG;
+        }
+        if k >= 1 && k <= n {
+            h[k * w1 + k] = 0;
+            e[k * w1 + k] = NEG;
+        }
+        if k < 2 {
+            continue;
+        }
+        let ilo = if k > m { k - m } else { 1 };
+        let ihi = n.min(k - 1);
+        if ilo > ihi {
+            continue;
+        }
+        let len = ihi - ilo + 1;
+        let (h_before, h_rest) = h.split_at_mut(k * w1);
+        let h2 = &h_before[(k - 2) * w1 + ilo - 1..][..len];
+        let h1l = &h_before[(k - 1) * w1 + ilo - 1..][..len];
+        let h1 = &h_before[(k - 1) * w1 + ilo..][..len];
+        let hk = &mut h_rest[ilo..][..len];
+        let (e_before, e_rest) = e.split_at_mut(k * w1);
+        let e1 = &e_before[(k - 1) * w1 + ilo..][..len];
+        let ek = &mut e_rest[ilo..][..len];
+        let (f_before, f_rest) = f.split_at_mut(k * w1);
+        let f1l = &f_before[(k - 1) * w1 + ilo - 1..][..len];
+        let fk = &mut f_rest[ilo..][..len];
+        let ss = &sq[ilo - 1..][..len];
+        let cs = &colr[m + ilo - k..][..len];
+        // score of each pair first (bytes), then the three values; plain loops over slices of
+        // one length, which the compiler turns into vector code
+        let sc = &mut scb[..len];
+        for ((o, &a), &c) in sc.iter_mut().zip(ss).zip(cs) {
+            // 0 at a masked base, MATCH for the same base, otherwise MISMATCH, without a branch
+            *o = (c != 0) as i8 * (MISMATCH as i8 + (a == c) as i8 * (MATCH - MISMATCH) as i8);
+        }
+        for ((o, &hv), &ev) in ek.iter_mut().zip(h1).zip(e1) {
+            *o = (hv + go).max(ev + ge);
+        }
+        for ((o, &hv), &fv) in fk.iter_mut().zip(h1l).zip(f1l) {
+            *o = (hv + go).max(fv + ge);
+        }
+        for ((((o, &d), &x), &ev), &fv) in hk.iter_mut().zip(h2).zip(sc.iter()).zip(ek.iter()).zip(fk.iter()) {
+            *o = (d + x as i16).max(ev).max(fv).max(0);
+        }
+        let mx = hk.iter().copied().max().unwrap_or(0);
+        kmax[k] = mx;
+    }
+    // the first best cell in the order of the plain loop (read base, then window base)
+    let best16 = kmax.iter().copied().max().unwrap_or(0);
+    let (mut bi, mut bj) = (0usize, 0usize);
+    if best16 > 0 {
+        let mut first = (usize::MAX, usize::MAX);
+        for k in 2..rows {
+            if kmax[k] != best16 {
+                continue;
+            }
+            let ilo = if k > m { k - m } else { 1 };
+            for i in ilo..=n.min(k - 1) {
+                if h[k * w1 + i] == best16 {
+                    first = first.min((i, k - i));
+                    break;
+                }
+            }
+        }
+        (bi, bj) = first;
+    }
+    let out = {
+        let at = |i: usize, j: usize| (i + j) * w1 + i;
+        finish(&s, &q, refseg, lo, rev, &site_at, |i, j| h[at(i, j)] as i32, |i, j| e[at(i, j)] as i32, |i, j| f[at(i, j)] as i32, best16 as i32, bi, bj)
+    };
+    BUFS.with(|b| *b.borrow_mut() = [h, e, f]);
+    out
+}
+
+thread_local! {
+    /// the three matrices of the alignment, kept between reads of a thread
+    static BUFS: std::cell::RefCell<[Vec<i16>; 3]> = const { std::cell::RefCell::new([Vec::new(), Vec::new(), Vec::new()]) };
+}
+
+/// APOE_FAST_ALIGN=0: the plain matrix loop and the plain look-up of the positions, as before
+fn fast_on() -> bool {
+    static V: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *V.get_or_init(|| std::env::var("APOE_FAST_ALIGN").as_deref() != Ok("0"))
+}
+
+/// the alignment as it was before the faster loop (same result)
+fn align_full(s: &[u8], q: &[u8], refseg: &[u8], lo: usize, rev: bool, site_at: &[Option<usize>]) -> Option<Aln> {
+    let masked = |j: usize| site_at.iter().any(|&x| x == Some(j));
     let (n, m) = (s.len(), refseg.len());
     let neg = i32::MIN / 4;
     let mut h = vec![0i32; (n + 1) * (m + 1)];
@@ -262,6 +391,13 @@ fn align_with(db: &Db, seq: &[u8], qual: &[u8], short_cut: bool) -> Option<Aln> 
             }
         }
     }
+    finish(s, q, refseg, lo, rev, site_at, |i, j| h[at(i, j)], |i, j| e[at(i, j)], |i, j| f[at(i, j)], best, bi, bj)
+}
+
+/// traceback from the best cell and what the aligned read shows at the positions
+#[allow(clippy::too_many_arguments)]
+fn finish(s: &[u8], q: &[u8], refseg: &[u8], lo: usize, rev: bool, site_at: &[Option<usize>], h: impl Fn(usize, usize) -> i32, e: impl Fn(usize, usize) -> i32, f: impl Fn(usize, usize) -> i32, best: i32, bi: usize, bj: usize) -> Option<Aln> {
+    let masked = |j: usize| site_at.iter().any(|&x| x == Some(j));
     if best < min_score() {
         return None;
     }
@@ -271,7 +407,7 @@ fn align_with(db: &Db, seq: &[u8], qual: &[u8], short_cut: bool) -> Option<Aln> 
     loop {
         match st {
             0 => {
-                let v = h[at(i, j)];
+                let v = h(i, j);
                 if v == 0 || i == 0 || j == 0 {
                     break;
                 }
@@ -282,11 +418,11 @@ fn align_with(db: &Db, seq: &[u8], qual: &[u8], short_cut: bool) -> Option<Aln> 
                 } else {
                     MISMATCH
                 };
-                if v == h[at(i - 1, j - 1)] + sc {
+                if v == h(i - 1, j - 1) + sc {
                     pairs.push((Some(i - 1), Some(j - 1)));
                     i -= 1;
                     j -= 1;
-                } else if v == e[at(i, j)] {
+                } else if v == e(i, j) {
                     st = 1;
                 } else {
                     st = 2;
@@ -294,7 +430,7 @@ fn align_with(db: &Db, seq: &[u8], qual: &[u8], short_cut: bool) -> Option<Aln> 
             }
             1 => {
                 pairs.push((None, Some(j - 1)));
-                let open = e[at(i, j)] == h[at(i, j - 1)] + GAP_OPEN + GAP_EXT;
+                let open = e(i, j) == h(i, j - 1) + GAP_OPEN + GAP_EXT;
                 j -= 1;
                 if open {
                     st = 0;
@@ -302,7 +438,7 @@ fn align_with(db: &Db, seq: &[u8], qual: &[u8], short_cut: bool) -> Option<Aln> 
             }
             _ => {
                 pairs.push((Some(i - 1), None));
-                let open = f[at(i, j)] == h[at(i - 1, j)] + GAP_OPEN + GAP_EXT;
+                let open = f(i, j) == h(i - 1, j) + GAP_OPEN + GAP_EXT;
                 i -= 1;
                 if open {
                     st = 0;
@@ -311,10 +447,90 @@ fn align_with(db: &Db, seq: &[u8], qual: &[u8], short_cut: bool) -> Option<Aln> 
         }
     }
     pairs.reverse();
+    emit(s, q, refseg, lo, rev, site_at, &pairs, best)
+}
+
+/// The alignment of a read that lies on its diagonal without a gap, found without the matrices,
+/// when the full alignment must give exactly this: the pairs, or None when that is not certain.
+/// `d` is the diagonal inside `refseg` (read base i on window base d + i). Along the diagonal the
+/// running score K(i) = max(0, K(i-1) + score) is what the matrix holds there unless another
+/// path is better. Every path with a gap scores at most i - 7 at read base i (each base adds at
+/// most 1, a gap costs at least 7), so the conditions are:
+/// - the best score S on the diagonal is at least n - 6: no path with a gap reaches it;
+/// - K(i) >= i - 7 at every base of the aligned part, and the part starts within the first 7
+///   bases: the matrix holds K there and 0 before it, so the traceback follows the diagonal
+///   and stops where K is 0;
+/// - no other diagonal of the matrix can reach S: one that could (at most one mismatch in its
+///   middle, the part every stretch of S bases must cover) sends the read to the full alignment.
+/// The first best cell in the scan order of the matrix is then the first maximum of K.
+fn ungapped(s: &[u8], refseg: &[u8], d: usize, col: &[u8]) -> Option<(Vec<(Option<usize>, Option<usize>)>, i32)> {
+    let (n, m) = (s.len(), refseg.len());
+    if d + n > m || n < 14 {
+        return None;
+    }
+    let sc = |i: usize, j: usize| -> i32 {
+        let c = col[j];
+        if c == 0 { 0 } else if s[i] == c && s[i] != b'N' { MATCH } else { MISMATCH }
+    };
+    let (mut k, mut best, mut b, mut a, mut zero) = (0i32, 0i32, 0usize, 0usize, 0usize);
+    let mut ks = Vec::with_capacity(n);
+    for i in 0..n {
+        k = (k + sc(i, d + i)).max(0);
+        ks.push(k);
+        if k == 0 {
+            zero = i + 1;
+        }
+        if k > best {
+            best = k;
+            b = i + 1;
+            a = zero;
+        }
+    }
+    if best < n as i32 - 6 || best < min_score() || a > 7 {
+        return None;
+    }
+    // K(i) >= i - 7 with i counted in read bases used (1-based)
+    if (a..b).any(|i| ks[i] < i as i32 + 1 - 7) {
+        return None;
+    }
+    // other diagonals: window base j0 + i for read base i, over the part inside the matrix
+    let need = best as usize;
+    for c in -(n as i64 - 1)..m as i64 {
+        if c == d as i64 {
+            continue;
+        }
+        let i0 = (-c).max(0) as usize;
+        let i1 = n.min((m as i64 - c) as usize);
+        if i1 <= i0 || i1 - i0 < need {
+            continue;
+        }
+        // every stretch of `need` bases covers the middle [i1 - need, i0 + need)
+        let (lo, hi) = (i1 - need, i0 + need);
+        let mut mis = 0;
+        for i in lo..hi {
+            let cb = col[(c + i as i64) as usize];
+            if cb != 0 && (s[i] != cb || s[i] == b'N') {
+                mis += 1;
+                if mis == 2 {
+                    break;
+                }
+            }
+        }
+        if mis < 2 {
+            return None;
+        }
+    }
+    Some(((a..b).map(|i| (Some(i), Some(d + i))).collect(), best))
+}
+
+/// what an alignment (pairs of read base and window base, in order) shows at the positions
+#[allow(clippy::too_many_arguments)]
+fn emit(s: &[u8], q: &[u8], refseg: &[u8], lo: usize, rev: bool, site_at: &[Option<usize>], pairs: &[(Option<usize>, Option<usize>)], best: i32) -> Option<Aln> {
+    let masked = |j: usize| site_at.iter().any(|&x| x == Some(j));
     let start = pairs.iter().find_map(|p| p.1).unwrap_or(0);
     let end = pairs.iter().rev().find_map(|p| p.1).map_or(0, |x| x + 1);
     let mut edits = 0;
-    for &(a, b) in &pairs {
+    for &(a, b) in pairs {
         match (a, b) {
             (Some(a), Some(b)) if !masked(b) && s[a] != refseg[b] => edits += 1,
             (None, Some(b)) if !masked(b) => edits += 1,
@@ -323,15 +539,34 @@ fn align_with(db: &Db, seq: &[u8], qual: &[u8], short_cut: bool) -> Option<Aln> 
         }
     }
     let fl = flank();
+    // index of the pair at a window position with at least `fl` aligned pairs on each side
+    // (the pair itself not counted), from one pass over the pairs
+    let mut idx_of = vec![u32::MAX; refseg.len()];
+    let mut before = Vec::with_capacity(pairs.len() + 1);
+    let mut cnt = 0usize;
+    for (i, p) in pairs.iter().enumerate() {
+        before.push(cnt);
+        if let Some(b) = p.1 {
+            idx_of[b] = i as u32;
+            if p.0.is_some() {
+                cnt += 1;
+            }
+        }
+    }
+    before.push(cnt);
+    let look = |sa: usize| -> Option<usize> {
+        let idx = *idx_of.get(sa)?;
+        if idx == u32::MAX {
+            return None;
+        }
+        let idx = idx as usize;
+        let (left, right) = (before[idx], cnt - before[idx + 1]);
+        (left >= fl && right >= fl).then_some(idx)
+    };
     let mut sites = [None, None];
     for (k, sa) in site_at.iter().enumerate() {
         let Some(sa) = *sa else { continue };
-        let Some(idx) = pairs.iter().position(|p| p.1 == Some(sa)) else { continue };
-        let left = pairs[..idx].iter().filter(|p| p.0.is_some() && p.1.is_some()).count();
-        let right = pairs[idx + 1..].iter().filter(|p| p.0.is_some() && p.1.is_some()).count();
-        if left < fl || right < fl {
-            continue;
-        }
+        let Some(idx) = look(sa) else { continue };
         sites[k] = Some(match pairs[idx].0 {
             Some(r) => Obs { base: s[r], qual: if q.len() == s.len() { q[r] } else { NO_QUAL } },
             None => Obs { base: b'-', qual: 0 },
@@ -342,17 +577,12 @@ fn align_with(db: &Db, seq: &[u8], qual: &[u8], short_cut: bool) -> Option<Aln> 
         for (k, x) in RARE.iter().enumerate() {
             if k == crate::db::RARE_DEL {
                 if crate::db::del_on() {
-                    rare[k] = del_obs(&pairs, &s, &q, refseg, lo);
+                    rare[k] = del_obs(pairs, s, q, refseg, lo);
                 }
                 continue;
             }
             let Some(sa) = (x.pos - OFFSET).checked_sub(lo).filter(|&i| i < refseg.len()) else { continue };
-            let Some(idx) = pairs.iter().position(|p| p.1 == Some(sa)) else { continue };
-            let left = pairs[..idx].iter().filter(|p| p.0.is_some() && p.1.is_some()).count();
-            let right = pairs[idx + 1..].iter().filter(|p| p.0.is_some() && p.1.is_some()).count();
-            if left < fl || right < fl {
-                continue;
-            }
+            let Some(idx) = look(sa) else { continue };
             rare[k] = Some(match pairs[idx].0 {
                 Some(r) => Obs { base: s[r], qual: if q.len() == s.len() { q[r] } else { NO_QUAL } },
                 None => Obs { base: b'-', qual: 0 },
@@ -364,12 +594,7 @@ fn align_with(db: &Db, seq: &[u8], qual: &[u8], short_cut: bool) -> Option<Aln> 
         panel = vec![None; crate::db::PANEL.len()];
         for (k, x) in crate::db::PANEL.iter().enumerate() {
             let Some(sa) = (x.0 - OFFSET).checked_sub(lo).filter(|&i| i < refseg.len()) else { continue };
-            let Some(idx) = pairs.iter().position(|p| p.1 == Some(sa)) else { continue };
-            let left = pairs[..idx].iter().filter(|p| p.0.is_some() && p.1.is_some()).count();
-            let right = pairs[idx + 1..].iter().filter(|p| p.0.is_some() && p.1.is_some()).count();
-            if left < fl || right < fl {
-                continue;
-            }
+            let Some(idx) = look(sa) else { continue };
             panel[k] = Some(match pairs[idx].0 {
                 Some(r) => Obs { base: s[r], qual: if q.len() == s.len() { q[r] } else { NO_QUAL } },
                 None => Obs { base: b'-', qual: 0 },
@@ -537,8 +762,8 @@ mod tests {
                     let q: Vec<u8> = (0..len).map(|i| 20 + (i % 20) as u8).collect();
                     for rc in [false, true] {
                         let (rr, qq) = if rc { (revcomp(&r), q.iter().rev().copied().collect::<Vec<u8>>()) } else { (r.clone(), q.clone()) };
-                        let full = align_with(&db, &rr, &qq, false);
-                        let fast = align_with(&db, &rr, &qq, true);
+                        let full = align_with(&db, &rr, &qq, false, false);
+                        let fast = align_with(&db, &rr, &qq, true, true);
                         assert_eq!(fast, full, "start {start} len {len} variant {variant} reverse {rc}");
                         n += 1;
                         let w = &db.window;
@@ -559,5 +784,69 @@ mod tests {
         let db = Db::load();
         let r: Vec<u8> = (0..150).map(|i| b"ACGT"[(i * 7 + i / 3) % 4]).collect();
         assert!(align(&db, &r, &[]).is_none());
+    }
+    /// the faster paths (matrix by anti-diagonals, reads without a gap found without the matrix)
+    /// give the same alignment as the plain matrix loop: reads from all over the window with
+    /// random substitutions, N, an insertion or a deletion and foreign ends
+    #[test]
+    fn fast_paths_equal_the_plain_alignment() {
+        let db = Db::load();
+        let w = &db.window;
+        let mut x = 0x2545F4914F6CDD1Du64;
+        let mut rnd = |n: usize| -> usize {
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            (x % n as u64) as usize
+        };
+        let (mut n, mut found, mut differ_len) = (0, 0, 0);
+        for round in 0..6000 {
+            let len = [36usize, 75, 100, 125, 150, 151, 250][rnd(7)];
+            // every third read near the two sites and the deletion repeat
+            let start = if round % 3 == 0 { SITES[0].pos - OFFSET - rnd(len + 150).min(SITES[0].pos - OFFSET) } else { rnd(w.len() - len - 20) };
+            let mut r = w[start..start + len].to_vec();
+            for _ in 0..[0usize, 1, 1, 2, 3, 6][rnd(6)] {
+                let p = rnd(r.len());
+                r[p] = b"ACGTN"[rnd(5)];
+            }
+            match rnd(8) {
+                0 => {
+                    let p = 1 + rnd(r.len() - 2);
+                    for _ in 0..1 + rnd(12) {
+                        r.insert(p, b"ACGT"[rnd(4)]);
+                    }
+                }
+                1 => {
+                    let p = 1 + rnd(r.len() - 14);
+                    r.drain(p..p + 1 + rnd(12));
+                }
+                2 => {
+                    let k = 1 + rnd(30).min(r.len() / 2);
+                    for b in r.iter_mut().take(k) {
+                        *b = b"ACGT"[rnd(4)];
+                    }
+                }
+                3 => {
+                    let k = 1 + rnd(30).min(r.len() / 2);
+                    let l = r.len();
+                    for b in r.iter_mut().skip(l - k) {
+                        *b = b"ACGT"[rnd(4)];
+                    }
+                }
+                _ => {}
+            }
+            let q: Vec<u8> = (0..r.len()).map(|i| 10 + (i % 30) as u8).collect();
+            let (rr, qq) = if rnd(2) == 0 { (revcomp(&r), q.iter().rev().copied().collect::<Vec<u8>>()) } else { (r.clone(), q.clone()) };
+            let plain = align_with(&db, &rr, &qq, false, false);
+            assert_eq!(align_with(&db, &rr, &qq, false, true), plain, "round {round}: matrix by anti-diagonals");
+            assert_eq!(align_with(&db, &rr, &qq, true, true), plain, "round {round}: with both short cuts");
+            assert_eq!(align_with(&db, &rr, &qq, true, false), plain, "round {round}: with the first short cut");
+            n += 1;
+            if let Some(a) = &plain {
+                found += 1;
+                differ_len += ((a.end - a.start) as usize != rr.len()) as u32;
+            }
+        }
+        assert!(found > n * 3 / 4 && differ_len > 500, "{found} of {n} aligned, {differ_len} with a gap or a cut end");
     }
 }
