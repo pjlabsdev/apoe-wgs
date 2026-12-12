@@ -2,10 +2,12 @@
 
 ## Unreleased
 
-- `CONTRIBUTING.md` and issue forms for bug reports, feature requests and validation requests; the README says which validation data are wanted most.
-- README: a "Quickstart" box and a section "Why this is different" at the top, so that a first visitor sees in a few lines how to start and what the tool does better; every number there also stands in the tables further down (test `tests/readme_top.rs`).
+## 1.0.0
+
 First version.
 
+- `CONTRIBUTING.md` and issue forms for bug reports, feature requests and validation requests; the README says which validation data are wanted most.
+- README: a "Quickstart" box and a section "Why this is different" at the top, so that a first visitor sees in a few lines how to start and what the tool does better; every number there also stands in the tables further down (test `tests/readme_top.rs`).
 - APOE from whole-genome short reads (FASTQ pair, one FASTQ, BAM or CRAM on GRCh38 or GRCh37):
   genotypes of rs429358 and rs7412 with quality, depth and reads per allele, the phase of the two
   sites from fragments over both, and the diplotype ε2/ε2 to ε4/ε4 (and ε1). Below quality 30 a
