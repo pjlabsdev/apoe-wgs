@@ -149,6 +149,12 @@ First version.
   323 of 428 certain (diplotype 146 and 287). The simulated ε1/ε3 genome at 10x with the wrong
   diplotype call ε3/ε4 has a wrong count as well. New commands `apoe-wgs-validate e4` and
   `e4-reps`, results in `validation/results/e4`.
+- Reads of a BAM or CRAM are aligned on all threads at once (`APOE_PAR_ALIGN=0`: on one thread
+  as before), each read is placed once instead of twice, and the text of a BAM header is no
+  longer parsed (`APOE_FAST_HEADER=0`: as before; only the binary list of contigs is needed).
+  The same 30x region BAM as below, 4 threads: 35 ms before, 22 ms now. All outputs but the
+  run times are identical on 2,195 genomes, and the result is the same for 1 and 4 threads (new test
+  `tests/threads.rs`).
 - Faster alignment with the same result (`APOE_FAST_ALIGN=0`: the plain loop as before). A read
   with one mismatch to the window is aligned without the matrices when the full alignment must
   give exactly that (no path with a gap and no other diagonal can reach its score); the
