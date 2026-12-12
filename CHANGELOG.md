@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- DOI of the software on Zenodo (10.5281/zenodo.25129891, all versions; 1.0.0: 10.5281/zenodo.25129892) in the result page, the report part,
+- DOI of the software on Zenodo (10.5281/zenodo.25129892, all versions; 1.0.0: 10.5281/zenodo.25129893) in the result page, the report part,
   the software report, the README and `CITATION.cff`; the README names the release packages.
 
 ## 1.0.0
