@@ -7,7 +7,7 @@ source genome really carries (HPRC_RARE.tsv of `apoe-wgs-validate truth-rare`).
 """
 import sys
 
-RARE = ("rs769452", "rs121918393", "rs769455", "rs199768005", "rs267606661", "rs_e7")
+RARE = ("rs769452", "rs121918393", "rs769455", "rs199768005", "rs267606661", "rs_e7", "rs515726148")
 E7 = ("rs140808909", "rs190853081")
 real = {}
 for line in open(sys.argv[2]):
@@ -17,6 +17,6 @@ for line in open(sys.argv[2]):
 with open(sys.argv[3], "w") as t, open(sys.argv[4], "w") as n:
     for rs in RARE:
         for s in open(sys.argv[1]).read().split():
-            ids = [x for x in RARE[:5] + E7 if x == rs or (rs == "rs_e7" and x in E7) or x in real.get(s, [])]
+            ids = [x for x in RARE[:5] + E7 + RARE[6:] if x == rs or (rs == "rs_e7" and x in E7) or x in real.get(s, [])]
             t.write(f"{s}_{rs}\t{','.join(ids)}\n")
             n.write(f"{s}_{rs}\n")

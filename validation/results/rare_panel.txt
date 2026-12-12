@@ -1,5 +1,5 @@
 # apoe-wgs-validate rare kgp_panel_rare.tsv panel.txt panel_all.jsonl.gz
-all	carriers 66	found 66	uncertain 0	missed 0	non_carriers 11043	not_found 11043	nc_uncertain 0	wrongly_found 0
+all	carriers 66	found 66	uncertain 0	missed 0	non_carriers 12630	not_found 12630	nc_uncertain 0	wrongly_found 0
 rs769452	carriers 6	found 6	uncertain 0	missed 0	non_carriers 1581	not_found 1581	nc_uncertain 0	wrongly_found 0
 rs121918393	carriers 2	found 2	uncertain 0	missed 0	non_carriers 1585	not_found 1585	nc_uncertain 0	wrongly_found 0
 rs769455	carriers 46	found 46	uncertain 0	missed 0	non_carriers 1541	not_found 1541	nc_uncertain 0	wrongly_found 0
@@ -7,3 +7,4 @@ rs199768005	carriers 2	found 2	uncertain 0	missed 0	non_carriers 1585	not_found 
 rs267606661	carriers 0	found 0	uncertain 0	missed 0	non_carriers 1587	not_found 1587	nc_uncertain 0	wrongly_found 0
 rs140808909	carriers 5	found 5	uncertain 0	missed 0	non_carriers 1582	not_found 1582	nc_uncertain 0	wrongly_found 0
 rs190853081	carriers 5	found 5	uncertain 0	missed 0	non_carriers 1582	not_found 1582	nc_uncertain 0	wrongly_found 0
+rs515726148	carriers 0	found 0	uncertain 0	missed 0	non_carriers 1587	not_found 1587	nc_uncertain 0	wrongly_found 0

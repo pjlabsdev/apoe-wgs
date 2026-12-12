@@ -23,7 +23,7 @@ const ABLAUF: &str = include_str!("../../../docs/ablauf.html");
 
 const TITLE: &str = "apoe-wgs: APOE genotype and diplotype from whole-genome sequencing, certain or marked as uncertain";
 
-const REFS: [(&str, &str); 15] = [
+const REFS: [(&str, &str); 16] = [
     ("farrer", "Farrer LA, Cupples LA, Haines JL, et al. Effects of age, sex, and ethnicity on the association between apolipoprotein E genotype and Alzheimer disease. A meta-analysis. JAMA. 1997;278(16):1349–1356."),
     ("mahley", "Mahley RW. Apolipoprotein E: from cardiovascular disease to neurodegenerative disorders. J Mol Med. 2016;94(7):739–746."),
     ("belloy", "Belloy ME, Andrews SJ, Le Guen Y, et al. APOE genotype and Alzheimer disease risk across age, sex, and population ancestry. JAMA Neurol. 2023;80(12):1284–1294."),
@@ -36,6 +36,7 @@ const REFS: [(&str, &str); 15] = [
     ("gatk", "Poplin R, Ruano-Rubio V, DePristo MA, et al. Scaling accurate genetic variant discovery to tens of thousands of samples. bioRxiv. 2018. doi:10.1101/201178."),
     ("freebayes", "Garrison E, Marth G. Haplotype-based variant detection from short-read sequencing. arXiv. 2012;1207.3907."),
     ("maeda", "Maeda H, Nakamura H, Kobori S, et al. Identification of human apolipoprotein E variant gene: apolipoprotein E7 (Glu244,245 to Lys244,245). J Biochem. 1989;105(1):51–54."),
+    ("marduel", "Marduel M, Ouguerram K, Serre V, et al. Description of a large family with autosomal dominant hypercholesterolemia associated with the APOE p.Leu167del mutation. Hum Mutat. 2013;34(1):83–87."),
     ("leqembi", "Eisai Inc. LEQEMBI (lecanemab-irmb) injection, prescribing information, section 5.1. U.S. Food and Drug Administration; 2025."),
     ("gotoh", "Gotoh O. An improved algorithm for matching biological sequences. J Mol Biol. 1982;162(3):705–708."),
     ("lpawgs", "Jungwirth P. lpa-wgs: KIV-2 copy number and Lp(a) variants of LPA from whole-genome sequencing. PJ Labs software report. 2026. doi:10.5281/zenodo.24794403."),
@@ -760,6 +761,18 @@ pub fn main(a: &[&str]) {
                 if k == "missed" && pre == "rs" && d == "10x" { missed_sim10 = n.parse().unwrap(); }
                 if k == "wrongly_found" { wrongly += n.parse::<u64>().unwrap(); }
             }
+        }
+    }
+    {
+        // the deletion among the simulated carriers (line of its rs number in sim_rare/DEPTH.txt)
+        let id = apoewgs::db::RARE[apoewgs::db::RARE_DEL].id;
+        for d in ["30x", "15x", "10x", "5x"] {
+            let t = read(&format!("{res}/sim_rare/{d}.txt"));
+            let l = t.lines().find(|l| l.starts_with(&format!("{id}\t"))).unwrap_or_else(|| panic!("sim_rare/{d}: no line {id}"));
+            let f = |k: &str| -> u64 { l.split('\t').find_map(|x| x.strip_prefix(&format!("{k} "))).unwrap().parse().unwrap() };
+            assert!(f("missed") == 0 && f("wrongly_found") == 0, "the text says no simulated carrier of the deletion was missed");
+            put(&format!("rd{}_found", d.replace('x', "")), f("found").to_string());
+            put(&format!("rd{}_carriers", d.replace('x', "")), f("carriers").to_string());
         }
     }
     assert!(missed == 1 && wrongly == 0 && missed_sim10 == 1, "the text names one missed simulated carrier at 10x and no wrong finding");

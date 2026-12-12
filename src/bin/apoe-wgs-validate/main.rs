@@ -764,7 +764,8 @@ fn truth_rare(vcf: &str, out: &str) {
             continue;
         }
         // a pangenome VCF (field LV): top-level records only; a phased panel VCF has no such field
-        let Some(r) = apoewgs::db::RARE.iter().find(|r| f[1] == r.pos.to_string()) else { continue };
+        let Some((k, r)) = apoewgs::db::RARE.iter().enumerate().find(|(_, r)| f[1] == r.pos.to_string()) else { continue };
+        let (rb, ab) = apoewgs::db::rare_alleles(k);
         if f[7].split(';').any(|x| x.starts_with("LV=")) && !f[7].split(';').any(|x| x == "LV=0") {
             continue;
         }
@@ -775,7 +776,7 @@ fn truth_rare(vcf: &str, out: &str) {
                     "." => missing[i] = true,
                     "0" => {}
                     n => {
-                        if alts[n.parse::<usize>().unwrap() - 1] == (r.alt as char).to_string() && f[3] == (r.refb as char).to_string() {
+                        if alts[n.parse::<usize>().unwrap() - 1] == ab && f[3] == rb {
                             if !carried[i].contains(&r.id) {
                                 carried[i].push(r.id);
                             }
@@ -913,7 +914,8 @@ fn trios(a: &[String]) {
     // rare variants
     for (k, r) in apoewgs::db::RARE.iter().enumerate() {
         let st = |s: &str| -> (String, String) { let x = &apoe(s)["rare_variants"][k]; (x["status"].as_str().unwrap_or("").to_string(), x["best"].as_str().unwrap_or("").to_string()) };
-        let hom = |b: &str| b.len() == 3 && b.as_bytes()[0] == r.alt && b.as_bytes()[2] == r.alt;
+        let alt = apoewgs::db::rare_alleles(k).1;
+        let hom = |b: &str| b.split_once('/').is_some_and(|(x, y)| x == alt && y == alt);
         // [carriers among all members, children found, of them with a parent found, with a parent uncertain only, violations]
         let mut n = [0u64; 5];
         n[0] = members.iter().filter(|s| st(s).0 == "found").count() as u64;
