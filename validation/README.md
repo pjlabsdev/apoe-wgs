@@ -36,6 +36,11 @@ Haplotype-resolved assemblies, independent of any read-based caller:
   analysis, not independent sequencing. `samples/panel.txt` lists the 1 587 genomes of all sets
   that are in the panel; their calls (`cat` of `results/calls/30x`, `unseen`, `trios` and
   `panel_carriers` `.apoe.jsonl.gz`) against this truth give `results/rare_panel.txt`.
+- Promoter variants of the panel genomes: `truth/kgp_panel_promoter.vcf.gz` holds the three
+  records of the same phased panel at rs449647, rs769446 and rs405509 (`bcftools view` at the
+  three positions), and `apoe-wgs-validate truth-promoter truth/kgp_panel_promoter.vcf.gz
+  truth/kgp_panel_promoter.tsv` reads the genotypes of the 3 202 genomes. It is the truth for
+  the trio members and the mixed trio children, on which no limit of the promoter rule was set.
 
 ## Samples
 
@@ -189,10 +194,11 @@ variant sites.
 | `apoe-wgs-validate collect SAMPLES OUT/a OUT/b results/calls/NAME` | the results of a run as two gzip files |
 | `scripts/replicates.sh APOE_WGS SAMPLE IN.cram OUT GRCh38.fa` | 80 thinned copies of one genome, both tools |
 | `scripts/simulate_set.sh APOE_WGS SAMPLE IN.cram OUT GRCh38.fa` | simulated e2/e4 and e1/e3 genome of one e3/e3 genome, both tools |
-| `scripts/mix_set.sh APOE_WGS SAMPLE OTHER INDIR OUT GRCh38.fa` | SAMPLE with 2, 5, 10 and 20 % read pairs of OTHER, both tools |
+| `scripts/mix_set.sh APOE_WGS SAMPLE OTHER INDIR OUT GRCh38.fa` | SAMPLE with 2, 5, 10 and 20 % read pairs of OTHER, both tools; with `PROMOTER=1` bcftools also at the three promoter variants (`results/calls/promoter/mix_*.bcftools.tsv.gz`) |
 | `scripts/simulate_rare_set.sh APOE_WGS SAMPLE IN.cram OUT GRCh38.fa` | simulated carrier of each rare variant from one e3/e3 genome |
 | `scripts/promoter_bcftools.sh SAMPLES INDIR SUFFIX OUT GRCh38.fa` | bcftools at the three promoter variants on every sample |
 | `apoe-wgs-validate promoter truth/hprc_promoter.tsv samples/hprc.txt results/calls/30x.apoe.jsonl.gz results/calls/promoter/30x.bcftools.tsv.gz results/promoter/30x.txt` | promoter genotypes: right, wrong and uncertain for both tools |
+| `apoe-wgs-validate promoter truth/kgp_panel_promoter.tsv samples/trio_children.txt results/calls/trio_mix/20.apoe.jsonl.gz - results/promoter/trio_mix_20.txt` | the same for the mixed trio children against the 1000 Genomes panel (apoe-wgs only; `samples/trio_members.txt` and `results/calls/trios.apoe.jsonl.gz` for the unmixed members) |
 | `apoe-wgs-validate rare truth/hprc_rare.tsv samples/hprc.txt results/calls/30x.apoe.jsonl.gz results/rare_30x.txt` | rare variants: carriers found, uncertain, missed; non-carriers wrongly found |
 | `apoe-wgs-validate eval truth/hprc.tsv samples/check.txt results/calls/30x.apoe.jsonl.gz results/calls/30x.bcftools.tsv.gz results/check.txt results/check_points.tsv` | right, wrong and uncertain for both tools, each site, each wrong call |
 
@@ -209,7 +215,7 @@ variant sites.
 | `results/replicates_callers.txt` | FreeBayes (17 760) and GATK HaplotypeCaller (1 776) on the thinned copies |
 | `results/replicates.txt` | 20 thinned copies per genome at 15x, 10x, 5x and 3x |
 | `results/e4/*.txt` | the number of ε4 alleles on every set and on the thinned copies (`replicates.txt`) |
-| `results/promoter/*.txt` | the genotypes of the three promoter variants on the 222 HPRC genomes (30x and thinned, with bcftools), the mixed samples and the thinned copies (`replicates.txt`) |
+| `results/promoter/*.txt` | the genotypes of the three promoter variants on the 222 HPRC genomes (30x and thinned, with bcftools), the mixed samples (with bcftools) and the thinned copies (`replicates.txt`); `trios.txt` and `trio_mix_*.txt`: the trio members and the mixed trio children against the 1000 Genomes panel |
 | `results/calibration.txt` | the same copies: stated quality against observed wrong diplotypes |
 | `results/experiments/prior_by_region.txt` | the same copies with haplotype frequencies per 1000 Genomes region (measured, not built in: one more certain wrong call at 5x) |
 | `results/experiments/linked_both_directions.txt` | the same copies with the variant linked to rs7412 counted in both directions (measured, not built in: one more certain wrong call at 3x; the program uses it as an objection only) |

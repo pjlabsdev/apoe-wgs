@@ -163,16 +163,22 @@ First version.
   `APOE_MIXTURE=0`): field `promoter` in the JSON, three columns named by the rs numbers at the
   end of the TSV, a table on the page and a log decision each. A genotype is stated when its
   quality reaches 30, when the reads alone give the same genotype with quality 40 or more, and,
-  if heterozygous, when the alleles are balanced and the mixture test stays below quality 10;
-  otherwise it is `uncertain`. Against the HPRC assemblies (666 genotypes of 222 genomes;
-  right / wrong / uncertain): 30x 637 / 0 / 29, 15x 510 / 0 / 156, 10x 311 / 0 / 355, 5x
-  129 / 0 / 537; bcftools 666 / 0, 664 / 2, 653 / 13 and 624 / 41 (1 without a call).
-  17 760 thinned copies (13 320 genotypes per depth): 10 320, 6 061, 2 347 and 1 254 stated at
-  15x, 10x, 5x and 3x, none wrong. Mixed samples with 2 / 5 / 10 / 20 % foreign reads: 623 /
-  550 / 434 / 342 stated, none wrong. Trios: 1 143 complete genotype triples, all consistent
-  with inheritance (552 informative). A first rule with the limit of 30 alone stated more
-  (30x 664, 15x 642) but gave 4 wrong genotypes on the thinned copies and 6 in the mixed
-  samples, and was dropped. The diplotype and every other result are unchanged. New commands
+  if heterozygous, when the alleles are balanced and the mixture test does not point to a second
+  genome (from mixture quality 30 never, from 10 only with a Phred of the allele balance of at
+  most 5); otherwise it is `uncertain`. Against the HPRC assemblies (666 genotypes of 222
+  genomes; right / wrong / uncertain): 30x 650 / 0 / 16, 15x 521 / 0 / 145, 10x 316 / 0 / 350,
+  5x 129 / 0 / 537; bcftools 666 / 0, 664 / 2, 653 / 13 and 624 / 41 (1 without a call).
+  17 760 thinned copies (13 320 genotypes per depth): 10 542, 6 138, 2 351 and 1 254 stated at
+  15x, 10x, 5x and 3x, none wrong. Mixed samples with 2 / 5 / 10 / 20 % foreign reads: 637 /
+  563 / 451 / 355 stated, none wrong, where bcftools gave 0 / 1 / 12 / 67 wrong genotypes.
+  Genomes on which no limit was set, against the 1000 Genomes panel: 3 744 of 3 831 genotypes
+  of the trio members stated, and 1 235 / 1 126 / 948 / 723 of 1 284 of the trio children
+  mixed with 2 / 5 / 10 / 20 % foreign reads, none wrong. Trios: 1 198 complete genotype
+  triples, all consistent with inheritance (607 informative). A first rule with the limit of
+  30 alone stated more (30x 664, 15x 642) but gave 4 wrong genotypes on the thinned copies and
+  6 in the mixed samples, and was dropped; so was a blanket limit of 10 for the mixture test
+  (30x 637) in favour of the finer one. The diplotype and every other result are unchanged.
+  New commands
   `apoe-wgs-validate truth-promoter`, `promoter` and `promoter-reps`, results in
   `validation/results/promoter`.
 - The deletion Leu167del (Leu149del, rs515726148, c.500_502del, chr19:44,908,791 GCTC>G; a cause
