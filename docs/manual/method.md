@@ -234,9 +234,12 @@ the genotype frequencies that follow from the allele frequency above as prior. T
 stated when three conditions hold: its quality reaches 30 (`APOE_MIN_GQ`); the reads alone,
 without the frequencies, give the same genotype with a quality of at least 40 (`reads_quality`),
 so that a common genotype is never stated because it is common; and, if heterozygous, the two
-alleles are balanced and the mixture test over the window stays below a quality of 10. The last
-limit is lower than the 30 that the diplotype uses: a few foreign reads at one promoter position
-look like a second allele, and nothing else covers that position. Otherwise the genotype is
+alleles are balanced and the mixture test over the window does not point to a second genome:
+from a mixture quality of 30 a heterozygous genotype is not stated, and from 10 only when its
+alleles are well balanced (Phred of the allele balance at most 5, a split that one genome
+shows in more than a quarter of the cases). These limits are lower than those of the
+diplotype: a few foreign reads at one promoter position look like a second allele, and nothing
+else covers that position. Otherwise the genotype is
 `uncertain` and `best` names the most likely one. On 17,760 thinned copies and the mixed samples
 the first condition alone gave wrong genotypes (4 of 53,280 and 6 of 2,664); all three together
 gave none (see [validation](validate.md)). The promoter genotypes do not enter the diplotype.

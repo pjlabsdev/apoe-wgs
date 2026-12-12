@@ -69,6 +69,8 @@ apoe-wgs-validate paper [OUT.pdf]          (build with --features paper)
 - `truth-promoter`: the genotypes at the three promoter variants from the same phased assembly
   VCF, one line per sample (`sample` and the number of alternative alleles at rs449647, rs769446
   and rs405509, `NA` where an allele is missing).
+  It also reads the three records of the phased 1000 Genomes panel
+  (`truth/kgp_panel_promoter.vcf.gz`), the truth for the trio members and the mixed trio children.
 - `promoter`: the promoter genotypes of apoe-wgs (field `promoter`) and of bcftools (its query
   lines at the three positions, `scripts/promoter_bcftools.sh`) against that truth. Per variant
   and in total: right, wrong and uncertain (bcftools: no call); every wrong genotype by name. `-` as BCF:

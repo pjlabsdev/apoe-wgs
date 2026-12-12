@@ -802,6 +802,18 @@ pub fn main(a: &[&str]) {
             let a = line(&read(&format!("{res}/promoter/mix_{m}.txt")), "apoe-wgs all\t");
             assert_eq!(a["wrong"], 0, "the text says no certain promoter genotype was wrong (mix {m})");
             put(&format!("pmix{m}_right"), a["right"].to_string());
+            put(&format!("pmixb{m}_wrong"), line(&read(&format!("{res}/promoter/mix_{m}.txt")), "bcftools all\t")["wrong"].to_string());
+            // mixed trio children against the 1000 Genomes panel: the limits were not set on them
+            let a = line(&read(&format!("{res}/promoter/trio_mix_{m}.txt")), "apoe-wgs all\t");
+            assert_eq!(a["wrong"], 0, "the text says no certain promoter genotype was wrong (mixed trio children {m})");
+            put(&format!("ptm{m}_right"), thousands(a["right"]));
+            put("ptm_n", thousands(a["n"]));
+        }
+        {
+            let a = line(&read(&format!("{res}/promoter/trios.txt")), "apoe-wgs all\t");
+            assert_eq!(a["wrong"], 0, "the text says no certain promoter genotype was wrong (trio members)");
+            put("ptp_right", thousands(a["right"]));
+            put("ptp_n", thousands(a["n"]));
         }
         let t = read(&format!("{res}/trios.txt"));
         let (mut complete, mut informative) = (0u64, 0u64);
