@@ -267,7 +267,17 @@ pub fn build(prefix: &str) -> Result<Value, String> {
         .map(|(i, x)| json!([x["id"], x["pos_grch38"], crate::db::SITES[i].change, if s(&x["genotype"]) == "uncertain" { format!("{} ?", s(&x["best"])) } else { s(&x["genotype"]) }, x["depth"], x["ref_count"], x["alt_count"], x["gq"]]))
         .collect();
     let prows = vec![json!(["T-T", "ε2", ph["tt"]]), json!(["T-C", "ε3", ph["tc"]]), json!(["C-C", "ε4", ph["cc"]]), json!(["C-T", "ε1", ph["ct"]])];
-    let rrows: Vec<Value> = rare.iter().map(|x| json!([x["name"], x["id"], x["change"], tx(&format!("rare-{}", s(&x["status"])), json!({})), x["best"], x["depth"], x["ref_count"], x["alt_count"], x["gq"]])).collect();
+    // the deletion in the table: "ref" and "del" instead of the VCF-like alleles GCTC and G, and its
+    // name without the second numbering (the column "change" shows p.Leu167del), so the table keeps its width
+    let gt_shown = |x: &Value| -> String {
+        let b = s(&x["best"]);
+        if s(&x["id"]) != crate::db::RARE[crate::db::RARE_DEL].id {
+            return b;
+        }
+        let (r, a) = crate::db::rare_alleles(crate::db::RARE_DEL);
+        b.split('/').map(|al| if al == r { "ref" } else if al == a { "del" } else { al }).collect::<Vec<_>>().join("/")
+    };
+    let rrows: Vec<Value> = rare.iter().map(|x| json!([s(&x["name"]).split(" (Leu167del)").next().unwrap_or(""), x["id"], x["change"], tx(&format!("rare-{}", s(&x["status"])), json!({})), gt_shown(x), x["depth"], x["ref_count"], x["alt_count"], x["gq"]])).collect();
     let mut results = json!([
         {"id": "sites", "kind": "table", "title": tx("table-sites", json!({})), "columns": col(&["col-site", "col-pos", "col-change", "col-gt", "col-depth", "col-ref", "col-alt", "col-gq"]), "rows": srows},
         {"id": "phase", "kind": "table", "title": tx("table-phase", json!({})), "columns": col(&["col-hap", "col-allele", "col-frags"]), "rows": prows},
