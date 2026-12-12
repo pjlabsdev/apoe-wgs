@@ -8,8 +8,8 @@ use serde_json::{Map, Value, json};
 
 pub const SCHEMA: &str = "genome.report.v1";
 pub const REPO: &str = "https://github.com/pjlabsdev/apoe-wgs";
-/// concept DOI on Zenodo (all versions); empty until the first release has one
-pub const DOI: &str = "";
+/// concept DOI on Zenodo (all versions)
+pub const DOI: &str = "10.5281/zenodo.25129891";
 
 /// validation of this version on assembly truth; a test compares the numbers with
 /// validation/results/<id>.txt (written by apoe-wgs-validate)
