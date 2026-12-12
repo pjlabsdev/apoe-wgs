@@ -21,7 +21,8 @@ pub fn min_gq() -> u32 {
 
 /// APOE_DEDUP=0 keeps fragments with the same outer ends (PCR and optical duplicates)
 pub fn dedup_on() -> bool {
-    std::env::var("APOE_DEDUP").as_deref() != Ok("0")
+    static V: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *V.get_or_init(|| std::env::var("APOE_DEDUP").as_deref() != Ok("0"))
 }
 
 /// share of fragments over both sites assumed to be wrong as a whole (phase evidence of one
@@ -30,7 +31,8 @@ const FRAG_ERR: f64 = 0.05;
 
 /// APOE_PRIOR=0: genotype quality from the likelihoods alone (flat prior), as in the first version
 pub fn prior_on() -> bool {
-    std::env::var("APOE_PRIOR").as_deref() != Ok("0")
+    static V: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *V.get_or_init(|| std::env::var("APOE_PRIOR").as_deref() != Ok("0"))
 }
 
 /// alternative allele frequencies for the genotype prior (Hardy-Weinberg): rs429358 C 0.15 and
@@ -51,7 +53,8 @@ const FREQ: [(&str, f64); 4] = [("e1", 0.0003), ("e2", 0.07), ("e3", 0.78), ("e4
 /// the smallest of the two genotype qualities and the phase quality). Default: one posterior over
 /// the ten diplotypes of e1 to e4 (joint()).
 pub fn joint_on() -> bool {
-    std::env::var("APOE_JOINT").as_deref() != Ok("0")
+    static V: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *V.get_or_init(|| std::env::var("APOE_JOINT").as_deref() != Ok("0"))
 }
 
 /// APOE_BALANCE=0: a heterozygous genotype is not checked for its allele balance, as before.
@@ -60,7 +63,8 @@ pub fn joint_on() -> bool {
 /// 222 genomes mixed with 10 % reads of another genome: 8 certain wrong diplotypes without the
 /// check (validation/results/mix).
 pub fn balance_on() -> bool {
-    joint_on() && std::env::var("APOE_BALANCE").as_deref() != Ok("0")
+    static V: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *V.get_or_init(|| joint_on() && std::env::var("APOE_BALANCE").as_deref() != Ok("0"))
 }
 
 /// Phred of the two-sided binomial probability of an allele split at least as unequal as `a` and
@@ -552,7 +556,8 @@ pub struct Result {
 /// APOE_E4COUNT=0: the number of e4 alleles is not stated on its own (the output of the version
 /// before).
 pub fn e4count_on() -> bool {
-    joint_on() && std::env::var("APOE_E4COUNT").as_deref() != Ok("0")
+    static V: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *V.get_or_init(|| joint_on() && std::env::var("APOE_E4COUNT").as_deref() != Ok("0"))
 }
 
 /// The number of e4 alleles (0, 1 or 2) as a statement of its own: the diplotype posterior summed

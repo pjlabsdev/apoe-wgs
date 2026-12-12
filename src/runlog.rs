@@ -188,6 +188,7 @@ pub const KNOBS: &[(&str, &str)] = &[
     ("APOE_PRIOR", "on (0: flat genotype prior instead of Hardy-Weinberg with the population allele frequencies)"),
     ("APOE_JOINT", "on (0: each site called on its own, diplotype quality = smallest of the site and phase qualities, as before)"),
     ("APOE_EXACT", "on (0: also reads that equal the window go through the full alignment, as before; same result)"),
+    ("APOE_FAST_ALIGN", "on (0: the plain matrix loop of the alignment, as before; same result)"),
     ("APOE_WINDOW_ONLY", "on (0: a BAM/CRAM is also scanned for unplaced reads, as before)"),
     ("APOE_BALANCE", "on (0: a heterozygous genotype is not checked for its allele balance, as before)"),
     ("APOE_E4COUNT", "on (0: the number of e4 alleles is not stated on its own, as before)"),

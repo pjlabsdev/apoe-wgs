@@ -79,7 +79,8 @@ pub const DEL_FLANK: usize = 10;
 
 /// APOE_DEL167=0: the deletion Leu167del is not read and not reported (the output of the version before)
 pub fn del_on() -> bool {
-    std::env::var("APOE_DEL167").as_deref() != Ok("0")
+    static V: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *V.get_or_init(|| std::env::var("APOE_DEL167").as_deref() != Ok("0"))
 }
 
 /// is entry k of RARE called and reported
@@ -97,7 +98,8 @@ pub const RARE_BEFORE_E7: usize = 5;
 
 /// APOE_E7=0: the two changes of e7 are not reported (the output of the version before)
 pub fn e7_on() -> bool {
-    std::env::var("APOE_E7").as_deref() != Ok("0")
+    static V: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *V.get_or_init(|| std::env::var("APOE_E7").as_deref() != Ok("0"))
 }
 
 /// how many of the single-base entries of RARE are called and reported
@@ -127,12 +129,14 @@ pub const PROMOTER: [Promoter; 3] = [
 /// before). They are read with the known variants of the window, so APOE_MIXTURE=0 also leaves
 /// them out.
 pub fn promoter_on() -> bool {
-    std::env::var("APOE_PROMOTER").as_deref() != Ok("0") && mixture_on()
+    static V: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *V.get_or_init(|| std::env::var("APOE_PROMOTER").as_deref() != Ok("0") && mixture_on())
 }
 
 /// APOE_RARE=0: only rs429358 and rs7412 are read and reported (the output of the version before)
 pub fn rare_on() -> bool {
-    std::env::var("APOE_RARE").as_deref() != Ok("0")
+    static V: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *V.get_or_init(|| std::env::var("APOE_RARE").as_deref() != Ok("0"))
 }
 
 /// Known single-base variants of the window, for the mixture test (call::mixture): the biallelic
@@ -210,13 +214,15 @@ pub const LINKED_T: [f64; 4] = [0.5, 492.0 / 494.0, 20.0 / 4942.0, 1.0 / 970.0];
 /// APOE_LINKED=0: the linked variant is not used (the output of the version before). It is read
 /// with the known variants, so APOE_MIXTURE=0 switches it off as well.
 pub fn linked_on() -> bool {
-    mixture_on() && std::env::var("APOE_LINKED").as_deref() != Ok("0")
+    static V: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *V.get_or_init(|| mixture_on() && std::env::var("APOE_LINKED").as_deref() != Ok("0"))
 }
 
 /// APOE_MIXTURE=0: the known variants of the window are not read and the mixture test is off (the
 /// output of the version before)
 pub fn mixture_on() -> bool {
-    std::env::var("APOE_MIXTURE").as_deref() != Ok("0")
+    static V: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *V.get_or_init(|| std::env::var("APOE_MIXTURE").as_deref() != Ok("0"))
 }
 
 /// APOE allele of a haplotype from its bases at rs429358 and rs7412
@@ -241,7 +247,8 @@ pub struct Db {
 
 /// APOE_GENOME_FILTER=0 keeps the window 31-mers that also occur elsewhere in GRCh38
 pub fn genome_filter_on() -> bool {
-    std::env::var("APOE_GENOME_FILTER").as_deref() != Ok("0")
+    static V: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *V.get_or_init(|| std::env::var("APOE_GENOME_FILTER").as_deref() != Ok("0"))
 }
 
 #[inline]

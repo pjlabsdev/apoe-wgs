@@ -149,6 +149,16 @@ First version.
   323 of 428 certain (diplotype 146 and 287). The simulated ε1/ε3 genome at 10x with the wrong
   diplotype call ε3/ε4 has a wrong count as well. New commands `apoe-wgs-validate e4` and
   `e4-reps`, results in `validation/results/e4`.
+- Faster alignment with the same result (`APOE_FAST_ALIGN=0`: the plain loop as before). A read
+  with one mismatch to the window is aligned without the matrices when the full alignment must
+  give exactly that (no path with a gap and no other diagonal can reach its score); the
+  matrices of the other reads are filled by anti-diagonals with 16-bit values, which the
+  compiler turns into vector code; the switches are read once per run. A 30x region BAM
+  (1,971 reads): 129 ms before, 39 ms now (bcftools 1.19 on the same file about 300 ms); the
+  same reads as CRAM 213 ms before, 97 ms now. All outputs but the run times are identical on
+  2,253 genomes (222 HPRC at 30x and their 666 thinned copies, 1,277 trio genomes, 58 unseen
+  and 28 carrier genomes), and a test aligns 6,000 random reads with substitutions, N,
+  insertions, deletions and foreign ends on every path.
 - The three promoter variants -491 A/T (rs449647, chr19:44,905,307 A>T), -427 T/C (rs769446,
   chr19:44,905,371 T>C) and -219 T/G (rs405509, chr19:44,905,579 T>G) are reported with their
   genotype (`APOE_PROMOTER=0`: as before, byte-identical TSV, JSON and details; also off with

@@ -70,7 +70,8 @@ fn revcomp(s: &[u8]) -> Vec<u8> {
 /// 347 000 unplaced reads each) not one unplaced read had an anchor 31-mer and the result was
 /// byte-identical; on a 70-GB BAM with 30 million unplaced reads the scan took 27 of 27.6 s.
 pub fn window_only() -> bool {
-    std::env::var("APOE_WINDOW_ONLY").as_deref() != Ok("0")
+    static V: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *V.get_or_init(|| std::env::var("APOE_WINDOW_ONLY").as_deref() != Ok("0"))
 }
 
 /// how often an I/O error on the input is retried (env APOE_IO_RETRIES, default 6)
