@@ -1,0 +1,17 @@
+# apoe-wgs-validate promoter-reps hprc_promoter.tsv replicates.apoe.tsv.gz
+15x all	n 13320	right 10320	wrong 0	uncertain 3000
+15x rs449647	n 4440	right 2879	wrong 0	uncertain 1561
+15x rs769446	n 4440	right 3669	wrong 0	uncertain 771
+15x rs405509	n 4440	right 3772	wrong 0	uncertain 668
+10x all	n 13320	right 6061	wrong 0	uncertain 7259
+10x rs449647	n 4440	right 1500	wrong 0	uncertain 2940
+10x rs769446	n 4440	right 1800	wrong 0	uncertain 2640
+10x rs405509	n 4440	right 2761	wrong 0	uncertain 1679
+5x all	n 13320	right 2347	wrong 0	uncertain 10973
+5x rs449647	n 4440	right 579	wrong 0	uncertain 3861
+5x rs769446	n 4440	right 331	wrong 0	uncertain 4109
+5x rs405509	n 4440	right 1437	wrong 0	uncertain 3003
+3x all	n 13320	right 1254	wrong 0	uncertain 12066
+3x rs449647	n 4440	right 261	wrong 0	uncertain 4179
+3x rs769446	n 4440	right 169	wrong 0	uncertain 4271
+3x rs405509	n 4440	right 824	wrong 0	uncertain 3616

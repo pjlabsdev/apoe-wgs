@@ -194,6 +194,7 @@ pub const KNOBS: &[(&str, &str)] = &[
     ("APOE_LINKED", "on (0: the variant linked to rs7412 is not used, as before)"),
     ("APOE_MIXTURE", "on (0: the known variants of the window are not read and a mixed sample is not looked for, as before)"),
     ("APOE_DEL167", "on (0: the deletion Leu167del is not read and not reported, as before)"),
+    ("APOE_PROMOTER", "on (0: the three promoter variants are not reported, as before; also off with APOE_MIXTURE=0)"),
     ("APOE_RARE", "on (0: the rare APOE variants are not read and not reported, as before)"),
     ("APOE_E7", "on (0: the two changes of e7, Glu244Lys and Glu245Lys, are not reported, as before)"),
     ("APOE_BUILTIN_REF", "on (0: a CRAM needs the reference FASTA again)"),

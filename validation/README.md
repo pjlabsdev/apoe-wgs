@@ -191,6 +191,8 @@ variant sites.
 | `scripts/simulate_set.sh APOE_WGS SAMPLE IN.cram OUT GRCh38.fa` | simulated e2/e4 and e1/e3 genome of one e3/e3 genome, both tools |
 | `scripts/mix_set.sh APOE_WGS SAMPLE OTHER INDIR OUT GRCh38.fa` | SAMPLE with 2, 5, 10 and 20 % read pairs of OTHER, both tools |
 | `scripts/simulate_rare_set.sh APOE_WGS SAMPLE IN.cram OUT GRCh38.fa` | simulated carrier of each rare variant from one e3/e3 genome |
+| `scripts/promoter_bcftools.sh SAMPLES INDIR SUFFIX OUT GRCh38.fa` | bcftools at the three promoter variants on every sample |
+| `apoe-wgs-validate promoter truth/hprc_promoter.tsv samples/hprc.txt results/calls/30x.apoe.jsonl.gz results/calls/promoter/30x.bcftools.tsv.gz results/promoter/30x.txt` | promoter genotypes: right, wrong and uncertain for both tools |
 | `apoe-wgs-validate rare truth/hprc_rare.tsv samples/hprc.txt results/calls/30x.apoe.jsonl.gz results/rare_30x.txt` | rare variants: carriers found, uncertain, missed; non-carriers wrongly found |
 | `apoe-wgs-validate eval truth/hprc.tsv samples/check.txt results/calls/30x.apoe.jsonl.gz results/calls/30x.bcftools.tsv.gz results/check.txt results/check_points.tsv` | right, wrong and uncertain for both tools, each site, each wrong call |
 
@@ -207,6 +209,7 @@ variant sites.
 | `results/replicates_callers.txt` | FreeBayes (17 760) and GATK HaplotypeCaller (1 776) on the thinned copies |
 | `results/replicates.txt` | 20 thinned copies per genome at 15x, 10x, 5x and 3x |
 | `results/e4/*.txt` | the number of ε4 alleles on every set and on the thinned copies (`replicates.txt`) |
+| `results/promoter/*.txt` | the genotypes of the three promoter variants on the 222 HPRC genomes (30x and thinned, with bcftools), the mixed samples and the thinned copies (`replicates.txt`) |
 | `results/calibration.txt` | the same copies: stated quality against observed wrong diplotypes |
 | `results/experiments/prior_by_region.txt` | the same copies with haplotype frequencies per 1000 Genomes region (measured, not built in: one more certain wrong call at 5x) |
 | `results/experiments/linked_both_directions.txt` | the same copies with the variant linked to rs7412 counted in both directions (measured, not built in: one more certain wrong call at 3x; the program uses it as an objection only) |

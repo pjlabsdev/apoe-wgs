@@ -211,6 +211,36 @@ rs7412.
 
 Measured on real carriers and on simulated ones: see [validation](../../validation/README.md).
 
+## Promoter variants
+
+Three common variants in front of the gene are reported with their genotype (`promoter` in the
+JSON, three columns named by the rs numbers in the TSV; `APOE_PROMOTER=0`: not reported, as
+before):
+
+| Name | rsID | GRCh38 | Other allele in the 1000 Genomes panel |
+|---|---|---|---|
+| -491 A/T | rs449647 | chr19:44905307 A>T | 20.5 % |
+| -427 T/C | rs769446 | chr19:44905371 T>C | 6.4 % |
+| -219 T/G | rs405509 | chr19:44905579 T>G | 53.5 % |
+
+The names give the distance from the start of transcription. Studies describe that these
+variants influence how strongly APOE is transcribed; whether they change the risk of Alzheimer
+disease independently of ε4 is debated, so apoe-wgs states the genotype and nothing else.
+
+The three positions are among the known variants of the window that the mixture test counts, so
+no other read is used and `APOE_MIXTURE=0` leaves them out as well. Each genotype is called on
+its own: one base per fragment as at the two main sites, likelihoods of the three genotypes, and
+the genotype frequencies that follow from the allele frequency above as prior. The genotype is
+stated when three conditions hold: its quality reaches 30 (`APOE_MIN_GQ`); the reads alone,
+without the frequencies, give the same genotype with a quality of at least 40 (`reads_quality`),
+so that a common genotype is never stated because it is common; and, if heterozygous, the two
+alleles are balanced and the mixture test over the window stays below a quality of 10. The last
+limit is lower than the 30 that the diplotype uses: a few foreign reads at one promoter position
+look like a second allele, and nothing else covers that position. Otherwise the genotype is
+`uncertain` and `best` names the most likely one. On 17,760 thinned copies and the mixed samples
+the first condition alone gave wrong genotypes (4 of 53,280 and 6 of 2,664); all three together
+gave none (see [validation](validate.md)). The promoter genotypes do not enter the diplotype.
+
 ## What the result does not cover
 
 - Only rs429358, rs7412 and the rare variants above. Other rare APOE variants, deletions

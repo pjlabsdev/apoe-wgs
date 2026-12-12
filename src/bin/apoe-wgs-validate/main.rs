@@ -649,6 +649,9 @@ fn main() {
         Some("truth-rare") if a.len() == 3 => truth_rare(&a[1], &a[2]),
         Some("rare") if a.len() == 5 => rare(&a[1..]),
         Some("trios") if a.len() == 5 => trios(&a[1..]),
+        Some("truth-promoter") if a.len() == 3 => truth_promoter(&a[1], &a[2]),
+        Some("promoter") if a.len() == 6 => promoter(&a[1..]),
+        Some("promoter-reps") if a.len() == 4 => promoter_reps(&a[1..]),
         Some("paper") => paper::main(&a[1..].iter().map(|s| s.as_str()).collect::<Vec<_>>()),
         _ => die("usage: apoe-wgs-validate outside GENOME.fa OUT.txt.gz | eval TRUTH.tsv SAMPLES.txt APOE BCF OUT.txt [POINTS.tsv] | collect SAMPLES.txt APOE_DIR BCF_DIR OUT_PREFIX | pack SAMPLES.txt DIR OUT.tsv.gz | callers TRUTH.tsv SAMPLES.txt OUT.txt APOE NAME=CALLS... | reps-callers TRUTH.tsv OUT.txt NAME=REPS.tsv.gz... | truth-vcf PHASED.vcf.gz OUT.tsv | truth-pileup DIR OUT.tsv | reps TRUTH.tsv APOE_REPS.tsv.gz BCF_REPS.tsv.gz OUT.txt | e4 TRUTH.tsv SAMPLES.txt APOE BCF OUT.txt | e4-reps TRUTH.tsv APOE_REPS.tsv.gz BCF_REPS.tsv.gz OUT.txt | calibration TRUTH.tsv APOE_REPS.tsv.gz OUT.txt | truth-rare PHASED.vcf.gz OUT.tsv | rare TRUTH.tsv SAMPLES.txt APOE OUT.txt | trios TRIOS.tsv APOE BCF OUT.txt | paper"),
     }
@@ -794,6 +797,171 @@ fn truth_rare(vcf: &str, out: &str) {
     eprintln!("{} of {} samples, {} carriers", rows.len(), names.len(), rows.iter().filter(|r| !r.ends_with("\tnone\n")).count());
 }
 
+/// `truth-promoter PHASED.vcf.gz OUT.tsv`: per sample the genotype at the three promoter variants
+/// of db::PROMOTER as the number of alternative alleles ("sample<TAB>0<TAB>1<TAB>2"), from the
+/// same assembly VCF as `truth-vcf`; "NA" where an allele is missing or another allele is there.
+fn truth_promoter(vcf: &str, out: &str) {
+    let t = read_text(vcf);
+    let mut names: Vec<String> = vec![];
+    let mut g: Vec<[Option<u8>; 3]> = vec![];
+    let mut seen = [false; 3];
+    for l in t.lines() {
+        if l.starts_with("##") {
+            continue;
+        }
+        let f: Vec<&str> = l.split('\t').collect();
+        if l.starts_with('#') {
+            names = f[9..].iter().map(|x| x.to_string()).collect();
+            g = vec![[None; 3]; names.len()];
+            continue;
+        }
+        let Some((k, r)) = apoewgs::db::PROMOTER.iter().enumerate().find(|(_, r)| f[1] == r.pos.to_string()) else { continue };
+        if f[7].split(';').any(|x| x.starts_with("LV=")) && !f[7].split(';').any(|x| x == "LV=0") {
+            continue;
+        }
+        if f[3] != (r.refb as char).to_string() {
+            continue;
+        }
+        seen[k] = true;
+        let alts: Vec<&str> = f[4].split(',').collect();
+        for (i, x) in f[9..].iter().enumerate() {
+            let al: Vec<&str> = x.split(':').next().unwrap().split(['|', '/']).collect();
+            let mut n = Some(0u8);
+            if al.len() != 2 {
+                n = None;
+            }
+            for a in al {
+                n = match (n, a) {
+                    (Some(c), "0") => Some(c),
+                    (Some(c), d) if d != "." && alts[d.parse::<usize>().unwrap() - 1] == (r.alt as char).to_string() => Some(c + 1),
+                    _ => None,
+                };
+            }
+            g[i][k] = n;
+        }
+    }
+    if seen != [true; 3] {
+        die("truth-promoter: a promoter position has no record");
+    }
+    let mut rows: Vec<String> = names.iter().enumerate().map(|(i, s)| format!("{s}\t{}\n", g[i].iter().map(|x| x.map(|n| n.to_string()).unwrap_or_else(|| "NA".into())).collect::<Vec<_>>().join("\t"))).collect();
+    rows.sort();
+    std::fs::write(out, rows.concat()).unwrap_or_else(|e| die(&format!("{out}: {e}")));
+    eprintln!("{} samples", rows.len());
+}
+
+fn promoter_truth(p: &str) -> std::collections::HashMap<String, [Option<u8>; 3]> {
+    read_text(p).lines().map(|l| { let f: Vec<&str> = l.split('\t').collect(); (f[0].to_string(), [f[1].parse().ok(), f[2].parse().ok(), f[3].parse().ok()]) }).collect()
+}
+
+/// number of alternative alleles in a genotype text of apoe-wgs ("A/T") for promoter variant k
+fn promoter_n(k: usize, gt: &str) -> Option<u8> {
+    let r = &apoewgs::db::PROMOTER[k];
+    let (x, y) = gt.split_once('/')?;
+    let c = |b: &str| if b == (r.alt as char).to_string() { Some(1u8) } else if b == (r.refb as char).to_string() { Some(0) } else { None };
+    Some(c(x)? + c(y)?)
+}
+
+/// `promoter TRUTH.tsv SAMPLES.txt APOE BCF OUT.txt`: the promoter genotypes of apoe-wgs and of
+/// bcftools (query lines of the three positions) against the truth of `truth-promoter`. Per
+/// variant and in total: right, wrong and uncertain (bcftools: no call). Samples without a truth
+/// at a variant are left out there. BCF "-": apoe-wgs only.
+fn promoter(a: &[String]) {
+    let tr = promoter_truth(&a[0]);
+    let samples: Vec<String> = read_text(&a[1]).lines().map(|l| l.trim().to_string()).filter(|l| !l.is_empty() && !l.starts_with('#')).collect();
+    let with_bcf = a[3] != "-";
+    let (aj, bj) = (apoe_calls(&a[2]), if with_bcf { bcf_calls(&a[3]) } else { Default::default() });
+    // [tool][variant][right, wrong, uncertain]
+    let mut c = [[[0u64; 3]; 3]; 2];
+    let mut wrong = vec![];
+    for s in &samples {
+        let Some(t) = tr.get(s) else { die(&format!("{s}: no truth")) };
+        let Some(j) = aj.get(s) else { die(&format!("{s}: no apoe-wgs result")) };
+        if !j["promoter"].is_array() {
+            die(&format!("{s}: result without promoter (written with APOE_PROMOTER=0 or by an older version)"));
+        }
+        for (k, r) in apoewgs::db::PROMOTER.iter().enumerate() {
+            let Some(tn) = t[k] else { continue };
+            let x = &j["promoter"][k];
+            match promoter_n(k, x["genotype"].as_str().unwrap_or("")) {
+                None => c[0][k][2] += 1,
+                Some(n) if n == tn => c[0][k][0] += 1,
+                Some(n) => {
+                    c[0][k][1] += 1;
+                    wrong.push(format!("apoe-wgs\t{s}\t{}\ttruth {tn}\tcalled {n}\tquality {}\t{} ref\t{} alt", r.id, x["gq"], x["ref_count"], x["alt_count"]));
+                }
+            }
+            let b = bj.get(s).and_then(|x| x.lines().find_map(|l| { let f: Vec<&str> = l.split('\t').collect(); (f[0] == r.pos.to_string() && !f[3].contains('.')).then(|| (f[3].split(['/', '|']).filter(|x| *x == "1").count() as u8, f[5].to_string())) }));
+            match b {
+                None => c[1][k][2] += 1,
+                Some((n, _)) if n == tn => c[1][k][0] += 1,
+                Some((n, ad)) => {
+                    c[1][k][1] += 1;
+                    wrong.push(format!("bcftools\t{s}\t{}\ttruth {tn}\tcalled {n}\tAD {ad}", r.id));
+                }
+            }
+        }
+    }
+    let mut o = format!("# apoe-wgs-validate promoter {}\n", a[..4].iter().map(|x| std::path::Path::new(x).file_name().map(|f| f.to_string_lossy().into_owned()).unwrap_or_default()).collect::<Vec<_>>().join(" "));
+    for (t, tool) in ["apoe-wgs", "bcftools"].iter().enumerate().take(if with_bcf { 2 } else { 1 }) {
+        let all: Vec<u64> = (0..3).map(|i| (0..3).map(|k| c[t][k][i]).sum()).collect();
+        o += &format!("{tool} all\tn {}\tright {}\twrong {}\tuncertain {}\n", all.iter().sum::<u64>(), all[0], all[1], all[2]);
+        for (k, r) in apoewgs::db::PROMOTER.iter().enumerate() {
+            o += &format!("{tool} {}\tn {}\tright {}\twrong {}\tuncertain {}\n", r.id, c[t][k].iter().sum::<u64>(), c[t][k][0], c[t][k][1], c[t][k][2]);
+        }
+    }
+    for w in &wrong {
+        o += &format!("wrong\t{w}\n");
+    }
+    std::fs::write(&a[4], &o).unwrap_or_else(|e| die(&format!("{}: {e}", a[4])));
+    print!("{o}");
+}
+
+/// `promoter-reps TRUTH.tsv REPLICATES.apoe.tsv.gz OUT.txt`: the promoter genotypes of apoe-wgs on
+/// the thinned copies (columns named by the rs numbers), per depth and in total over the three
+/// variants: right, wrong, uncertain.
+fn promoter_reps(a: &[String]) {
+    let tr = promoter_truth(&a[0]);
+    let t = read_text(&a[1]);
+    let mut lines = t.lines();
+    let head: Vec<&str> = lines.next().unwrap_or("").split('\t').collect();
+    let cols: Vec<usize> = apoewgs::db::PROMOTER.iter().map(|r| head.iter().position(|h| *h == r.id).unwrap_or_else(|| die(&format!("{}: no column {}", a[1], r.id)))).collect();
+    let mut c: std::collections::BTreeMap<u32, [[u64; 3]; 3]> = Default::default();
+    let mut wrong = vec![];
+    for l in lines {
+        let f: Vec<&str> = l.split('\t').collect();
+        if f.len() <= *cols.iter().max().unwrap() {
+            continue;
+        }
+        let Some(tg) = tr.get(f[0]) else { die(&format!("{}: no truth", f[0])) };
+        let e = c.entry(f[1].parse().unwrap()).or_default();
+        for k in 0..3 {
+            let Some(tn) = tg[k] else { continue };
+            match promoter_n(k, f[cols[k]]) {
+                None => e[k][2] += 1,
+                Some(n) if n == tn => e[k][0] += 1,
+                Some(n) => {
+                    e[k][1] += 1;
+                    wrong.push(format!("{}\tfraction {}\tseed {}\t{}\ttruth {tn}\tcalled {n}", f[0], f[1], f[2], apoewgs::db::PROMOTER[k].id));
+                }
+            }
+        }
+    }
+    let mut o = format!("# apoe-wgs-validate promoter-reps {}\n", a[..2].iter().map(|x| std::path::Path::new(x).file_name().map(|f| f.to_string_lossy().into_owned()).unwrap_or_default()).collect::<Vec<_>>().join(" "));
+    for (fr, v) in c.iter().rev() {
+        let d = match fr { 45 => "15x", 30 => "10x", 15 => "5x", 10 => "3x", _ => "?" };
+        let all: Vec<u64> = (0..3).map(|i| (0..3).map(|k| v[k][i]).sum()).collect();
+        o += &format!("{d} all\tn {}\tright {}\twrong {}\tuncertain {}\n", all.iter().sum::<u64>(), all[0], all[1], all[2]);
+        for (k, r) in apoewgs::db::PROMOTER.iter().enumerate() {
+            o += &format!("{d} {}\tn {}\tright {}\twrong {}\tuncertain {}\n", r.id, v[k].iter().sum::<u64>(), v[k][0], v[k][1], v[k][2]);
+        }
+    }
+    for w in &wrong {
+        o += &format!("wrong\t{w}\n");
+    }
+    std::fs::write(&a[2], &o).unwrap_or_else(|e| die(&format!("{}: {e}", a[2])));
+    print!("{o}");
+}
+
 /// `rare TRUTH.tsv SAMPLES.txt APOE OUT.txt`: the rare variants of apoe-wgs against the truth
 /// ("sample<TAB>rs numbers or none"). Per variant and in total: carriers found, uncertain or
 /// missed ("not_found"), and non-carriers not found, uncertain or wrongly found.
@@ -933,6 +1101,25 @@ fn trios(a: &[String]) {
             }
         }
         o += &format!("{}\tcarriers {}\tchildren_found {}\twith_carrier_parent {}\tparent_uncertain {}\tinconsistent {}\n", r.id, n[0], n[1], n[2], n[3], n[4]);
+    }
+    // promoter variants (results of a version that reports them): genotypes as at the two sites
+    if members.iter().all(|s| apoe(s)["promoter"].is_array()) {
+        for (k, r) in apoewgs::db::PROMOTER.iter().enumerate() {
+            let g = |s: &str| -> Option<Vec<String>> { split(apoe(s)["promoter"][k]["genotype"].as_str().unwrap_or("")) };
+            let mut n = [0u64; 4];
+            for t in &tr {
+                let (Some(c), Some(f), Some(m)) = (g(&t[0]), g(&t[1]), g(&t[2])) else { continue };
+                n[0] += 1;
+                // informative: not all six alleles are the same
+                if c.iter().chain(&f).chain(&m).any(|x| *x != c[0]) { n[3] += 1; }
+                if inherits(&c, &f, &m) { n[1] += 1 } else {
+                    n[2] += 1;
+                    bad.push(format!("inconsistent\tapoe-wgs\t{}\t{}\tchild {}\tfather {}\tmother {}\n", r.id, t[0], c.join("/"), f.join("/"), m.join("/")));
+                }
+            }
+            let certain = members.iter().filter(|s| g(s).is_some()).count();
+            o += &format!("{}\ttrios {}\tcomplete {}\tconsistent {}\tinconsistent {}\tinformative {}\tcertain_genomes {}\n", r.id, tr.len(), n[0], n[1], n[2], n[3], certain);
+        }
     }
     bad.sort();
     o += &bad.concat();

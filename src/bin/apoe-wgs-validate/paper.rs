@@ -23,7 +23,7 @@ const ABLAUF: &str = include_str!("../../../docs/ablauf.html");
 
 const TITLE: &str = "apoe-wgs: APOE genotype and diplotype from whole-genome sequencing, certain or marked as uncertain";
 
-const REFS: [(&str, &str); 16] = [
+const REFS: [(&str, &str); 18] = [
     ("farrer", "Farrer LA, Cupples LA, Haines JL, et al. Effects of age, sex, and ethnicity on the association between apolipoprotein E genotype and Alzheimer disease. A meta-analysis. JAMA. 1997;278(16):1349–1356."),
     ("mahley", "Mahley RW. Apolipoprotein E: from cardiovascular disease to neurodegenerative disorders. J Mol Med. 2016;94(7):739–746."),
     ("belloy", "Belloy ME, Andrews SJ, Le Guen Y, et al. APOE genotype and Alzheimer disease risk across age, sex, and population ancestry. JAMA Neurol. 2023;80(12):1284–1294."),
@@ -37,6 +37,8 @@ const REFS: [(&str, &str); 16] = [
     ("freebayes", "Garrison E, Marth G. Haplotype-based variant detection from short-read sequencing. arXiv. 2012;1207.3907."),
     ("maeda", "Maeda H, Nakamura H, Kobori S, et al. Identification of human apolipoprotein E variant gene: apolipoprotein E7 (Glu244,245 to Lys244,245). J Biochem. 1989;105(1):51–54."),
     ("marduel", "Marduel M, Ouguerram K, Serre V, et al. Description of a large family with autosomal dominant hypercholesterolemia associated with the APOE p.Leu167del mutation. Hum Mutat. 2013;34(1):83–87."),
+    ("bullido", "Bullido MJ, Artiga MJ, Recuero M, et al. A polymorphism in the regulatory region of APOE associated with risk for Alzheimer's dementia. Nat Genet. 1998;18(1):69–71."),
+    ("lambert", "Lambert JC, Pasquier F, Cottel D, et al. A new polymorphism in the APOE promoter associated with risk of developing Alzheimer's disease. Hum Mol Genet. 1998;7(3):533–540."),
     ("leqembi", "Eisai Inc. LEQEMBI (lecanemab-irmb) injection, prescribing information, section 5.1. U.S. Food and Drug Administration; 2025."),
     ("gotoh", "Gotoh O. An improved algorithm for matching biological sequences. J Mol Biol. 1982;162(3):705–708."),
     ("lpawgs", "Jungwirth P. lpa-wgs: KIV-2 copy number and Lp(a) variants of LPA from whole-genome sequencing. PJ Labs software report. 2026. doi:10.5281/zenodo.24794403."),
@@ -774,6 +776,43 @@ pub fn main(a: &[&str]) {
             put(&format!("rd{}_found", d.replace('x', "")), f("found").to_string());
             put(&format!("rd{}_carriers", d.replace('x', "")), f("carriers").to_string());
         }
+    }
+    {
+        // promoter variants (validation/results/promoter/*.txt): every statement of the text is asserted
+        let line = |t: &str, pre: &str| -> std::collections::HashMap<String, u64> { t.lines().find(|l| l.starts_with(pre)).unwrap_or_else(|| panic!("promoter: no line {pre}")).split('\t').skip(1).filter_map(|x| x.split_once(' ')).map(|(k, n)| (k.to_string(), n.parse().unwrap())).collect() };
+        for d in ["30x", "15x", "10x", "5x"] {
+            let t = read(&format!("{res}/promoter/{d}.txt"));
+            let (a, b) = (line(&t, "apoe-wgs all\t"), line(&t, "bcftools all\t"));
+            assert_eq!(a["wrong"], 0, "the text says no certain promoter genotype was wrong ({d})");
+            let k = d.replace('x', "");
+            put(&format!("pm{k}_right"), a["right"].to_string());
+            put(&format!("pm{k}_unc"), a["uncertain"].to_string());
+            put(&format!("pb{k}_wrong"), b["wrong"].to_string());
+            put("pm_n", a["n"].to_string());
+            if d == "30x" { assert!(b["wrong"] == 0 && b["right"] == b["n"], "the text says bcftools was right in all promoter genotypes at 30x"); }
+        }
+        let t = read(&format!("{res}/promoter/replicates.txt"));
+        for d in ["15x", "10x", "5x", "3x"] {
+            let a = line(&t, &format!("{d} all\t"));
+            assert_eq!(a["wrong"], 0, "the text says no certain promoter genotype was wrong (copies {d})");
+            put(&format!("pr{}_pct", d.replace('x', "")), format!("{:.0}", 100.0 * a["right"] as f64 / a["n"] as f64));
+            put("pr_n", thousands(a["n"]));
+        }
+        for m in ["02", "05", "10", "20"] {
+            let a = line(&read(&format!("{res}/promoter/mix_{m}.txt")), "apoe-wgs all\t");
+            assert_eq!(a["wrong"], 0, "the text says no certain promoter genotype was wrong (mix {m})");
+            put(&format!("pmix{m}_right"), a["right"].to_string());
+        }
+        let t = read(&format!("{res}/trios.txt"));
+        let (mut complete, mut informative) = (0u64, 0u64);
+        for x in apoewgs::db::PROMOTER {
+            let a = line(&t, &format!("{}\t", x.id));
+            assert!(a["inconsistent"] == 0 && a["complete"] == a["consistent"], "the text says the promoter genotypes of all complete trios follow inheritance");
+            complete += a["complete"];
+            informative += a["informative"];
+        }
+        put("ptr_complete", thousands(complete));
+        put("ptr_informative", informative.to_string());
     }
     assert!(missed == 1 && wrongly == 0 && missed_sim10 == 1, "the text names one missed simulated carrier at 10x and no wrong finding");
     {

@@ -51,7 +51,8 @@ last line.
   with the length of chromosome 19 in the header that decided it.
 - `genotypes`, subject the rsID: the genotype and why (quality and the quality needed, the
   fragments with each base). The same for each rare variant, with the decision `found`,
-  `not_found`, `uncertain` or `not_covered`.
+  `not_found`, `uncertain` or `not_covered`. The same for each promoter variant, with its
+  genotype or `uncertain` (absent with `APOE_PROMOTER=0`).
 - `e4_count`, subject `APOE`: `0`, `1`, `2` or `uncertain`, with the reason (`certain`,
   `low_quality`, `site_not_one_genome`, `no_reads`), the most likely number, its quality and the
   three probabilities (absent with `APOE_E4COUNT=0`).

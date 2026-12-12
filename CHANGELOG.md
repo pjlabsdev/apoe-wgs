@@ -147,6 +147,24 @@ First version.
   323 of 428 certain (diplotype 146 and 287). The simulated ε1/ε3 genome at 10x with the wrong
   diplotype call ε3/ε4 has a wrong count as well. New commands `apoe-wgs-validate e4` and
   `e4-reps`, results in `validation/results/e4`.
+- The three promoter variants -491 A/T (rs449647, chr19:44,905,307 A>T), -427 T/C (rs769446,
+  chr19:44,905,371 T>C) and -219 T/G (rs405509, chr19:44,905,579 T>G) are reported with their
+  genotype (`APOE_PROMOTER=0`: as before, byte-identical TSV, JSON and details; also off with
+  `APOE_MIXTURE=0`): field `promoter` in the JSON, three columns named by the rs numbers at the
+  end of the TSV, a table on the page and a log decision each. A genotype is stated when its
+  quality reaches 30, when the reads alone give the same genotype with quality 40 or more, and,
+  if heterozygous, when the alleles are balanced and the mixture test stays below quality 10;
+  otherwise it is `uncertain`. Against the HPRC assemblies (666 genotypes of 222 genomes;
+  right / wrong / uncertain): 30x 637 / 0 / 29, 15x 510 / 0 / 156, 10x 311 / 0 / 355, 5x
+  129 / 0 / 537; bcftools 666 / 0, 664 / 2, 653 / 13 and 624 / 41 (1 without a call).
+  17 760 thinned copies (13 320 genotypes per depth): 10 320, 6 061, 2 347 and 1 254 stated at
+  15x, 10x, 5x and 3x, none wrong. Mixed samples with 2 / 5 / 10 / 20 % foreign reads: 623 /
+  550 / 434 / 342 stated, none wrong. Trios: 1 143 complete genotype triples, all consistent
+  with inheritance (552 informative). A first rule with the limit of 30 alone stated more
+  (30x 664, 15x 642) but gave 4 wrong genotypes on the thinned copies and 6 in the mixed
+  samples, and was dropped. The diplotype and every other result are unchanged. New commands
+  `apoe-wgs-validate truth-promoter`, `promoter` and `promoter-reps`, results in
+  `validation/results/promoter`.
 - The deletion Leu167del (Leu149del, rs515726148, c.500_502del, chr19:44,908,791 GCTC>G; a cause
   of autosomal dominant hypercholesterolaemia) is read and reported with the rare variants
   (`APOE_DEL167=0`: as before, byte-identical TSV, JSON and details). It is the first variant
