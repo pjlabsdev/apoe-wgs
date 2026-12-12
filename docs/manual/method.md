@@ -26,7 +26,20 @@ decoy and HLA included) are removed (`APOE_GENOME_FILTER`, 1 198 window position
    local alignment with affine gaps (Gotoh; match 1, mismatch -4, gap open -6, gap extend -1).
    The two sites are scored 0 for every base, so a read with the alternative base aligns exactly
    as well as one with the reference base (no reference bias). An alignment needs score 30
-   (`APOE_MIN_SCORE`).
+   (`APOE_MIN_SCORE`). Most reads do not need the matrices: a read that equals the window
+   outside the two sites (`APOE_EXACT`), and a read whose best ungapped stretch on the diagonal
+   scores at least its length minus 6 (one mismatch) when no other diagonal can reach that
+   score. Every alignment with a gap scores at most the read length minus 7, so the full
+   alignment gives exactly this stretch. The matrices of the other reads are filled by
+   anti-diagonals (`APOE_FAST_ALIGN=0`: the plain loop; the result is the same).
+   The reads of a BAM or CRAM are collected and aligned on all threads at once
+   (`APOE_PAR_ALIGN=0`: one after the other); the fragments are sorted afterwards, so the result
+   does not depend on the number of threads. Of a BAM header only the binary list of contigs is
+   read, not its text (`APOE_FAST_HEADER=0`: the text is parsed as well).
+   Of the index of a BAM only the contig of the window is built, without the chunks that begin
+   behind the window: reads are sorted by position, so from the first chunk of a 16-kb bin
+   behind the window on no read reaches it. One thread then reads the few blocks of the window
+   (`APOE_FAST_INDEX=0`: the whole index, and blocks unpacked ahead on several threads).
 3. A site counts for a read when the alignment covers it with at least 1 aligned base on each
    side (`APOE_FLANK`; 5 in the first version); the base there and its quality are kept. Reads longer than 1 000 bases are
    not used (counted as `too_long`).

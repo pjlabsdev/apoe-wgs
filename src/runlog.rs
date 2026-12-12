@@ -136,8 +136,10 @@ impl Step {
     }
 }
 
-/// CRC-32 of a file; above 2 GiB only of the first and last 64 MiB (named in `scope`), so that a
-/// whole-genome BAM is not read twice
+/// CRC-32 of a file; above 2 GiB only of its first and last MiB (named in `scope`), so that a
+/// whole-genome BAM is not read twice. With the size this still tells files apart: the first MiB
+/// of a BAM holds its header and first reads, the last its final reads. 64 MiB each, as before,
+/// took longer than the whole run on the window (`APOE_CRC_MIB=64`: as before).
 pub fn checksum(p: &str) -> Option<(u64, String, &'static str)> {
     use std::io::{Read, Seek, SeekFrom};
     let mut f = std::fs::File::open(p).ok()?;
@@ -155,12 +157,13 @@ pub fn checksum(p: &str) -> Option<(u64, String, &'static str)> {
         }
         Some(())
     };
-    let part: u64 = 64 << 20;
+    let old = std::env::var("APOE_CRC_MIB").as_deref() == Ok("64");
+    let part: u64 = if old { 64 << 20 } else { 1 << 20 };
     let scope = if size > (2u64 << 30) {
         feed(&mut f, part)?;
         f.seek(SeekFrom::Start(size - part)).ok()?;
         feed(&mut f, part)?;
-        "first and last 64 MiB"
+        if old { "first and last 64 MiB" } else { "first and last MiB" }
     } else {
         feed(&mut f, size)?;
         "whole file"
@@ -188,6 +191,11 @@ pub const KNOBS: &[(&str, &str)] = &[
     ("APOE_PRIOR", "on (0: flat genotype prior instead of Hardy-Weinberg with the population allele frequencies)"),
     ("APOE_JOINT", "on (0: each site called on its own, diplotype quality = smallest of the site and phase qualities, as before)"),
     ("APOE_EXACT", "on (0: also reads that equal the window go through the full alignment, as before; same result)"),
+    ("APOE_FAST_ALIGN", "on (0: the plain matrix loop of the alignment, as before; same result)"),
+    ("APOE_PAR_ALIGN", "on (0: reads of a BAM or CRAM are aligned on one thread, as before; same result)"),
+    ("APOE_FAST_HEADER", "on (0: the text of a BAM header is parsed, as before; same result)"),
+    ("APOE_FAST_INDEX", "on (0: the whole index of a BAM is read and its blocks are unpacked ahead on several threads, as before; same result)"),
+    ("APOE_CRC_MIB", "1 (64: the checksum of an input above 2 GiB covers its first and last 64 MiB, as before)"),
     ("APOE_WINDOW_ONLY", "on (0: a BAM/CRAM is also scanned for unplaced reads, as before)"),
     ("APOE_BALANCE", "on (0: a heterozygous genotype is not checked for its allele balance, as before)"),
     ("APOE_E4COUNT", "on (0: the number of e4 alleles is not stated on its own, as before)"),

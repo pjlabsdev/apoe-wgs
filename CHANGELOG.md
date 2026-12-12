@@ -147,6 +147,29 @@ First version.
   323 of 428 certain (diplotype 146 and 287). The simulated ε1/ε3 genome at 10x with the wrong
   diplotype call ε3/ε4 has a wrong count as well. New commands `apoe-wgs-validate e4` and
   `e4-reps`, results in `validation/results/e4`.
+- Whole-genome BAM: only the part of the `.bai` index that the window needs is built (the whole
+  index has about a million bins), chunks that begin behind the window are no longer read, one
+  thread reads the few blocks instead of unpacking ahead (`APOE_FAST_INDEX=0`: as before), and
+  the checksum of an input above 2 GiB in the log covers its first and last MiB instead of 64 MiB
+  each (`APOE_CRC_MIB=64`: as before). A whole-genome 1000 Genomes BAM (HG00096, GRCh37, 9.8 MB
+  index), cloud, 4 threads: 115 ms before, 35 ms now; same reads, same result. New unit test:
+  the smaller index gives the same records as the whole one.
+- Reads of a BAM or CRAM are aligned on all threads at once (`APOE_PAR_ALIGN=0`: on one thread
+  as before), each read is placed once instead of twice, and the text of a BAM header is no
+  longer parsed (`APOE_FAST_HEADER=0`: as before; only the binary list of contigs is needed).
+  The same 30x region BAM as below, 4 threads: 35 ms before, 22 ms now. All outputs but the
+  run times are identical on 2,195 genomes, and the result is the same for 1 and 4 threads (new test
+  `tests/threads.rs`).
+- Faster alignment with the same result (`APOE_FAST_ALIGN=0`: the plain loop as before). A read
+  with one mismatch to the window is aligned without the matrices when the full alignment must
+  give exactly that (no path with a gap and no other diagonal can reach its score); the
+  matrices of the other reads are filled by anti-diagonals with 16-bit values, which the
+  compiler turns into vector code; the switches are read once per run. A 30x region BAM
+  (1,971 reads): 129 ms before, 39 ms now (bcftools 1.19 on the same file about 300 ms); the
+  same reads as CRAM 213 ms before, 97 ms now. All outputs but the run times are identical on
+  2,253 genomes (222 HPRC at 30x and their 666 thinned copies, 1,277 trio genomes, 58 unseen
+  and 28 carrier genomes), and a test aligns 6,000 random reads with substitutions, N,
+  insertions, deletions and foreign ends on every path.
 - The three promoter variants -491 A/T (rs449647, chr19:44,905,307 A>T), -427 T/C (rs769446,
   chr19:44,905,371 T>C) and -219 T/G (rs405509, chr19:44,905,579 T>G) are reported with their
   genotype (`APOE_PROMOTER=0`: as before, byte-identical TSV, JSON and details; also off with

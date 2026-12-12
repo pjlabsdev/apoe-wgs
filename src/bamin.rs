@@ -70,7 +70,8 @@ fn revcomp(s: &[u8]) -> Vec<u8> {
 /// 347 000 unplaced reads each) not one unplaced read had an anchor 31-mer and the result was
 /// byte-identical; on a 70-GB BAM with 30 million unplaced reads the scan took 27 of 27.6 s.
 pub fn window_only() -> bool {
-    std::env::var("APOE_WINDOW_ONLY").as_deref() != Ok("0")
+    static V: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *V.get_or_init(|| std::env::var("APOE_WINDOW_ONLY").as_deref() != Ok("0"))
 }
 
 /// how often an I/O error on the input is retried (env APOE_IO_RETRIES, default 6)
@@ -171,6 +172,7 @@ pub fn stream(path: &str, reference: Option<&str>, threads: usize, col: &mut Col
     if !cands.iter().any(|c| std::path::Path::new(c).is_file()) {
         crate::errors::fail("AW-E013", &format!("{path}: no index ({})", cands.join(", ")));
     }
+    col.parallel(threads);
     let mut p = Pairer { open: AHashMap::new(), col, records: 0, pairs: 0, open_bytes: 0, peak_open: 0, peak_bytes: 0 };
     let tries = io_retries();
     let mut attempt = 0;
@@ -213,7 +215,181 @@ pub fn stream(path: &str, reference: Option<&str>, threads: usize, col: &mut Col
             p.col.add_single(&nm, &s, &q);
         }
     }
+    p.col.flush();
     (p.records, p.pairs, single)
+}
+
+/// the records of the window of a BAM (and its unplaced reads, unless only the window is read)
+fn bam_records<R>(mut rd: noodles::bam::io::Reader<R>, path: &str, skip: u64, mut seen: u64, p: &mut Pairer) -> std::io::Result<()>
+where
+    R: noodles::bgzf::io::BufRead + noodles::bgzf::io::Seek,
+{
+    use noodles::bam;
+    // The header text (thousands of @SQ lines in a WGS BAM) is skipped: the names and lengths
+    // of the contigs are read from the binary list behind it, which is what the index and
+    // the records refer to (APOE_FAST_HEADER=0: the text is parsed as before).
+    let header = if fast_header_on() {
+        let mut hr = rd.header_reader();
+        if hr.read_magic_number()? != *b"BAM\x01" {
+            return Err(std::io::Error::new(std::io::ErrorKind::InvalidData, "invalid BAM header"));
+        }
+        hr.raw_sam_header_reader()?.discard_to_end()?;
+        let refs = hr.read_reference_sequences()?;
+        noodles::sam::Header::builder().set_reference_sequences(refs).build()
+    } else {
+        rd.read_header()?
+    };
+    let refs: Vec<(String, usize)> = header.reference_sequences().iter().map(|(n, m)| (n.to_string(), m.length().get())).collect();
+    let regs = regions(&refs);
+    let small = if window_only() && fast_index_on() { bai_of_regions(path, &refs, &regs) } else { None };
+    let index = match small { Some(i) => Ok(i), None => bam::fs::read_associated_index(path) }
+        .or_else(|_| {
+            let alt = path.strip_suffix(".bam").map(|b| format!("{b}.bai")).unwrap_or_default();
+            noodles::bam::bai::fs::read(&alt).map(noodles::bam::Index::Bai)
+        })
+        .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, format!("index .bam.bai/.bai/.csi needed: {e}")))?;
+    for reg in regs {
+        let region = reg.parse().unwrap();
+        for r in rd.query(&header, &index, &region)?.records() {
+            let r = r?;
+            seen += 1;
+            if seen <= skip {
+                continue;
+            }
+            if test_fault(seen) {
+                return Err(err("injected test fault (APOE_TEST_IO_FAULT)"));
+            }
+            let nm = r.name().map(|n| n.to_vec()).unwrap_or_default();
+            let seq: Vec<u8> = r.sequence().iter().collect();
+            p.add(&nm, r.flags(), seq, r.quality_scores().as_ref());
+        }
+    }
+    if window_only() {
+        return Ok(());
+    }
+    for r in rd.query_unmapped(&index)? {
+        let r = r?;
+        seen += 1;
+        if seen <= skip {
+            continue;
+        }
+        if test_fault(seen) {
+            return Err(err("injected test fault (APOE_TEST_IO_FAULT)"));
+        }
+        let nm = r.name().map(|n| n.to_vec()).unwrap_or_default();
+        let seq: Vec<u8> = r.sequence().iter().collect();
+        p.add(&nm, r.flags(), seq, r.quality_scores().as_ref());
+    }
+    Ok(())
+}
+
+fn fast_index_on() -> bool {
+    static V: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *V.get_or_init(|| std::env::var("APOE_FAST_INDEX").as_deref() != Ok("0"))
+}
+
+/// The .bai index with only what the regions need. The index of a whole-genome BAM holds about
+/// a million bins, and building all of them takes longer than everything else in a run; and
+/// the library reads every chunk of the larger bins over a region, also those far behind it.
+/// The file is walked once: the other contigs are written as empty, the contigs of the regions
+/// keep their bins without the chunks that begin behind the region, and the library reads this
+/// smaller index. The records that reach the regions are the same. None (no .bai, or the file
+/// is not as expected): the caller reads the whole index as before. Only for the window (the
+/// unplaced reads need the whole index).
+fn bai_of_regions(path: &str, refs: &[(String, usize)], regs: &[String]) -> Option<noodles::bam::Index> {
+    let stem = path.strip_suffix(".bam").or_else(|| path.strip_suffix(".BAM")).unwrap_or(path);
+    let file = [format!("{path}.bai"), format!("{stem}.bai")].into_iter().find(|c| std::path::Path::new(c).is_file())?;
+    let b = std::fs::read(file).ok()?;
+    // contig -> last base of the regions on it (1-based)
+    let mut keep: Vec<(usize, usize)> = vec![];
+    for r in regs {
+        let (name, span) = r.rsplit_once(':')?;
+        let end: usize = span.rsplit_once('-')?.1.parse().ok()?;
+        let id = refs.iter().position(|(n, _)| n == name)?;
+        match keep.iter_mut().find(|k| k.0 == id) {
+            Some(k) => k.1 = k.1.max(end),
+            None => keep.push((id, end)),
+        }
+    }
+    let u32_at = |o: usize| -> Option<usize> { Some(u32::from_le_bytes(b.get(o..o + 4)?.try_into().ok()?) as usize) };
+    let u64_at = |o: usize| -> Option<u64> { Some(u64::from_le_bytes(b.get(o..o + 8)?.try_into().ok()?)) };
+    if b.get(..4)? != b"BAI\x01" {
+        return None;
+    }
+    let n_ref = u32_at(4)?;
+    if n_ref != refs.len() {
+        return None;
+    }
+    // bins of 16 kb are numbered from LEAF on; META is the bin with the counts, not a real bin
+    const LEAF: usize = 4681;
+    const META: usize = 37450;
+    let mut out = Vec::with_capacity(8 + 8 * n_ref);
+    out.extend_from_slice(&b[..8]);
+    let mut o = 8;
+    for id in 0..n_ref {
+        let end = keep.iter().find(|k| k.0 == id).map(|k| k.1);
+        let n_bin = u32_at(o)?;
+        o += 4;
+        // (bin, offset of its chunks, number of chunks)
+        let mut bins: Vec<(usize, usize, usize)> = vec![];
+        for _ in 0..n_bin {
+            let (bin, n_chunk) = (u32_at(o)?, u32_at(o + 4)?);
+            if end.is_some() {
+                bins.push((bin, o + 8, n_chunk));
+            }
+            o = o.checked_add(8 + 16 * n_chunk)?;
+        }
+        let lin = o;
+        let n_intv = u32_at(o)?;
+        o = o.checked_add(4 + 8 * n_intv)?;
+        if o > b.len() {
+            return None;
+        }
+        let Some(end) = end else {
+            out.extend_from_slice(&[0u8; 8]);
+            continue;
+        };
+        // Records are sorted by position. A 16-kb bin behind the region holds only records
+        // that start behind it, so from the first chunk of such a bin on no record reaches the
+        // region: chunks that begin there or later are left out (the library would read each
+        // of them and drop every record).
+        let last = LEAF + ((end - 1) >> 14);
+        let mut stop = u64::MAX;
+        for &(bin, at, n) in &bins {
+            if bin > last && bin < META {
+                for c in 0..n {
+                    stop = stop.min(u64_at(at + 16 * c)?);
+                }
+            }
+        }
+        let mut kept: Vec<u8> = vec![];
+        let mut n_kept = 0u32;
+        for &(bin, at, n) in &bins {
+            let mut chunks: Vec<u8> = vec![];
+            let mut m = 0u32;
+            for c in 0..n {
+                if bin == META || u64_at(at + 16 * c)? < stop {
+                    chunks.extend_from_slice(&b[at + 16 * c..at + 16 * c + 16]);
+                    m += 1;
+                }
+            }
+            if m > 0 {
+                kept.extend_from_slice(&(bin as u32).to_le_bytes());
+                kept.extend_from_slice(&m.to_le_bytes());
+                kept.extend_from_slice(&chunks);
+                n_kept += 1;
+            }
+        }
+        out.extend_from_slice(&n_kept.to_le_bytes());
+        out.extend_from_slice(&kept);
+        out.extend_from_slice(&b[lin..o]);
+    }
+    noodles::bam::bai::io::Reader::new(&out[..]).read_index().ok().map(noodles::bam::Index::Bai)
+}
+
+fn fast_header_on() -> bool {
+    static V: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *V.get_or_init(|| std::env::var("APOE_FAST_HEADER").as_deref() != Ok("0"))
 }
 
 fn err<E: std::fmt::Display>(e: E) -> std::io::Error {
@@ -279,54 +455,111 @@ fn pass(path: &str, reference: Option<&str>, threads: usize, skip: u64, p: &mut 
         }
     } else {
         use noodles::{bam, bgzf};
+        let f = std::fs::File::open(path)?;
+        if window_only() && fast_index_on() {
+            // only the window is read: one thread and a small buffer, so that nothing is read
+            // or unpacked ahead in a file of many GB
+            let rd = bam::io::Reader::from(bgzf::io::Reader::new(std::io::BufReader::with_capacity(256 << 10, f)));
+            return bam_records(rd, path, skip, seen, p);
+        }
         // multithreaded BGZF decompression over a large read buffer: the unmapped tail of a WGS
         // BAM is several GB, and USB disks like large sequential reads
         let workers = std::num::NonZero::new(threads.clamp(1, 8)).unwrap();
-        let f = std::fs::File::open(path)?;
-        let mut rd = bam::io::Reader::from(bgzf::io::MultithreadedReader::with_worker_count(
+        let rd = bam::io::Reader::from(bgzf::io::MultithreadedReader::with_worker_count(
             workers,
             std::io::BufReader::with_capacity(8 << 20, f),
         ));
-        let header = rd.read_header()?;
-        let index = bam::fs::read_associated_index(path)
-            .or_else(|_| {
-                let alt = path.strip_suffix(".bam").map(|b| format!("{b}.bai")).unwrap_or_default();
-                noodles::bam::bai::fs::read(&alt).map(noodles::bam::Index::Bai)
-            })
-            .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, format!("index .bam.bai/.bai/.csi needed: {e}")))?;
-        let refs: Vec<(String, usize)> = header.reference_sequences().iter().map(|(n, m)| (n.to_string(), m.length().get())).collect();
-        for reg in regions(&refs) {
-            let region = reg.parse().unwrap();
-            for r in rd.query(&header, &index, &region)?.records() {
-                let r = r?;
-                seen += 1;
-                if seen <= skip {
-                    continue;
-                }
-                if test_fault(seen) {
-                    return Err(err("injected test fault (APOE_TEST_IO_FAULT)"));
-                }
-                let nm = r.name().map(|n| n.to_vec()).unwrap_or_default();
-                let seq: Vec<u8> = r.sequence().iter().collect();
-                p.add(&nm, r.flags(), seq, r.quality_scores().as_ref());
-            }
-        }
-        if window_only() {
-            return Ok(());
-        }
-        for r in rd.query_unmapped(&index)? {
-            let r = r?;
-            seen += 1;
-            if seen <= skip {
-                continue;
-            }
-            if test_fault(seen) {
-                return Err(err("injected test fault (APOE_TEST_IO_FAULT)"));
-            }
-            let nm = r.name().map(|n| n.to_vec()).unwrap_or_default();
-            let seq: Vec<u8> = r.sequence().iter().collect();
-            p.add(&nm, r.flags(), seq, r.quality_scores().as_ref());
-        }
+        return bam_records(rd, path, skip, seen, p);
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The smaller index gives the same records as the whole one, for windows of several sizes
+    /// and places: reads that span 16-kb bins and reads that lie in the larger bins included.
+    #[test]
+    fn smaller_index_gives_the_same_records() {
+        use noodles::sam::alignment::io::Write as _;
+        use noodles::{bam, sam};
+        let dir = std::env::temp_dir().join(format!("apoe-wgs-bai-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("t.bam");
+        // reads of 100 bases every 37 bases over 1.2 Mb of chr19, each 13th spliced over
+        // 20 kb, each 101st over 300 kb (those lie in the larger bins); some on the contigs
+        // before and after
+        let mut text = String::from("@HD\tVN:1.6\tSO:coordinate\n@SQ\tSN:chr1\tLN:1000000\n@SQ\tSN:chr19\tLN:58617616\n@SQ\tSN:chr20\tLN:1000000\n");
+        let (seq, qual) = ("ACGT".repeat(25), "I".repeat(100));
+        let mut n = 0u32;
+        let mut line = |text: &mut String, chrom: &str, pos: u32| {
+            n += 1;
+            let cigar = if n % 101 == 0 { "50M300000N50M" } else if n % 13 == 0 { "50M20000N50M" } else { "100M" };
+            text.push_str(&format!("r{n}\t0\t{chrom}\t{pos}\t60\t{cigar}\t*\t0\t0\t{seq}\t{qual}\n"));
+        };
+        for i in 0..2000 {
+            line(&mut text, "chr1", 1000 + 97 * i);
+        }
+        for i in 0..32000 {
+            line(&mut text, "chr19", 44_300_000 + 37 * i);
+        }
+        for i in 0..2000 {
+            line(&mut text, "chr20", 1000 + 97 * i);
+        }
+        let mut sr = sam::io::Reader::new(text.as_bytes());
+        let header = sr.read_header().unwrap();
+        let mut w = bam::io::Writer::new(std::fs::File::create(&path).unwrap());
+        w.write_header(&header).unwrap();
+        for r in sr.records() {
+            w.write_alignment_record(&header, &r.unwrap()).unwrap();
+        }
+        w.try_finish().unwrap();
+        drop(w);
+        let bam::Index::Bai(whole) = bam::fs::index(&path).unwrap() else { panic!("a .bai is expected") };
+        let p = path.to_str().unwrap();
+        bam::bai::fs::write(format!("{p}.bai"), &whole).unwrap();
+        let whole = bam::Index::Bai(whole);
+        let refs: Vec<(String, usize)> = header.reference_sequences().iter().map(|(n, m)| (n.to_string(), m.length().get())).collect();
+        let names = |index: &bam::Index, reg: &str| -> Vec<Vec<u8>> {
+            let mut rd = bam::io::Reader::new(std::fs::File::open(&path).unwrap());
+            let header = rd.read_header().unwrap();
+            let region = reg.parse().unwrap();
+            rd.query(&header, index, &region).unwrap().records().map(|r| r.unwrap().name().unwrap().to_vec()).collect()
+        };
+        let chunks = |index: &bam::Index| -> usize {
+            use noodles::csi::BinningIndex;
+            let bam::Index::Bai(i) = index else { unreachable!() };
+            let _ = i.min_shift();
+            i.reference_sequences().iter().map(|r| r.bins().values().map(|b| b.chunks().len()).sum::<usize>()).sum()
+        };
+        let n_whole = chunks(&whole);
+        for reg in [
+            "chr19:44904001-44911000",
+            "chr19:44300000-44300100",
+            "chr19:44400000-44416384",
+            "chr19:44416385-44416385",
+            "chr19:44650000-44950000",
+            "chr19:45400000-45484000",
+            "chr19:45600000-45700000",
+            "chr1:1-50000",
+            "chr20:100000-190000",
+        ] {
+            let small = bai_of_regions(p, &refs, &[reg.to_string()]).expect("a smaller index");
+            let (a, b) = (names(&whole, reg), names(&small, reg));
+            assert_eq!(a, b, "{reg}");
+            assert!(!a.is_empty() || reg.starts_with("chr19:456"), "{reg}: no records");
+            assert!(chunks(&small) < n_whole, "{reg}: nothing left out");
+        }
+        // two windows on one contig: the later one decides what is left out
+        let two = ["chr19:44400000-44410000".to_string(), "chr19:45000000-45010000".to_string()];
+        let small = bai_of_regions(p, &refs, &two).unwrap();
+        for reg in &two {
+            assert_eq!(names(&whole, reg), names(&small, reg), "{reg}");
+        }
+        // a file that is not a .bai: the caller reads the index as before
+        std::fs::write(format!("{p}.bai"), b"CSI\x01....").unwrap();
+        assert!(bai_of_regions(p, &refs, &two).is_none());
+        std::fs::remove_dir_all(&dir).ok();
+    }
 }
