@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `CONTRIBUTING.md` and issue forms for bug reports, feature requests and validation requests; the README says which validation data are wanted most.
+- README: a "Quickstart" box and a section "Why this is different" at the top, so that a first visitor sees in a few lines how to start and what the tool does better; every number there also stands in the tables further down (test `tests/readme_top.rs`).
 First version.
 
 - APOE from whole-genome short reads (FASTQ pair, one FASTQ, BAM or CRAM on GRCh38 or GRCh37):
