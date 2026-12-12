@@ -35,8 +35,8 @@ pub const VALIDATION: [Val; 6] = [
 /// simulated carriers (validation/results/sim_rare/30x.txt); (carriers, found), then the sites of
 /// non-carriers in both together and how many of them were reported as found. A test compares.
 pub const RARE_REAL: (u64, u64) = (6, 6);
-pub const RARE_SIM: (u64, u64) = (1000, 1000);
-pub const RARE_NON_CARRIER: (u64, u64) = (6428, 0);
+pub const RARE_SIM: (u64, u64) = (1144, 1144);
+pub const RARE_NON_CARRIER: (u64, u64) = (8466, 0);
 
 /// lowest depth at the sites (fragments with a usable base) the validation covers: the 10x set of
 /// validation/results/depth10.txt
@@ -104,6 +104,8 @@ const MSG: &[(&str, &str, &str)] = &[
     ("val-depth10", "Auf 10x ausgedünnt: { $right } richtig, { $wrong } falsch, { $uncertain } unsicher; bcftools { $bcf_right } richtig, { $bcf_wrong } falsch", "Thinned to 10x: { $right } right, { $wrong } wrong, { $uncertain } uncertain; bcftools { $bcf_right } right, { $bcf_wrong } wrong"),
     ("limit-two-sites", "apoe-wgs liest nur rs429358 und rs7412. Seltene weitere Varianten in APOE (z. B. Christchurch R136S, APOE3-Jacksonville) werden nicht bestimmt.", "apoe-wgs reads only rs429358 and rs7412. Rare further variants in APOE (e.g. Christchurch R136S, APOE3-Jacksonville) are not determined."),
     ("limit-seven-sites", "apoe-wgs liest rs429358, rs7412 und { $n } seltene Varianten ({ $list }). Andere seltene Varianten in APOE, Deletionen und Kopienzahländerungen werden nicht bestimmt.", "apoe-wgs reads rs429358, rs7412 and { $n } rare variants ({ $list }). Other rare variants in APOE, deletions and copy number changes are not determined."),
+    ("limit-sites-del", "apoe-wgs liest rs429358, rs7412 und { $n } seltene Varianten ({ $list }). Andere seltene Varianten in APOE, andere Deletionen und Kopienzahländerungen werden nicht bestimmt.", "apoe-wgs reads rs429358, rs7412 and { $n } rare variants ({ $list }). Other rare variants in APOE, other deletions and copy number changes are not determined."),
+    ("mean-del", "Leu149del (Leu167del) ist eine Deletion von drei Basen, durch die eine Aminosäure fehlt. Sie ist in Studien als Ursache einer autosomal-dominanten Hypercholesterinämie beschrieben. Ein Fund aus diesem Forschungswerkzeug ist kein Befund; er gehört in einem Labor bestätigt.", "Leu149del (Leu167del) is a deletion of three bases that removes one amino acid. Studies describe it as a cause of autosomal dominant hypercholesterolaemia. A finding from this research tool is not a diagnosis; it should be confirmed by a laboratory."),
     ("mean-e7", "Glu244Lys und Glu245Lys liegen zusammen auf einem Chromosom und bilden das Allel ε7, das vor allem in Ostasien vorkommt und in Studien mit erhöhten Blutfetten beschrieben ist. Dass beide auf demselben Chromosom liegen, bestimmt apoe-wgs nicht.", "Glu244Lys and Glu245Lys lie together on one chromosome and form the allele ε7, which is found mostly in East Asia and is described with raised blood lipids in studies. apoe-wgs does not determine that both lie on the same chromosome."),
     ("table-rare", "Seltene Varianten in APOE", "Rare variants in APOE"),
     ("col-variant", "Variante", "Variant"),
@@ -300,7 +302,8 @@ pub fn build(prefix: &str) -> Result<Value, String> {
     if !rare.is_empty() {
         validation.push(json!({"id": "rare", "text": tx("val-rare", json!({"real": RARE_REAL.0, "real_found": RARE_REAL.1, "sim": RARE_SIM.0, "sim_found": RARE_SIM.1, "nc": RARE_NON_CARRIER.0, "nc_wrong": RARE_NON_CARRIER.1})), "source": "validation/results/rare_30x.txt, validation/results/sim_rare/30x.txt"}));
     }
-    let mut limits: Vec<Value> = [if rare.is_empty() { "limit-two-sites" } else { "limit-seven-sites" }, "limit-gc", "limit-short"].iter().map(|k| json!({"text": if *k == "limit-seven-sites" { tx(k, json!({"n": rare.len(), "list": rare.iter().map(|x| s(&x["name"])).collect::<Vec<_>>().join(", ")})) } else { tx(k, json!({})) }, "sample": false})).collect();
+    let has_del = rare.iter().any(|x| s(&x["id"]) == crate::db::RARE[crate::db::RARE_DEL].id);
+    let mut limits: Vec<Value> = [if rare.is_empty() { "limit-two-sites" } else if has_del { "limit-sites-del" } else { "limit-seven-sites" }, "limit-gc", "limit-short"].iter().map(|k| json!({"text": if *k == "limit-seven-sites" || *k == "limit-sites-del" { tx(k, json!({"n": rare.len(), "list": rare.iter().map(|x| s(&x["name"])).collect::<Vec<_>>().join(", ")})) } else { tx(k, json!({})) }, "sample": false})).collect();
     if mind < MIN_DEPTH {
         limits.push(json!({"text": tx("limit-low-depth", json!({})), "sample": true}));
     }
@@ -321,6 +324,9 @@ pub fn build(prefix: &str) -> Result<Value, String> {
         meaning.push(tx("mean-rare", json!({})));
         if rare_found.iter().any(|x| s(&x["name"]).contains("ε7")) {
             meaning.push(tx("mean-e7", json!({})));
+        }
+        if rare_found.iter().any(|x| s(&x["id"]) == crate::db::RARE[crate::db::RARE_DEL].id) {
+            meaning.push(tx("mean-del", json!({})));
         }
     }
     if best == "e3/e3" {

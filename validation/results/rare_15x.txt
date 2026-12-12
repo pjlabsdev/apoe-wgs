@@ -1,5 +1,5 @@
 # apoe-wgs-validate rare hprc_rare.tsv hprc.txt 15x.apoe.jsonl.gz
-all	carriers 6	found 6	uncertain 0	missed 0	non_carriers 1548	not_found 1536	nc_uncertain 12	wrongly_found 0
+all	carriers 6	found 6	uncertain 0	missed 0	non_carriers 1770	not_found 1755	nc_uncertain 15	wrongly_found 0
 rs769452	carriers 1	found 1	uncertain 0	missed 0	non_carriers 221	not_found 213	nc_uncertain 8	wrongly_found 0
 rs121918393	carriers 0	found 0	uncertain 0	missed 0	non_carriers 222	not_found 221	nc_uncertain 1	wrongly_found 0
 rs769455	carriers 3	found 3	uncertain 0	missed 0	non_carriers 219	not_found 218	nc_uncertain 1	wrongly_found 0
@@ -7,3 +7,4 @@ rs199768005	carriers 0	found 0	uncertain 0	missed 0	non_carriers 222	not_found 2
 rs267606661	carriers 0	found 0	uncertain 0	missed 0	non_carriers 222	not_found 222	nc_uncertain 0	wrongly_found 0
 rs140808909	carriers 1	found 1	uncertain 0	missed 0	non_carriers 221	not_found 221	nc_uncertain 0	wrongly_found 0
 rs190853081	carriers 1	found 1	uncertain 0	missed 0	non_carriers 221	not_found 221	nc_uncertain 0	wrongly_found 0
+rs515726148	carriers 0	found 0	uncertain 0	missed 0	non_carriers 222	not_found 219	nc_uncertain 3	wrongly_found 0

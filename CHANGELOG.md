@@ -147,6 +147,18 @@ First version.
   323 of 428 certain (diplotype 146 and 287). The simulated ε1/ε3 genome at 10x with the wrong
   diplotype call ε3/ε4 has a wrong count as well. New commands `apoe-wgs-validate e4` and
   `e4-reps`, results in `validation/results/e4`.
+- The deletion Leu167del (Leu149del, rs515726148, c.500_502del, chr19:44,908,791 GCTC>G; a cause
+  of autosomal dominant hypercholesterolaemia) is read and reported with the rare variants
+  (`APOE_DEL167=0`: as before, byte-identical TSV, JSON and details). It is the first variant
+  here that is not a single base: a read counts for the reference when it covers the repeat
+  CTCCTCC without a gap and for the deletion when exactly three bases of it are missing in one
+  piece, with 10 aligned bases beyond the repeat on each side. No public genome used here
+  carries it, so it is measured on simulated carriers (three bases taken out of half of the
+  fragments of 140 e3/e3 genomes): found 140 / 137 / 134 / 100 of 140 at 30x / 15x / 10x / 5x,
+  the others uncertain, none missed. It was not found in any other genome: 0 of 1 587 panel
+  genomes at 30x (all reported as not found), 0 of 17 760 thinned copies, 0 in the mixed samples
+  and trios. The page adds a sentence on the deletion when it is found. Every other result is
+  unchanged (thinned copies: all columns but `rare_variants` identical).
 - The allele ε7 (`APOE_E7=0`: as before, byte-identical TSV, JSON and details): its two changes
   Glu244Lys (rs140808909, chr19:44,909,080 G>A) and Glu245Lys (rs190853081, chr19:44,909,083
   G>A) are read and reported like the other rare variants, each on its own; the diplotype of an

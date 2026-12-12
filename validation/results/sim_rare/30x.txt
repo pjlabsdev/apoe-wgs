@@ -1,9 +1,10 @@
 # apoe-wgs-validate rare sim_rare.tsv sim_rare.txt 30x.apoe.jsonl.gz
-all	carriers 1000	found 1000	uncertain 0	missed 0	non_carriers 4880	not_found 4880	nc_uncertain 0	wrongly_found 0
-rs769452	carriers 140	found 140	uncertain 0	missed 0	non_carriers 700	not_found 700	nc_uncertain 0	wrongly_found 0
-rs121918393	carriers 140	found 140	uncertain 0	missed 0	non_carriers 700	not_found 700	nc_uncertain 0	wrongly_found 0
-rs769455	carriers 150	found 150	uncertain 0	missed 0	non_carriers 690	not_found 690	nc_uncertain 0	wrongly_found 0
-rs199768005	carriers 140	found 140	uncertain 0	missed 0	non_carriers 700	not_found 700	nc_uncertain 0	wrongly_found 0
-rs267606661	carriers 140	found 140	uncertain 0	missed 0	non_carriers 700	not_found 700	nc_uncertain 0	wrongly_found 0
-rs140808909	carriers 145	found 145	uncertain 0	missed 0	non_carriers 695	not_found 695	nc_uncertain 0	wrongly_found 0
-rs190853081	carriers 145	found 145	uncertain 0	missed 0	non_carriers 695	not_found 695	nc_uncertain 0	wrongly_found 0
+all	carriers 1144	found 1144	uncertain 0	missed 0	non_carriers 6696	not_found 6696	nc_uncertain 0	wrongly_found 0
+rs769452	carriers 140	found 140	uncertain 0	missed 0	non_carriers 840	not_found 840	nc_uncertain 0	wrongly_found 0
+rs121918393	carriers 140	found 140	uncertain 0	missed 0	non_carriers 840	not_found 840	nc_uncertain 0	wrongly_found 0
+rs769455	carriers 152	found 152	uncertain 0	missed 0	non_carriers 828	not_found 828	nc_uncertain 0	wrongly_found 0
+rs199768005	carriers 140	found 140	uncertain 0	missed 0	non_carriers 840	not_found 840	nc_uncertain 0	wrongly_found 0
+rs267606661	carriers 140	found 140	uncertain 0	missed 0	non_carriers 840	not_found 840	nc_uncertain 0	wrongly_found 0
+rs140808909	carriers 146	found 146	uncertain 0	missed 0	non_carriers 834	not_found 834	nc_uncertain 0	wrongly_found 0
+rs190853081	carriers 146	found 146	uncertain 0	missed 0	non_carriers 834	not_found 834	nc_uncertain 0	wrongly_found 0
+rs515726148	carriers 140	found 140	uncertain 0	missed 0	non_carriers 840	not_found 840	nc_uncertain 0	wrongly_found 0

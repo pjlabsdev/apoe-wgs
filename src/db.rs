@@ -48,7 +48,7 @@ pub struct Rare {
     pub change: &'static str,
 }
 
-pub const RARE: [Rare; 7] = [
+pub const RARE: [Rare; 8] = [
     Rare { id: "rs769452", name: "Leu28Pro", pos: 44_907_853, refb: b'T', alt: b'C', change: "p.Leu46Pro (c.137T>C)" },
     Rare { id: "rs121918393", name: "Arg136Ser (Christchurch)", pos: 44_908_756, refb: b'C', alt: b'A', change: "p.Arg154Ser (c.460C>A)" },
     Rare { id: "rs769455", name: "Arg145Cys", pos: 44_908_783, refb: b'C', alt: b'T', change: "p.Arg163Cys (c.487C>T)" },
@@ -59,7 +59,38 @@ pub const RARE: [Rare; 7] = [
     // its own. They stay the last entries: APOE_E7=0 reads the first RARE_BEFORE_E7 only.
     Rare { id: "rs140808909", name: "Glu244Lys (ε7)", pos: 44_909_080, refb: b'G', alt: b'A', change: "p.Glu262Lys (c.784G>A)" },
     Rare { id: "rs190853081", name: "Glu245Lys (ε7)", pos: 44_909_083, refb: b'G', alt: b'A', change: "p.Glu263Lys (c.787G>A)" },
+    // Leu167del (legacy name Leu149del; c.500_502del, chr19:44908791 GCTC>G in a VCF): one of the two
+    // TCC units of CTCCTCC (44 908 792-798) is missing. It is no single base: `pos` is the base
+    // before the repeat, and refb/alt are the codes of the observation of a read (DEL_REF: the
+    // whole repeat without a gap, DEL_ALT: exactly three bases of it missing), see align.rs.
+    Rare { id: "rs515726148", name: "Leu149del (Leu167del)", pos: 44_908_791, refb: DEL_REF, alt: DEL_ALT, change: "p.Leu167del (c.500_502del)" },
 ];
+
+/// index of the deletion in RARE, its repeat (first and last base, GRCh38) and its length
+pub const RARE_DEL: usize = 7;
+pub const DEL_SPAN: (usize, usize) = (44_908_792, 44_908_798);
+pub const DEL_LEN: usize = 3;
+pub const DEL_REF: u8 = b'R';
+pub const DEL_ALT: u8 = b'D';
+/// aligned bases needed on each side of the repeat. A gap of three bases costs 9, so with 10
+/// matching bases and more beyond the repeat the alignment opens the gap instead of ending the
+/// read there; a read that ends closer says nothing about the deletion.
+pub const DEL_FLANK: usize = 10;
+
+/// APOE_DEL167=0: the deletion Leu167del is not read and not reported (the output of the version before)
+pub fn del_on() -> bool {
+    std::env::var("APOE_DEL167").as_deref() != Ok("0")
+}
+
+/// is entry k of RARE called and reported
+pub fn rare_used(k: usize) -> bool {
+    if k == RARE_DEL { del_on() } else { k < rare_n() }
+}
+
+/// reference and variant allele of entry k as text (a VCF-like pair for the deletion)
+pub fn rare_alleles(k: usize) -> (String, String) {
+    if k == RARE_DEL { ("GCTC".to_string(), "G".to_string()) } else { ((RARE[k].refb as char).to_string(), (RARE[k].alt as char).to_string()) }
+}
 
 /// the rare variants before e7 was added
 pub const RARE_BEFORE_E7: usize = 5;
@@ -69,9 +100,9 @@ pub fn e7_on() -> bool {
     std::env::var("APOE_E7").as_deref() != Ok("0")
 }
 
-/// how many entries of RARE are called and reported
+/// how many of the single-base entries of RARE are called and reported
 pub fn rare_n() -> usize {
-    if e7_on() { RARE.len() } else { RARE_BEFORE_E7 }
+    if e7_on() { RARE_DEL } else { RARE_BEFORE_E7 }
 }
 
 /// APOE_RARE=0: only rs429358 and rs7412 are read and reported (the output of the version before)
@@ -302,6 +333,22 @@ mod tests {
             assert_eq!(aa(&cd), from, "reference codon at {p}");
             cd[c % 3] = alt;
             assert_eq!(aa(&cd), to, "changed codon at {p}");
+        }
+    }
+
+    /// the deletion: the window shows CTCCTCC at DEL_SPAN (codons 166 and 167 are CTC CTC, then
+    /// CGC), and three bases less leave one leucine
+    #[test]
+    fn deletion_repeat() {
+        let w = window();
+        assert_eq!(&w[DEL_SPAN.0 - OFFSET..=DEL_SPAN.1 - OFFSET], b"CTCCTCC");
+        assert_eq!(&w[RARE[RARE_DEL].pos - OFFSET..RARE[RARE_DEL].pos - OFFSET + 4], rare_alleles(RARE_DEL).0.as_bytes());
+        // c.500 is the 500th coding base: exon 2 has 43, exon 3 has 193 coding bases
+        assert_eq!(EXON4.0 + (500 - 43 - 193 - 1), DEL_SPAN.0 + 4);
+        for first in DEL_SPAN.0..=DEL_SPAN.1 + 1 - DEL_LEN {
+            let mut x = w[DEL_SPAN.0 - 1 - OFFSET..=DEL_SPAN.1 + 1 - OFFSET].to_vec();
+            x.drain(first - (DEL_SPAN.0 - 1)..first - (DEL_SPAN.0 - 1) + DEL_LEN);
+            assert_eq!(x, b"GCTCCG");
         }
     }
 

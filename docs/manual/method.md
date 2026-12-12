@@ -157,7 +157,8 @@ cannot be told apart, and then the two sites are the same as well.
 
 Rare missense variants that change what an ε allele does are read from the same fragments
 (`APOE_RARE=0` switches this off; the output is then as before). The last two rows together
-are the allele ε7 (`APOE_E7=0`: these two are not reported, as before):
+of single bases are the allele ε7 (`APOE_E7=0`: these two are not reported, as before), and the
+last row is a deletion of three bases (`APOE_DEL167=0`: not read and not reported, as before):
 
 | Name | rsID | GRCh38 | Change (NM_000041.4) |
 |---|---|---|---|
@@ -168,6 +169,7 @@ are the allele ε7 (`APOE_E7=0`: these two are not reported, as before):
 | Arg251Gly | rs267606661 | chr19:44909101 C>G | c.805C>G, p.Arg269Gly |
 | Glu244Lys (ε7) | rs140808909 | chr19:44909080 G>A | c.784G>A, p.Glu262Lys |
 | Glu245Lys (ε7) | rs190853081 | chr19:44909083 G>A | c.787G>A, p.Glu263Lys |
+| Leu149del (Leu167del) | rs515726148 | chr19:44908791 GCTC>G | c.500_502del, p.Leu167del |
 
 The names count from the mature protein (18 residues less than HGVS). A unit test translates the
 coding sequence from the built-in window and checks every codon change of this table.
@@ -190,8 +192,24 @@ Glu245Lys on the same chromosome; it is found mostly in East Asia (about 0.3 % o
 chromosomes) and was described with raised blood lipids. Its two changes lie three bases apart
 and are called one by one like every other variant; a carrier shows both, and the diplotype of
 an ε3/ε7 genome is reported as ε3/ε3 with both changes found. The ε diplotype itself is
-called as without them. Measured on real carriers and on simulated ones: see
-[validation](../../validation/README.md).
+called as without them.
+
+Leu149del (HGVS p.Leu167del) is the one variant here that is not a single base: one of the two
+TCC units of `CTCCTCC` (chr19:44908792-44908798) is missing, which removes one of two leucines.
+It was described as a cause of autosomal dominant hypercholesterolaemia and is carried by about
+1 in 12 000 people. A read counts for the reference when it is aligned without a gap from the
+base before to the base after the repeat, and for the deletion when exactly three bases of the
+repeat are missing in one piece, with nothing inserted and no mismatch between the two bases
+(where the alignment puts the gap in the repeat does not matter). In both cases 10 aligned
+bases are needed beyond the repeat on each side: a gap of three bases costs 9, so a read with
+the deletion that reaches that far is aligned with the gap, and a read that ends closer says
+nothing. The quality of such an observation is the lowest base quality of the repeat bases, or
+of the two bases next to the gap. From there the deletion is called like the other variants
+(`best` reads `GCTC/GCTC`, `GCTC/G` or `G/G`). The two main sites lie 108 bases before and 24
+bases after the repeat; reads with the deletion are aligned with the gap and still count at
+rs7412.
+
+Measured on real carriers and on simulated ones: see [validation](../../validation/README.md).
 
 ## What the result does not cover
 

@@ -401,7 +401,7 @@ fn rare_call(k: usize, kept: &[&Frag], bq: u8, mix: Option<&Mixture>) -> RareCal
     let z: f64 = post.iter().sum();
     let bi = (0..3).max_by(|&a, &b| post[a].total_cmp(&post[b]).then(b.cmp(&a))).unwrap();
     let gq = phred((z - post[bi]) / z);
-    let (rb, ab) = (s.refb as char, s.alt as char);
+    let (rb, ab) = crate::db::rare_alleles(k);
     let gts = [format!("{rb}/{rb}"), format!("{rb}/{ab}"), format!("{ab}/{ab}")];
     let depth = r + a + o;
     let status = if depth == 0 {
@@ -421,7 +421,7 @@ fn rare_call(k: usize, kept: &[&Frag], bq: u8, mix: Option<&Mixture>) -> RareCal
     } else {
         "uncertain"
     };
-    RareCall { id: s.id, name: s.name, change: s.change, pos_grch38: s.pos, ref_base: rb.to_string(), alt_base: ab.to_string(), status, best: gts[bi].clone(), gq, pl, depth, ref_count: r, alt_count: a, other_count: o }
+    RareCall { id: s.id, name: s.name, change: s.change, pos_grch38: s.pos, ref_base: rb, alt_base: ab, status, best: gts[bi].clone(), gq, pl, depth, ref_count: r, alt_count: a, other_count: o }
 }
 
 pub struct Result {
@@ -696,7 +696,7 @@ pub fn call(frags: &[crate::reads::Frag]) -> Result {
     }
     spans.sort_unstable();
     let mixture: Option<Mixture> = if crate::db::mixture_on() && joint_on() { Some(mixture_of(&panel_counts(&kept, bq))) } else { None };
-    let rare: Vec<RareCall> = if crate::db::rare_on() { (0..crate::db::rare_n()).map(|k| rare_call(k, &kept, bq, mixture.as_ref())).collect() } else { vec![] };
+    let rare: Vec<RareCall> = if crate::db::rare_on() { (0..crate::db::RARE.len()).filter(|&k| crate::db::rare_used(k)).map(|k| rare_call(k, &kept, bq, mixture.as_ref())).collect() } else { vec![] };
     let sites: Vec<SiteCall> = (0..2).map(|k| site_call(k, &obs[k], conflicts[k], low[k])).collect();
     let (n1, n2) = (alt_n(&sites[0]), alt_n(&sites[1]));
     let mut q = sites[0].gq.min(sites[1].gq);
@@ -941,6 +941,22 @@ mod tests {
         assert_eq!(st(12, 10), ("found", "C/A".to_string()));
         assert_eq!(st(3, 4), ("found", "C/A".to_string()));
         assert_eq!(st(0, 12), ("found", "A/A".to_string()));
+    }
+
+    #[test]
+    fn deletion_is_called_like_a_rare_base() {
+        use crate::db::{DEL_ALT, DEL_REF, RARE_DEL};
+        let st = |refs: usize, alts: usize| {
+            let fr: Vec<Frag> = (0..refs).map(|i| rfrag(&format!("r{i}"), i as u32, RARE_DEL, DEL_REF)).chain((0..alts).map(|i| rfrag(&format!("a{i}"), 200 + i as u32, RARE_DEL, DEL_ALT))).collect();
+            let kept: Vec<&Frag> = fr.iter().collect();
+            let c = rare_call(RARE_DEL, &kept, 13, None);
+            assert_eq!((c.ref_count, c.alt_count, c.ref_base.as_str(), c.alt_base.as_str()), (refs as u32, alts as u32, "GCTC", "G"));
+            (c.status, c.best)
+        };
+        assert_eq!(st(0, 0).0, "not_covered");
+        assert_eq!(st(10, 0), ("not_found", "GCTC/GCTC".to_string()));
+        assert_eq!(st(12, 1).0, "uncertain");
+        assert_eq!(st(12, 10), ("found", "GCTC/G".to_string()));
     }
 
     fn frag(name: &str, start: u32, b1: Option<u8>, b2: Option<u8>) -> Frag {

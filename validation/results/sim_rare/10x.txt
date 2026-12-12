@@ -1,10 +1,11 @@
 # apoe-wgs-validate rare sim_rare.tsv sim_rare.txt 10x.apoe.jsonl.gz
-all	carriers 1000	found 964	uncertain 35	missed 1	non_carriers 4880	not_found 4343	nc_uncertain 537	wrongly_found 0
-rs769452	carriers 140	found 130	uncertain 10	missed 0	non_carriers 700	not_found 520	nc_uncertain 180	wrongly_found 0
-rs121918393	carriers 140	found 138	uncertain 2	missed 0	non_carriers 700	not_found 640	nc_uncertain 60	wrongly_found 0
-rs769455	carriers 150	found 142	uncertain 8	missed 0	non_carriers 690	not_found 655	nc_uncertain 35	wrongly_found 0
-rs199768005	carriers 140	found 137	uncertain 3	missed 0	non_carriers 700	not_found 636	nc_uncertain 64	wrongly_found 0
-rs267606661	carriers 140	found 137	uncertain 2	missed 1	non_carriers 700	not_found 640	nc_uncertain 60	wrongly_found 0
-rs140808909	carriers 145	found 140	uncertain 5	missed 0	non_carriers 695	not_found 626	nc_uncertain 69	wrongly_found 0
-rs190853081	carriers 145	found 140	uncertain 5	missed 0	non_carriers 695	not_found 626	nc_uncertain 69	wrongly_found 0
+all	carriers 1144	found 1101	uncertain 42	missed 1	non_carriers 6696	not_found 5929	nc_uncertain 767	wrongly_found 0
+rs769452	carriers 140	found 130	uncertain 10	missed 0	non_carriers 840	not_found 624	nc_uncertain 216	wrongly_found 0
+rs121918393	carriers 140	found 138	uncertain 2	missed 0	non_carriers 840	not_found 768	nc_uncertain 72	wrongly_found 0
+rs769455	carriers 152	found 143	uncertain 9	missed 0	non_carriers 828	not_found 786	nc_uncertain 42	wrongly_found 0
+rs199768005	carriers 140	found 137	uncertain 3	missed 0	non_carriers 840	not_found 763	nc_uncertain 77	wrongly_found 0
+rs267606661	carriers 140	found 137	uncertain 2	missed 1	non_carriers 840	not_found 768	nc_uncertain 72	wrongly_found 0
+rs140808909	carriers 146	found 141	uncertain 5	missed 0	non_carriers 834	not_found 751	nc_uncertain 83	wrongly_found 0
+rs190853081	carriers 146	found 141	uncertain 5	missed 0	non_carriers 834	not_found 751	nc_uncertain 83	wrongly_found 0
+rs515726148	carriers 140	found 134	uncertain 6	missed 0	non_carriers 840	not_found 718	nc_uncertain 122	wrongly_found 0
 wrong	HG00128_rs267606661	rs267606661	carrier	not_found	12 reads	12 ref	0 alt

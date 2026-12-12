@@ -5,7 +5,7 @@
 //! Both sites are masked in the window during alignment: any base there scores 0. So the
 //! alignment never prefers the reference allele (a read ending close to an alternative base is not
 //! clipped in front of it), and both alleles are read the same way.
-use crate::db::{Db, K, OFFSET, RARE, SITES, kmers2};
+use crate::db::{DEL_ALT, DEL_FLANK, DEL_LEN, DEL_REF, DEL_SPAN, Db, K, OFFSET, RARE, SITES, kmers2};
 
 /// a 31-mer is looked up at every STRIDE-th read position (and at the last one); a read covering a
 /// site overlaps the anchor-only exon 4 by far more than STRIDE + 31 bases
@@ -167,6 +167,15 @@ fn exact(s: &[u8], q: &[u8], w: &[u8], diag: i64, rev: bool, lo: usize, hi: usiz
     let mut rare = [None; RARE.len()];
     if crate::db::rare_on() {
         for (k, x) in RARE.iter().enumerate() {
+            if k == crate::db::RARE_DEL {
+                // no gap on this path: the read shows the whole repeat when it reaches far enough
+                let (a, b) = (DEL_SPAN.0 - 1 - OFFSET, DEL_SPAN.1 + 1 - OFFSET);
+                if crate::db::del_on() && a >= d + DEL_FLANK && b + DEL_FLANK < d + s.len() {
+                    let qual = if q.len() == s.len() { q[a + 1 - d..b - d].iter().copied().min().unwrap() } else { NO_QUAL };
+                    rare[k] = Some(Obs { base: DEL_REF, qual });
+                }
+                continue;
+            }
             let p = x.pos - OFFSET;
             if p < d || p >= d + s.len() {
                 continue;
@@ -331,6 +340,12 @@ fn align_with(db: &Db, seq: &[u8], qual: &[u8], short_cut: bool) -> Option<Aln> 
     let mut rare = [None; RARE.len()];
     if crate::db::rare_on() {
         for (k, x) in RARE.iter().enumerate() {
+            if k == crate::db::RARE_DEL {
+                if crate::db::del_on() {
+                    rare[k] = del_obs(&pairs, &s, &q, refseg, lo);
+                }
+                continue;
+            }
             let Some(sa) = (x.pos - OFFSET).checked_sub(lo).filter(|&i| i < refseg.len()) else { continue };
             let Some(idx) = pairs.iter().position(|p| p.1 == Some(sa)) else { continue };
             let left = pairs[..idx].iter().filter(|p| p.0.is_some() && p.1.is_some()).count();
@@ -362,6 +377,43 @@ fn align_with(db: &Db, seq: &[u8], qual: &[u8], short_cut: bool) -> Option<Aln> 
         }
     }
     Some(Aln { start: (lo + start) as u32, end: (lo + end) as u32, reverse: rev, score: best, edits, sites, rare, panel })
+}
+
+/// what an aligned read says about the deletion of db::RARE_DEL. The base before and the base
+/// after the repeat must be aligned, with DEL_FLANK aligned pairs beyond each. Between them:
+/// no gap = the reference (DEL_REF, lowest quality of the repeat bases); exactly DEL_LEN bases
+/// of the window missing in one piece, nothing inserted and no mismatch = the deletion (DEL_ALT,
+/// lower quality of the two read bases next to the gap, wherever the alignment put the gap in
+/// the repeat); anything else says nothing.
+fn del_obs(pairs: &[(Option<usize>, Option<usize>)], s: &[u8], q: &[u8], refseg: &[u8], lo: usize) -> Option<Obs> {
+    let a = (DEL_SPAN.0 - 1 - OFFSET).checked_sub(lo)?;
+    let b = (DEL_SPAN.1 + 1 - OFFSET).checked_sub(lo).filter(|&i| i < refseg.len())?;
+    let ia = pairs.iter().position(|p| p.1 == Some(a))?;
+    let ib = pairs.iter().position(|p| p.1 == Some(b))?;
+    pairs[ia].0?;
+    pairs[ib].0?;
+    let left = pairs[..ia].iter().filter(|p| p.0.is_some() && p.1.is_some()).count();
+    let right = pairs[ib + 1..].iter().filter(|p| p.0.is_some() && p.1.is_some()).count();
+    if left < DEL_FLANK || right < DEL_FLANK {
+        return None;
+    }
+    let mid = &pairs[ia + 1..ib];
+    if mid.iter().any(|p| p.1.is_none()) {
+        return None;
+    }
+    let ql = |r: usize| if q.len() == s.len() { q[r] } else { NO_QUAL };
+    let gaps: Vec<usize> = mid.iter().enumerate().filter(|(_, p)| p.0.is_none()).map(|(i, _)| i).collect();
+    if gaps.is_empty() {
+        return Some(Obs { base: DEL_REF, qual: mid.iter().filter_map(|p| p.0).map(ql).min().unwrap_or(NO_QUAL) });
+    }
+    let one_piece = gaps.len() == DEL_LEN && gaps[DEL_LEN - 1] - gaps[0] == DEL_LEN - 1;
+    let clean = mid.iter().all(|p| match (p.0, p.1) { (Some(r), Some(j)) => s[r] == refseg[j], _ => true });
+    if !one_piece || !clean {
+        return None;
+    }
+    let before = mid[..gaps[0]].iter().rev().find_map(|p| p.0).or(pairs[ia].0)?;
+    let after = mid[gaps[DEL_LEN - 1] + 1..].iter().find_map(|p| p.0).or(pairs[ib].0)?;
+    Some(Obs { base: DEL_ALT, qual: ql(before).min(ql(after)) })
 }
 
 /// quality assumed for a read without base qualities (FASTA-like FASTQ, BAM without QUAL)
@@ -417,6 +469,43 @@ mod tests {
         let a = align(&db, &r, &[]).unwrap();
         assert_eq!(a.sites[0].unwrap().base, b'T');
         assert_eq!(a.edits, 3);
+    }
+
+    #[test]
+    fn three_base_deletion_in_the_repeat() {
+        let db = Db::load();
+        let k = crate::db::RARE_DEL;
+        // the reference read shows the whole repeat
+        let r = read_at(&db, 44_908_700, 150);
+        assert_eq!(align(&db, &r, &[30; 150]).unwrap().rare[k], Some(Obs { base: DEL_REF, qual: 30 }));
+        // any three bases in a row of CTCCTCC taken out give the same read: the deletion
+        for first in DEL_SPAN.0..=DEL_SPAN.1 + 1 - DEL_LEN {
+            let mut d = read_at(&db, 44_908_700, 153);
+            d.drain(first - 44_908_700..first - 44_908_700 + DEL_LEN);
+            for read in [d.clone(), revcomp(&d)] {
+                let a = align(&db, &read, &[30; 150]).unwrap();
+                assert_eq!(a.rare[k], Some(Obs { base: DEL_ALT, qual: 30 }), "deletion from {first}");
+                assert_eq!(a.sites[1].unwrap().base, b'C', "rs7412 behind the gap is still read");
+            }
+        }
+        // a read that ends less than DEL_FLANK bases behind the repeat says nothing, with or
+        // without the deletion
+        let end = DEL_SPAN.1 + 1 + DEL_FLANK;
+        let r = read_at(&db, end - 150, 150);
+        assert_eq!(align(&db, &r, &[30; 150]).unwrap().rare[k], None);
+        let r = read_at(&db, end - 149, 150);
+        assert_eq!(align(&db, &r, &[30; 150]).unwrap().rare[k].unwrap().base, DEL_REF);
+        let mut d = read_at(&db, end - 150, 153);
+        d.drain(DEL_SPAN.0 - (end - 150)..DEL_SPAN.0 - (end - 150) + DEL_LEN);
+        assert_eq!(align(&db, &d[..148], &[30; 148]).unwrap().rare[k].unwrap().base, DEL_ALT);
+        assert_eq!(align(&db, &d[..147], &[30; 147]).unwrap().rare[k], None);
+        // two or four bases missing, or a mismatch next to the gap: not this variant
+        for n in [2usize, 4] {
+            let mut d = read_at(&db, 44_908_700, 150 + n);
+            d.drain(DEL_SPAN.0 - 44_908_700..DEL_SPAN.0 - 44_908_700 + n);
+            assert_eq!(align(&db, &d, &[30; 150]).unwrap().rare[k], None, "{n} bases missing");
+        }
+        // APOE_DEL167=0 is checked on whole runs (the switch is read from the environment)
     }
 
     #[test]

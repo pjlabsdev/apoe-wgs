@@ -11,3 +11,4 @@ rs199768005	carriers 0	children_found 0	with_carrier_parent 0	parent_uncertain 0
 rs267606661	carriers 0	children_found 0	with_carrier_parent 0	parent_uncertain 0	inconsistent 0
 rs140808909	carriers 2	children_found 1	with_carrier_parent 1	parent_uncertain 0	inconsistent 0
 rs190853081	carriers 2	children_found 1	with_carrier_parent 1	parent_uncertain 0	inconsistent 0
+rs515726148	carriers 0	children_found 0	with_carrier_parent 0	parent_uncertain 0	inconsistent 0

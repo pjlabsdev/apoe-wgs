@@ -1,9 +1,10 @@
 # apoe-wgs-validate rare sim_rare.tsv sim_rare.txt 5x.apoe.jsonl.gz
-all	carriers 1000	found 757	uncertain 243	missed 0	non_carriers 4880	not_found 1330	nc_uncertain 3550	wrongly_found 0
-rs769452	carriers 140	found 96	uncertain 44	missed 0	non_carriers 700	not_found 70	nc_uncertain 630	wrongly_found 0
-rs121918393	carriers 140	found 106	uncertain 34	missed 0	non_carriers 700	not_found 230	nc_uncertain 470	wrongly_found 0
-rs769455	carriers 150	found 113	uncertain 37	missed 0	non_carriers 690	not_found 230	nc_uncertain 460	wrongly_found 0
-rs199768005	carriers 140	found 111	uncertain 29	missed 0	non_carriers 700	not_found 245	nc_uncertain 455	wrongly_found 0
-rs267606661	carriers 140	found 104	uncertain 36	missed 0	non_carriers 700	not_found 175	nc_uncertain 525	wrongly_found 0
-rs140808909	carriers 145	found 114	uncertain 31	missed 0	non_carriers 695	not_found 190	nc_uncertain 505	wrongly_found 0
-rs190853081	carriers 145	found 113	uncertain 32	missed 0	non_carriers 695	not_found 190	nc_uncertain 505	wrongly_found 0
+all	carriers 1144	found 860	uncertain 284	missed 0	non_carriers 6696	not_found 1727	nc_uncertain 4969	wrongly_found 0
+rs769452	carriers 140	found 96	uncertain 44	missed 0	non_carriers 840	not_found 84	nc_uncertain 756	wrongly_found 0
+rs121918393	carriers 140	found 106	uncertain 34	missed 0	non_carriers 840	not_found 276	nc_uncertain 564	wrongly_found 0
+rs769455	carriers 152	found 114	uncertain 38	missed 0	non_carriers 828	not_found 276	nc_uncertain 552	wrongly_found 0
+rs199768005	carriers 140	found 111	uncertain 29	missed 0	non_carriers 840	not_found 294	nc_uncertain 546	wrongly_found 0
+rs267606661	carriers 140	found 104	uncertain 36	missed 0	non_carriers 840	not_found 210	nc_uncertain 630	wrongly_found 0
+rs140808909	carriers 146	found 115	uncertain 31	missed 0	non_carriers 834	not_found 228	nc_uncertain 606	wrongly_found 0
+rs190853081	carriers 146	found 114	uncertain 32	missed 0	non_carriers 834	not_found 228	nc_uncertain 606	wrongly_found 0
+rs515726148	carriers 140	found 100	uncertain 40	missed 0	non_carriers 840	not_found 131	nc_uncertain 709	wrongly_found 0

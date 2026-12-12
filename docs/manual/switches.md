@@ -19,6 +19,7 @@
 | `APOE_LINKED` | on | `0`: the variant linked to rs7412 does not object to a diplotype without ε2, as before (see [method](method.md)); also off with `APOE_MIXTURE=0` |
 | `APOE_MIXTURE` | on | `0`: the known variants of the window are not read and a mixed sample is not looked for, as before (see [method](method.md)) |
 | `APOE_BALANCE` | on | `0`: a heterozygous genotype is not checked for its allele balance, as before (see [method](method.md)) |
+| `APOE_DEL167` | on | `0`: the deletion Leu167del (Leu149del) is not read and not reported; TSV, JSON and details are then as before |
 | `APOE_E7` | on | `0`: the two changes of ε7 (Glu244Lys, Glu245Lys) are not reported; TSV, JSON and details are then as before |
 | `APOE_RARE` | on | `0`: the rare APOE variants (see [method](method.md)) are not read and not reported; all files are then as before |
 | `APOE_BUILTIN_REF` | on | `0`: a CRAM needs its reference FASTA again; by default GRCh38 and GRCh37 decode with the [built-in reference](build-refpack.md), with the same reads or an error |
