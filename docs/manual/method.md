@@ -201,7 +201,7 @@ Three rules keep this careful:
 The result is taken from the whole window when it reaches quality 30, no heterozygous site is too
 unequal (allele balance 25, or 18 when foreign DNA is likely), and the older tests raise no
 objection that it does not explain. Otherwise the two sites decide if they are certain by
-themselves and the window supports the same diplotype with a quality of at least 25, or, for
+themselves and the window supports the same diplotype with quality 30 as well, or, for
 ε2/ε4, shows no sign of foreign DNA. Otherwise the diplotype is `uncertain`. The field `haplotypes`
 of the JSON shows both results and which one decided. The number of ε4 alleles and the promoter
 variants are decided in the same way. `APOE_HAPLOTYPES=0` switches all of this off.
@@ -230,8 +230,11 @@ All 1000 Genomes test genomes are themselves in the panel. Every measurement the
 without the genome and its family (`APOE_HAPLOTYPE_TABLE`, `apoe-wgs-validate haplotypes-each`).
 
 Limits: an ε2/ε4 or ε1/ε3 combination that nature has not made, such as ε2 on typical ε3
-surroundings, is stated less often than by the two sites alone. With 20 % foreign DNA and fewer
-than 30x a certain result can still be wrong (see [validation](../../validation/README.md)).
+surroundings, is stated less often than by the two sites alone, and with three to eleven reads per site it
+can be certain and wrong. With 20 % foreign DNA at 5x the few reads of a site can all look like
+one other genome; a certain result can then still be wrong. Foreign DNA also makes more results
+uncertain than before, because its real share is now seen (all in
+[validation](../../validation/README.md)).
 
 ## Rare variants
 
