@@ -16,6 +16,7 @@
 | `APOE_EXACT` | on | `0`: reads that equal the window outside the two sites also go through the full alignment, as before; the result is the same, only slower |
 | `APOE_FAST_ALIGN` | on | `0`: the plain matrix loop of the alignment for every read that needs it, as before; the result is the same, only slower |
 | `APOE_PAR_ALIGN` | on | `0`: the reads of a BAM or CRAM are aligned one after the other on one thread, as before; the result is the same for every number of threads |
+| `APOE_SCREEN` | on | `0`: every read of a FASTQ is looked up in the tables of 31-mers, without the small bit table before them; the result is the same, only slower |
 | `APOE_FAST_HEADER` | on | `0`: the text of a BAM header (thousands of contig lines in a whole-genome file) is parsed, as before; otherwise only the binary list of contigs behind it is read, which the index and the records refer to |
 | `APOE_FAST_INDEX` | on | `0`: the whole index of a BAM is read and its blocks are unpacked ahead on several threads, as before; otherwise, when only the window is read, the `.bai` is reduced to the contig of the window without the chunks that begin behind it, and one thread reads the few blocks. The records are the same |
 | `APOE_CRC_MIB` | 1 | `64`: the checksum of an input above 2 GiB in the log covers its first and last 64 MiB, as before; otherwise its first and last MiB (64 MiB each took longer than the rest of a run on a whole-genome BAM) |
@@ -28,6 +29,7 @@
 | `APOE_E7` | on | `0`: the two changes of ε7 (Glu244Lys, Glu245Lys) are not reported; TSV, JSON and details are then as before |
 | `APOE_HAPLOTYPES` | on | `0`: the diplotype, the number of ε4 alleles and the promoter variants are decided by their own positions only, without the known chromosomes of the whole window (see [method](method.md)); TSV, JSON and details are then as before; also off with `APOE_MIXTURE=0` |
 | `APOE_HAPLOTYPE_TABLE` | built in | file with another table of known chromosomes (format of `data/haplotypes.tsv`), for the validation: a test genome must not be in its own table |
+| `APOE_SURROUNDINGS` | on | `0`: the variants around the window are not read, and foreign DNA is modelled read by read instead of as one person (see [method](method.md#foreign-dna-around-the-window)) |
 | `APOE_PROMOTER` | on | `0`: the three promoter variants (rs449647, rs769446, rs405509) are not reported (no field `promoter`, no columns, no log decisions), as before; also off with `APOE_MIXTURE=0` |
 | `APOE_RARE` | on | `0`: the rare APOE variants (see [method](method.md)) are not read and not reported; all files are then as before |
 | `APOE_BUILTIN_REF` | on | `0`: a CRAM needs its reference FASTA again; by default GRCh38 and GRCh37 decode with the [built-in reference](build-refpack.md), with the same reads or an error |

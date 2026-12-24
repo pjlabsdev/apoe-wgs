@@ -22,6 +22,10 @@ decoy and HLA included) are removed (`APOE_GENOME_FILTER`, 1 198 window position
 
 1. Every 4th 31-mer of the read is looked up among the anchors. The anchors vote for a strand and
    a diagonal (window position minus read position); without an anchor the read is not used.
+   In a FASTQ nearly every read comes from elsewhere in the genome: one pass with a small bit table
+   of all 31-mers looked for (also those [around the window](#foreign-dna-around-the-window))
+   sorts these reads out first (`APOE_SCREEN=0`: every read is looked up in the tables; the result
+   is the same).
 2. The read (reverse complemented if needed) is aligned to the window around the diagonal with a
    local alignment with affine gaps (Gotoh; match 1, mismatch -4, gap open -6, gap extend -1).
    The two sites are scored 0 for every base, so a read with the alternative base aligns exactly
@@ -177,10 +181,13 @@ fragments, when the diplotype of the two sites is below the needed quality or fa
 balance or the mixture test, or when these tests show a trace (Phred 10 or more). A clean 30x genome
 is mostly decided by the two sites as before.
 
-Every pair of chromosomes is a candidate, together with a share g of foreign DNA (0, 2, 5, 10, 20 or
-30 %; foreign DNA has a prior probability of 10 %). The probability of the reads is the product
-over the fragments of `(1 - g) / 2 · (P(fragment | first) + P(fragment | second)) + g · P(fragment
-| a random chromosome of the panel)`. The pairs are summed per diplotype, which gives its quality.
+Every pair of chromosomes is a candidate, together with a share g of foreign DNA (0, 2, 5, 10, 15,
+20, 25, 30 or 40 %) that comes from one other person with two chromosomes of the panel. The
+probability of the reads is the product over the fragments of `(1 - g) / 2 · (P(fragment | first) +
+P(fragment | second)) + g / 2 · (P(fragment | foreign first) + P(fragment | foreign second))`,
+summed over the pairs of the foreign person. The own pairs are summed per diplotype, which gives its
+quality. Beforehand foreign DNA has a probability of 5 %, small shares much more than large ones;
+the [variants around the window](#foreign-dna-around-the-window) then say how likely each share is.
 Three rules keep this careful:
 
 - **Any allele on any surroundings.** Each of the 184 surroundings also carries the other APOE
@@ -193,22 +200,47 @@ Three rules keep this careful:
 - **Unequal chromosomes.** In some people a chromosome is lost or doubled in part of the cells. Its
   alleles are then as unequal as in a sample with foreign DNA (HG02887 of the 1000 Genomes: 82 to
   18 along the whole window). When unequal shares of two own chromosomes explain the reads far
-  better than foreign DNA does, the result is `uncertain`.
+  better than foreign DNA does, the result is `uncertain`, unless both chromosomes then
+  carry the same allele (HG02602 is ε4/ε4 with 58 of 58 reads).
 
 The result is taken from the whole window when it reaches quality 30, no heterozygous site is too
 unequal (allele balance 25, or 18 when foreign DNA is likely), and the older tests raise no
-objection that it does not explain. Otherwise the two sites decide if they are certain by
-themselves and the window supports the same diplotype with a quality of at least 25, or, for
+objection that it does not explain. A homozygous site where 30 % or more of the reads show the other
+allele is never certain: at such a share a second person looks like the second chromosome. Otherwise the two sites decide if they are certain by
+themselves and the window supports the same diplotype with quality 30 as well, or, for
 ε2/ε4, shows no sign of foreign DNA. Otherwise the diplotype is `uncertain`. The field `haplotypes`
 of the JSON shows both results and which one decided. The number of ε4 alleles and the promoter
 variants are decided in the same way. `APOE_HAPLOTYPES=0` switches all of this off.
+
+### Foreign DNA around the window
+
+Two people often look the same in the 7 kb of the window, and foreign DNA then stays unseen: with
+20 % of a second person at 5x the window showed it in 22 of 100 mixtures, the region of 60 kb around
+it in 81. So when the whole window is needed, apoe-wgs also reads 113 common variants (2 % or more
+in the 1000 Genomes panel) up to 27 kb to each side (`data/surroundings.tsv`, chr19:44 880 001-
+44 940 000). A read shows such a variant when it contains a 31-mer over it with one of its two bases
+that occurs nowhere else in GRCh38; no alignment is needed. From FASTQ these reads are found in the
+same pass; a BAM or CRAM is read a second time in the wider region, and only when it is needed.
+
+Each variant has its genotype in the sample and in a foreign person, both by their frequency, and the
+reads are drawn from both by the share g. The product over the variants says how well each share
+explains the reads (each variant counts 0.8, because neighbours travel together). The same is done
+for unequal shares of the two own chromosomes. These numbers multiply the prior probabilities of the
+shares in the window. The variants say nothing about the APOE alleles themselves. When they show
+clearly that there is one person only (every share of 10 % or more is 1 000 times less likely), the
+older mixture test of the window is not used against the result. The field `surroundings` of the JSON
+holds the counts, the best share and its likelihood ratio. `APOE_SURROUNDINGS=0` switches this off:
+the foreign DNA is then drawn read by read from the whole panel, as before.
 
 All 1000 Genomes test genomes are themselves in the panel. Every measurement therefore uses a table
 without the genome and its family (`APOE_HAPLOTYPE_TABLE`, `apoe-wgs-validate haplotypes-each`).
 
 Limits: an ε2/ε4 or ε1/ε3 combination that nature has not made, such as ε2 on typical ε3
-surroundings, is stated less often than by the two sites alone. With 20 % foreign DNA and fewer
-than 30x a certain result can still be wrong (see [validation](../../validation/README.md)).
+surroundings, is stated less often than by the two sites alone, and with three to eleven reads per site it
+can be certain and wrong. With 20 % foreign DNA at 5x the few reads of a site can all look like
+one other genome; a certain result can then still be wrong. Foreign DNA also makes more results
+uncertain than before, because its real share is now seen (all in
+[validation](../../validation/README.md)).
 
 ## Rare variants
 
@@ -304,6 +336,8 @@ that these conditions leave open, or a mixture quality of 10 or more, the [whole
 decides instead, with this variant as the question: its genotype needs quality 30, a heterozygous
 one also balanced alleles (Phred at most 5 with a sign of foreign DNA, otherwise below 25), and it
 must not contradict a genotype that the reads at the position state with quality 30.
+When the diplotype needed the [variants around the window](#foreign-dna-around-the-window) and they
+clearly show a second person, every heterozygous promoter variant takes this way.
 `by_haplotypes` in the JSON says which way was taken. The promoter genotypes do not enter the diplotype.
 
 ## What the result does not cover

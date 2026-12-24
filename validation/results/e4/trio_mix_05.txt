@@ -1,5 +1,5 @@
 # apoe-wgs-validate e4 trio_children.tsv trio_children.txt 05.apoe.jsonl.gz frozen-3_05.bcftools.tsv.gz
-apoe-wgs diplotype	n 428	right 427	wrong 0	uncertain 1
+apoe-wgs diplotype	n 428	right 426	wrong 0	uncertain 2
 apoe-wgs e4_count	n 428	right 427	wrong 0	uncertain 1
 bcftools e4_count	n 428	right 428	wrong 0	uncertain 0
-e4_count certain where the diplotype is uncertain	0
+e4_count certain where the diplotype is uncertain	1

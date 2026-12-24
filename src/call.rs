@@ -2,6 +2,7 @@
 //! and site, genotype likelihoods at rs429358 and rs7412, the phase of a double heterozygote from
 //! fragments that cover both sites, and the APOE diplotype (e2/e2 ... e4/e4).
 use crate::align::Obs;
+use crate::around::Evidence;
 use crate::db::{SITES, allele};
 use crate::reads::Frag;
 use serde::Serialize;
@@ -505,7 +506,7 @@ fn without_window(_: &bool) -> bool {
     !crate::haps::on()
 }
 
-fn promoter_call(k: usize, kept: &[&Frag], bq: u8, mix: Option<&Mixture>, model: bool) -> PromoterCall {
+fn promoter_call<'a>(k: usize, kept: &[&Frag], bq: u8, mix: Option<&Mixture>, model: bool, foreign_seen: bool, around: &dyn Fn() -> Option<&'a Evidence>) -> PromoterCall {
     let s = &crate::db::PROMOTER[k];
     let pk = crate::db::PANEL.iter().position(|p| p.0 == s.pos).expect("promoter variant in PANEL");
     let mut ll = [0f64; 3];
@@ -569,15 +570,15 @@ fn promoter_call(k: usize, kept: &[&Frag], bq: u8, mix: Option<&Mixture>, model:
         other_count: o,
     };
     let trace = mix.map_or(0, |m| m.quality);
-    if !model || depth == 0 || (called && depth >= PLENTY && trace < NO_TRACE) {
+    if !model || depth == 0 || (called && depth >= PLENTY && trace < NO_TRACE && !foreign_seen) {
         return by_reads;
     }
     // too few reads or a trace of a second genome: the model of the whole window decides
     let shown: Vec<crate::haps::Shown> = kept.iter().map(|f| crate::haps::Shown { sites: [None, None], panel: panel_obs(f, bq) }).collect();
-    let m = crate::haps::posterior(&shown, crate::haps::Target::Variant(pk));
+    let m = crate::haps::posterior(&shown, crate::haps::Target::Variant(pk), around());
     let (i, q) = top_of(&m.genotypes.iter().map(|x| x.1).collect::<Vec<_>>());
     let bal = balance(r, a);
-    let foreign = trace >= PROMOTER_TRACE || m.foreign[0].1 < 0.5;
+    let foreign = trace >= PROMOTER_TRACE || foreign_seen || m.foreign[0].1 < 0.5;
     let refused = (i == 1 && if foreign { bal > PROMOTER_MIX_BALANCE } else { bal >= MODEL_BALANCE }) || (i != bi && gq >= min_gq());
     PromoterCall {
         genotype: if q >= min_gq() && !refused { gts[i].clone() } else { "uncertain".into() },
@@ -613,6 +614,8 @@ pub struct Result {
     pub e4: Option<E4Count>,
     /// the known chromosomes of the window, where the two sites alone were not enough (else None)
     pub haplotypes: Option<Haplotypes>,
+    /// the variants around the window, where they were read (around.rs)
+    pub around: Option<Evidence>,
 }
 
 /// What all variants of the window together say (haps.rs), and what the result rests on.
@@ -677,6 +680,12 @@ const MODEL_BALANCE: u32 = 25;
 /// samples with 20 % foreign DNA were certain and wrong between 19 and 22 (allele shares 0.27 to
 /// 0.31); about one in a hundred right calls of such samples lies above 18 by chance
 const MODEL_BALANCE_FOREIGN: u32 = 18;
+/// Share of reads with the other allele from which a homozygous site is not certain. In 6 796
+/// certain calls of the development mixtures it took away the wrong one above and 4 right ones.
+const MOST_FOREIGN: f64 = 0.3;
+/// Likelihood ratio (base 10) of foreign DNA around the window from which a heterozygous promoter
+/// variant is not taken from its own reads alone.
+const FOREIGN_SEEN: f64 = 3.0;
 /// the model of the whole window is not needed when the two sites are certain with this many
 /// fragments each, a heterozygous site is balanced and the known variants show no trace of a second
 /// genome (Phred of the allele balance, mixture quality)
@@ -695,7 +704,7 @@ fn alt_of(h: usize, k: usize) -> usize {
 /// - Where it is not, the two sites decide if they are certain and unsuspicious and the model
 ///   nearly agrees and sees no foreign DNA. Between e2/e4 and e1/e3 the model may be undecided.
 /// - Otherwise the diplotype is uncertain.
-fn decide(sites: Post, cautious: Post, kept: &[&Frag], used: &[[Option<Obs>; 2]], counts: [[u32; 2]; 2], bq: u8, mixture: Option<&Mixture>, model: bool) -> Decided {
+fn decide<'a>(sites: Post, cautious: Post, kept: &[&Frag], used: &[[Option<Obs>; 2]], counts: [[u32; 2]; 2], bq: u8, mixture: Option<&Mixture>, model: bool, around: &dyn Fn() -> Option<&'a Evidence>) -> Decided {
     let of = |p: &Post| top_of(&p.iter().map(|x| x.1).collect::<Vec<_>>());
     if !model {
         return Decided { post: sites, e4: None, haplotypes: None, settled: false, refused: false, e4_refused: false };
@@ -726,15 +735,26 @@ fn decide(sites: Post, cautious: Post, kept: &[&Frag], used: &[[Option<Obs>; 2]]
         return Decided { post: sites, e4: Some(e_sites), haplotypes: None, settled: false, refused: false, e4_refused: false };
     }
     let shown: Vec<crate::haps::Shown> = kept.iter().zip(used).map(|(f, o)| crate::haps::Shown { sites: *o, panel: panel_obs(f, bq) }).collect();
-    let model = crate::haps::posterior(&shown, crate::haps::Target::Apoe);
+    let model = crate::haps::posterior(&shown, crate::haps::Target::Apoe, around());
     let (hi, hq) = of(&model.genotypes);
     let new = model.genotypes[hi].0;
     let own = model.foreign[0].1;
     let limit = if own < 0.5 { MODEL_BALANCE_FOREIGN } else { MODEL_BALANCE };
-    let unequal = |k: usize| het(new, k) && bal(k) >= limit;
+    // a homozygous site where nearly a third of the reads or more show the other allele: a second
+    // person at such a share can no longer be told from the second chromosome (HG02800 with 20 % of
+    // an e2/e2 genome, 29 to 38 reads: called e2/e2 with 36 % foreign DNA, is e2/e3)
+    let hidden = |d: (usize, usize), k: usize| {
+        let other = if alt_of(d.0, k) == 0 { counts[k][1] } else { counts[k][0] };
+        crate::around::on() && !het(d, k) && other as f64 >= MOST_FOREIGN * (counts[k][0] + counts[k][1]).max(1) as f64
+    };
+    let unequal = |k: usize| (het(new, k) && bal(k) >= limit) || hidden(new, k);
     // the old checks see a second genome where the model sees one genome only
-    let unseen = |k: usize| new == old && suspicious(old, k) && own >= 0.5;
-    let near = min.saturating_sub(5);
+    // (unless the variants around the window show one person as well, then only the unequal site counts)
+    let alone_around = around().is_some_and(crate::haps::one_person);
+    let unseen = |k: usize| new == old && own >= 0.5 && if alone_around { het(old, k) && balance_on() && bal(k) >= min } else { suspicious(old, k) };
+    // with the surroundings a quality just below the limit counts as below it: of the 7 calls in the
+    // mixtures of the HPRC genomes that lived on this margin one was wrong (HG02071, 20 % at 5x)
+    let near = if crate::around::on() { min } else { min.saturating_sub(5) };
     let by_model = hq >= min && !(0..2).any(|k| unequal(k) || unseen(k));
     // e2/e4 without the support of the surroundings only where nothing speaks for a second genome: a
     // little foreign DNA with the other allele looks exactly like that
@@ -974,12 +994,16 @@ fn phred(wrong: f64) -> u32 {
     ((-10.0 * wrong.max(1e-30).log10()).round().max(0.0) as u32).min(MAX_Q)
 }
 
-pub fn call(frags: &[crate::reads::Frag]) -> Result {
-    call_with(frags, crate::haps::on())
+/// `around`: reads the variants around the window; asked at most once, and only where the model of
+/// the whole window is used
+pub fn call(frags: &[crate::reads::Frag], around: &dyn Fn() -> Option<Vec<crate::around::Frag>>) -> Result {
+    call_with(frags, crate::haps::on(), around)
 }
 
 /// `model`: use the model of the whole window (haps.rs), as APOE_HAPLOTYPES says
-fn call_with(frags: &[crate::reads::Frag], model: bool) -> Result {
+fn call_with(frags: &[crate::reads::Frag], model: bool, around: &dyn Fn() -> Option<Vec<crate::around::Frag>>) -> Result {
+    let asked = std::cell::OnceCell::new();
+    let around = || asked.get_or_init(|| around().map(|f| crate::haps::weigh_around(f, dedup_on(), min_bq()))).as_ref();
     let bq = min_bq();
     let dd = dedup_on();
     let mut seen = std::collections::HashSet::new();
@@ -1029,7 +1053,7 @@ fn call_with(frags: &[crate::reads::Frag], model: bool) -> Result {
     }
     spans.sort_unstable();
     let mixture: Option<Mixture> = if crate::db::mixture_on() && joint_on() { Some(mixture_of(&panel_counts(&kept, bq))) } else { None };
-    let promoter: Vec<PromoterCall> = if crate::db::promoter_on() { (0..crate::db::PROMOTER.len()).map(|k| promoter_call(k, &kept, bq, mixture.as_ref(), model)).collect() } else { vec![] };
+    let mut promoter: Vec<PromoterCall> = if crate::db::promoter_on() { (0..crate::db::PROMOTER.len()).map(|k| promoter_call(k, &kept, bq, mixture.as_ref(), model, false, &around)).collect() } else { vec![] };
     let rare: Vec<RareCall> = if crate::db::rare_on() { (0..crate::db::RARE.len()).filter(|&k| crate::db::rare_used(k)).map(|k| rare_call(k, &kept, bq, mixture.as_ref())).collect() } else { vec![] };
     let sites: Vec<SiteCall> = (0..2).map(|k| site_call(k, &obs[k], conflicts[k], low[k])).collect();
     let (n1, n2) = (alt_n(&sites[0]), alt_n(&sites[1]));
@@ -1074,7 +1098,16 @@ fn call_with(frags: &[crate::reads::Frag], model: bool) -> Result {
     if joint_on() {
         let linked = if crate::db::linked_on() { panel_counts(&kept, bq).iter().find(|x| x.0 == crate::db::LINKED).map(|x| (x.1, x.2)) } else { None };
         let counts = [0, 1].map(|k: usize| [sites[k].ref_count, sites[k].alt_count]);
-        let decided = decide(joint(&used, linked, HAPS[0].3), joint(&used, linked, E1_CAUTIOUS), &kept, &used, counts, bq, mixture.as_ref(), model);
+        let decided = decide(joint(&used, linked, HAPS[0].3), joint(&used, linked, E1_CAUTIOUS), &kept, &used, counts, bq, mixture.as_ref(), model, &around);
+        // where the diplotype needed the variants around the window and they show a second person, a
+        // heterozygous promoter variant has to stand against that person as well
+        let found = asked.get().and_then(|e| e.as_ref()).is_some_and(|e| e.lr >= FOREIGN_SEEN);
+        for (k, p) in promoter.iter_mut().enumerate().filter(|(_, p)| found && !p.by_haplotypes && p.genotype != "uncertain") {
+            let s = &crate::db::PROMOTER[k];
+            if p.genotype == format!("{}/{}", s.refb as char, s.alt as char) {
+                *p = promoter_call(k, &kept, bq, mixture.as_ref(), model, true, &around);
+            }
+        }
         let post = decided.post;
         haplotypes = decided.haplotypes;
         let settled = decided.settled;
@@ -1224,6 +1257,7 @@ fn call_with(frags: &[crate::reads::Frag], model: bool) -> Result {
         linked: linked_out,
         e4,
         haplotypes,
+        around: asked.into_inner().flatten(),
     }
 }
 
@@ -1233,7 +1267,7 @@ mod tests {
 
     /// the rules of the two sites alone (APOE_HAPLOTYPES=0)
     fn by_sites(frags: &[Frag]) -> Result {
-        call_with(frags, false)
+        call_with(frags, false, &|| None)
     }
 
     /// fragments of one genome: chromosomes `a` and `b` (index into the haplotype table, APOE allele)
@@ -1271,7 +1305,7 @@ mod tests {
         let e3 = crate::haps::common(2);
         let v = genome((&e3, 2), (&e3, 2), None, 5, 1);
         assert_eq!(by_sites(&v).diplotype.call, "uncertain");
-        let r = call_with(&v, true);
+        let r = call_with(&v, true, &|| None);
         let h = r.haplotypes.as_ref().unwrap();
         assert_eq!((r.diplotype.call.as_str(), h.decision, r.e4.as_ref().unwrap().count), ("e3/e3", "haplotypes", Some(0)), "{h:?}");
         assert!(h.foreign_probability < 0.5);
@@ -1284,10 +1318,52 @@ mod tests {
         let v = genome((&e4, 3), (&e4, 3), Some((&e3, 2)), 28, 7);
         let old = by_sites(&v);
         assert_eq!(old.diplotype.best, "e3/e4", "{:?}", old.sites);
-        let r = call_with(&v, true);
+        let r = call_with(&v, true, &|| None);
         let h = r.haplotypes.as_ref().unwrap();
         assert_ne!(r.diplotype.call, "e3/e4", "{h:?}");
         assert!(h.best == "e4/e4" && h.foreign_probability > 0.9 && h.foreign_fraction > 0.1, "{h:?}");
+    }
+
+    /// The variants around the window: when they show 20 % of a second person, e4 on every fifth
+    /// fragment is no allele of the sample; when they show one person, the same few reads stand
+    #[test]
+    fn variants_around_the_window_weigh_in() {
+        let (e3, e4) = (crate::haps::common(2), crate::haps::common(3));
+        let mixed = genome((&e3, 2), (&e3, 2), Some((&e4, 3)), 15, 5);
+        let r = call_with(&mixed, true, &|| Some(crate::around::tests::person_with_foreign(5)));
+        let h = r.haplotypes.as_ref().unwrap();
+        assert!(r.diplotype.call != "e3/e4" && h.best == "e3/e3" && h.foreign_probability > 0.99 && (0.1..0.3).contains(&h.foreign_fraction), "{h:?}");
+        assert!(r.around.as_ref().unwrap().lr > 3.0, "{:?}", r.around);
+        let own = genome((&e3, 2), (&e4, 3), None, 5, 1);
+        let r = call_with(&own, true, &|| Some(crate::around::tests::person_with_foreign(0)));
+        let h = r.haplotypes.as_ref().unwrap();
+        assert!(h.best == "e3/e4" && h.foreign_probability < 0.01, "{h:?}");
+        // the reads around the window are not asked for when the two sites are clear
+        let clear = genome((&e3, 2), (&e3, 2), None, 40, 1);
+        assert!(call_with(&clear, true, &|| panic!("not needed")).haplotypes.is_none());
+    }
+
+    /// a third of the reads with the other allele: whatever the model says about foreign DNA, a
+    /// homozygous diplotype is not certain (HG02800)
+    #[test]
+    fn a_third_of_other_reads_is_not_homozygous() {
+        let (e3, e4) = (crate::haps::common(2), crate::haps::common(3));
+        for (n, every) in [(30, 3), (60, 3), (60, 2)] {
+            let v = genome((&e4, 3), (&e4, 3), Some((&e3, 2)), n, every);
+            let r = call_with(&v, true, &|| Some(crate::around::tests::person_with_foreign(every)));
+            assert!(r.diplotype.call != "e4/e4" && r.e4.as_ref().unwrap().count != Some(2), "{n} {every} {:?}", r.haplotypes);
+        }
+    }
+
+    /// all 60 reads show e4: however unequal the two chromosomes are, both carry e4 (HG02602)
+    #[test]
+    fn unequal_chromosomes_with_the_same_allele_are_no_objection() {
+        let e4 = crate::haps::common(3);
+        // surroundings of another e4 chromosome, with a share of one fifth
+        let other = crate::haps::another(3);
+        let v = genome((&e4, 3), (&e4, 3), Some((&other, 3)), 60, 5);
+        let r = call_with(&v, true, &|| Some(crate::around::tests::person_with_unequal_chromosomes()));
+        assert_eq!(r.diplotype.call, "e4/e4", "{:?} {:?}", r.haplotypes, r.around);
     }
 
     /// the same reads could come from one person whose e3 chromosome is lost in part of the cells
@@ -1297,7 +1373,7 @@ mod tests {
         let (e3, e4) = (crate::haps::common(2), crate::haps::common(3));
         for every in [5, 7] {
             let v = genome((&e4, 3), (&e4, 3), Some((&e3, 2)), 40, every);
-            let r = call_with(&v, true);
+            let r = call_with(&v, true, &|| None);
             let h = r.haplotypes.as_ref().unwrap();
             assert!(h.uneven_probability > 0.01 && h.quality < 30 && r.diplotype.call == "uncertain" && r.diplotype.note_key == "mixture", "{h:?} {:?}", r.diplotype);
             assert!(r.promoter.iter().zip(crate::db::PROMOTER).all(|(p, s)| { let k = crate::db::PANEL.iter().position(|x| x.0 == s.pos).unwrap(); e3[k] == e4[k] || p.genotype == "uncertain" }));
@@ -1310,7 +1386,7 @@ mod tests {
     fn unknown_combination_is_not_overruled() {
         let (e3, e4) = (crate::haps::common(2), crate::haps::common(3));
         let v = genome((&e3, 2), (&e4, 2), None, 20, 1);
-        let r = call_with(&v, true);
+        let r = call_with(&v, true, &|| None);
         assert!(r.diplotype.best == "e3/e3", "{:?}", r.haplotypes);
     }
 
@@ -1402,7 +1478,7 @@ mod tests {
             }).collect();
             let kept: Vec<&Frag> = fr.iter().collect();
             let m = mixq.map(|quality| Mixture { quality, tested: 1, fraction: None, sites: vec![] });
-            let c = promoter_call(k, &kept, 13, m.as_ref(), false);
+            let c = promoter_call(k, &kept, 13, m.as_ref(), false, false, &|| None);
             assert_eq!((c.ref_count, c.alt_count), (refs as u32, alts as u32));
             (c.genotype, c.best)
         };
@@ -1444,14 +1520,14 @@ mod tests {
 
     #[test]
     fn homozygous_and_heterozygous() {
-        let r = call(&many(&[(Some(b'T'), None, 15), (None, Some(b'C'), 15)]));
+        let r = call(&many(&[(Some(b'T'), None, 15), (None, Some(b'C'), 15)]), &|| None);
         assert_eq!(r.diplotype.call, "e3/e3");
         assert_eq!(r.sites[0].genotype, "T/T");
-        let r = call(&many(&[(Some(b'T'), None, 8), (Some(b'C'), None, 8), (None, Some(b'C'), 15)]));
+        let r = call(&many(&[(Some(b'T'), None, 8), (Some(b'C'), None, 8), (None, Some(b'C'), 15)]), &|| None);
         assert_eq!(r.diplotype.call, "e3/e4");
-        let r = call(&many(&[(Some(b'C'), None, 15), (None, Some(b'C'), 15)]));
+        let r = call(&many(&[(Some(b'C'), None, 15), (None, Some(b'C'), 15)]), &|| None);
         assert_eq!(r.diplotype.call, "e4/e4");
-        let r = call(&many(&[(Some(b'T'), None, 15), (None, Some(b'T'), 7), (None, Some(b'C'), 7)]));
+        let r = call(&many(&[(Some(b'T'), None, 15), (None, Some(b'T'), 7), (None, Some(b'C'), 7)]), &|| None);
         assert_eq!(r.diplotype.call, "e2/e3");
     }
 
@@ -1521,15 +1597,15 @@ mod tests {
     #[test]
     fn double_heterozygote_phase() {
         // no fragment over both sites: population prior gives e2/e4, flagged
-        let r = call(&many(&[(Some(b'T'), None, 8), (Some(b'C'), None, 8), (None, Some(b'C'), 8), (None, Some(b'T'), 8)]));
+        let r = call(&many(&[(Some(b'T'), None, 8), (Some(b'C'), None, 8), (None, Some(b'C'), 8), (None, Some(b'T'), 8)]), &|| None);
         assert_eq!(r.diplotype.best, "e2/e4");
         assert_eq!(r.phase.decided_by, Some("population"));
         assert_eq!(r.diplotype.alternative.as_deref(), Some("e1/e3"));
         // fragments over both sites show C-T and T-C: e1/e3 from the reads
-        let r = call(&many(&[(Some(b'C'), Some(b'T'), 8), (Some(b'T'), Some(b'C'), 8), (Some(b'T'), None, 3), (None, Some(b'T'), 3)]));
+        let r = call(&many(&[(Some(b'C'), Some(b'T'), 8), (Some(b'T'), Some(b'C'), 8), (Some(b'T'), None, 3), (None, Some(b'T'), 3)]), &|| None);
         assert_eq!(r.diplotype.call, "e1/e3");
         assert_eq!(r.phase.decided_by, Some("reads"));
-        let r = call(&many(&[(Some(b'C'), Some(b'C'), 8), (Some(b'T'), Some(b'T'), 8)]));
+        let r = call(&many(&[(Some(b'C'), Some(b'C'), 8), (Some(b'T'), Some(b'T'), 8)]), &|| None);
         assert_eq!(r.diplotype.call, "e2/e4");
         assert_eq!(r.phase.decided_by, Some("reads"));
     }
@@ -1540,12 +1616,12 @@ mod tests {
         // T allele of rs429358 missed by chance (1 in 1024). e2/e4 is 260 times as frequent as
         // e1/e4, so the reads do not decide; two separate site calls gave C/C with GQ 20 here.
         let spec = |n: usize| many(&[(Some(b'C'), None, n), (None, Some(b'C'), 8), (None, Some(b'T'), 8)]);
-        let r = call(&spec(10));
+        let r = call(&spec(10), &|| None);
         assert_eq!((r.diplotype.call.as_str(), r.diplotype.best.as_str()), ("uncertain", "e1/e4"));
         assert_eq!(r.sites[0].genotype, "uncertain");
         assert_eq!(r.sites[1].genotype, "C/T");
         // with 25 fragments the missed allele is no explanation any more
-        let r = call(&spec(25));
+        let r = call(&spec(25), &|| None);
         assert_eq!(r.diplotype.call, "e1/e4");
     }
 
@@ -1553,7 +1629,7 @@ mod tests {
     fn diplotype_quality_counts_both_sites() {
         // 5 reference fragments at each site: each site alone is nearly certain, but the chance
         // that one of the two is heterozygous after all is the sum of both
-        let r = call(&many(&[(Some(b'T'), None, 5), (None, Some(b'C'), 5)]));
+        let r = call(&many(&[(Some(b'T'), None, 5), (None, Some(b'C'), 5)]), &|| None);
         assert_eq!(r.diplotype.best, "e3/e3");
         assert!(r.diplotype.quality < r.sites[0].gq.min(r.sites[1].gq), "{} {:?}", r.diplotype.quality, (r.sites[0].gq, r.sites[1].gq));
     }
@@ -1593,10 +1669,10 @@ mod tests {
 
     #[test]
     fn too_few_reads_is_uncertain() {
-        let r = call(&many(&[(Some(b'T'), None, 2), (None, Some(b'C'), 15)]));
+        let r = call(&many(&[(Some(b'T'), None, 2), (None, Some(b'C'), 15)]), &|| None);
         assert_eq!(r.diplotype.call, "uncertain");
         assert_eq!(r.diplotype.best, "e3/e3");
-        let r = call(&many(&[(None, Some(b'C'), 15)]));
+        let r = call(&many(&[(None, Some(b'C'), 15)]), &|| None);
         assert_eq!(r.diplotype.note_key, "no_reads");
     }
 
@@ -1608,7 +1684,7 @@ mod tests {
             f.mates[1] = Some(Aln { start: 400, end: 550, reverse: true, score: 150, edits: 0, sites: [None, None], rare: Default::default(), panel: vec![] });
             v.push(f);
         }
-        let r = call(&v);
+        let r = call(&v, &|| None);
         assert_eq!((r.frags.duplicates, r.sites[0].depth), (5, 1));
     }
 }

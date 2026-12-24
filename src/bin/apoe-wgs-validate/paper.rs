@@ -23,7 +23,7 @@ const ABLAUF: &str = include_str!("../../../docs/ablauf.html");
 
 const TITLE: &str = "apoe-wgs: APOE genotype and diplotype from whole-genome sequencing, certain or marked as uncertain";
 
-const REFS: [(&str, &str); 18] = [
+const REFS: [(&str, &str); 20] = [
     ("farrer", "Farrer LA, Cupples LA, Haines JL, et al. Effects of age, sex, and ethnicity on the association between apolipoprotein E genotype and Alzheimer disease. A meta-analysis. JAMA. 1997;278(16):1349–1356."),
     ("mahley", "Mahley RW. Apolipoprotein E: from cardiovascular disease to neurodegenerative disorders. J Mol Med. 2016;94(7):739–746."),
     ("belloy", "Belloy ME, Andrews SJ, Le Guen Y, et al. APOE genotype and Alzheimer disease risk across age, sex, and population ancestry. JAMA Neurol. 2023;80(12):1284–1294."),
@@ -31,6 +31,8 @@ const REFS: [(&str, &str); 18] = [
     ("hprc", "Liao WW, Asri M, Ebler J, et al. A draft human pangenome reference. Nature. 2023;617:312–324."),
     ("hgsvc", "Logsdon GA, Ebert P, Audano PA, et al. Complex genetic variation in nearly complete human genomes. Nature. 2025;644:430–441."),
     ("kgp", "Byrska-Bishop M, Evani US, Zhao X, et al. High-coverage whole-genome sequencing of the expanded 1000 Genomes Project cohort including 602 trios. Cell. 2022;185(18):3426–3440."),
+    ("hgdp", "Bergström A, McCarthy SA, Hui R, et al. Insights into human genetic variation and population history from 929 diverse genomes. Science. 2020;367(6484):eaay5012."),
+    ("koenig", "Koenig Z, Yohannes MT, Nkambule LL, et al. A harmonized public resource of deeply sequenced diverse human genomes. Genome Res. 2024;34(5):796–809."),
     ("leguen", "Le Guen Y, Belloy ME, Grenier-Boley B, et al. Association of rare APOE missense variants V236E and R251G with risk of Alzheimer disease. JAMA Neurol. 2022;79(7):652–663."),
     ("arboleda", "Arboleda-Velasquez JF, Lopera F, O'Hare M, et al. Resistance to autosomal dominant Alzheimer's disease in an APOE3 Christchurch homozygote: a case report. Nat Med. 2019;25(11):1680–1683."),
     ("gatk", "Poplin R, Ruano-Rubio V, DePristo MA, et al. Scaling accurate genetic variant discovery to tens of thousands of samples. bioRxiv. 2018. doi:10.1101/201178."),
@@ -154,6 +156,11 @@ impl Reps {
     fn g(&self, depth: &str, tool: &str, thr: u32) -> [u64; 3] {
         *self.0.get(&(depth.to_string(), tool.to_string(), thr)).unwrap_or_else(|| panic!("no replicates for {depth} {tool} {thr}"))
     }
+}
+
+/// sum over the mixtures of an unseen set: 5, 10 and 20 % at four depths
+fn mixes(res: &str, dir: &str, tool: &str, what: &str) -> u64 {
+    ["05", "10", "20"].iter().flat_map(|p| ["", "_15x", "_10x", "_5x"].map(|d| Res::load(&format!("{res}/{dir}/mix_{p}{d}.txt")).g(tool, what))).sum()
 }
 
 /// 1234 -> "1 234" (thin space is not in the font: a no-break space, so a number stays on one line)
@@ -611,6 +618,7 @@ pub fn main(a: &[&str]) {
     put("rep_certain", thousands(all_c));
     put("rep_wrong", thousands(all_w));
     assert_eq!(all_w, 0, "the text says that no certain call among the thinned copies is wrong");
+    assert_eq!(reps.g("15x", "apoe-wgs", minq)[2], 15, "the text says that 14 of the uncertain copies at 15x are of NA21144");
     {
         // the linked variant of the methods text, from the constants of the program
         let (l, t) = (apoewgs::db::LINKED, apoewgs::db::LINKED_T);
@@ -701,7 +709,7 @@ pub fn main(a: &[&str]) {
         sim.push((d.replace('x', "×"), a, b));
     }
     let sim_wrong: u64 = sim.iter().map(|(_, a, b)| a.g("apoe-wgs", "wrong") + b.g("apoe-wgs", "wrong")).sum();
-    assert!(sim_wrong == 1 && sim[3].1.g("apoe-wgs", "wrong") == 1 && sim[2].1.g("apoe-wgs", "right") == 103 && sim[3].1.g("apoe-wgs", "right") == 35, "the text names one wrong simulated call, e2/e4 at 5x, and the right calls of e2/e4");
+    assert!(sim_wrong == 1 && sim[3].1.g("apoe-wgs", "wrong") == 1 && sim[2].1.g("apoe-wgs", "right") == 123 && sim[3].1.g("apoe-wgs", "right") == 75, "the text names one wrong simulated call, e2/e4 at 5x, and the right calls of e2/e4");
     put("sim_wrong", sim_wrong.to_string());
     put("sim_n", sim[0].1.g("apoe-wgs", "n").to_string());
     put("sim_table", sim_table(&sim));
@@ -777,6 +785,29 @@ pub fn main(a: &[&str]) {
         put("u2m_wrong", w20.to_string());
         put("u2m_v1", v20.to_string());
         put("u2c_wrong", c20.to_string());
+        put("u2c_right", thousands(mixes(&res, "unseen2_current", "apoe-wgs", "right")));
+        put("u2f_right", thousands(mixes(&res, "unseen2", "apoe-wgs", "right")));
+    }
+    {
+        // the fifth unseen set, HGDP (validation/results/hgdp; the version before: hgdp_before)
+        for d in ["30x", "15x", "10x", "5x"] {
+            let (r, b) = (Res::load(&format!("{res}/hgdp/{d}.txt")), Res::load(&format!("{res}/hgdp_before/{d}.txt")));
+            assert_eq!(r.g("apoe-wgs", "wrong"), 0, "the text says none wrong on the unseen HGDP genomes");
+            let k = d.replace('x', "");
+            put("hg_n", r.g("apoe-wgs", "n").to_string());
+            put(&format!("hg{k}_right"), r.g("apoe-wgs", "right").to_string());
+            put(&format!("hg{k}_before"), b.g("apoe-wgs", "right").to_string());
+            put(&format!("hg{k}_b"), r.g("bcftools", "wrong").to_string());
+            let c = Res::load(&format!("{res}/hgdp_current/{d}.txt"));
+            assert_eq!(c.g("apoe-wgs", "wrong"), 0, "the text says none wrong with the current version");
+            put(&format!("hgc{k}_right"), c.g("apoe-wgs", "right").to_string());
+        }
+        put("hgcm_right", thousands(mixes(&res, "hgdp_current", "apoe-wgs", "right")));
+        put("hgcm_wrong", mixes(&res, "hgdp_current", "apoe-wgs", "wrong").to_string());
+        put("hgm_pairs", Res::load(&format!("{res}/hgdp/mix_20.txt")).g("apoe-wgs", "n").to_string());
+        for (k, dir, tool, what) in [("n", "hgdp", "apoe-wgs", "n"), ("right", "hgdp", "apoe-wgs", "right"), ("wrong", "hgdp", "apoe-wgs", "wrong"), ("b", "hgdp", "bcftools", "wrong"), ("before_right", "hgdp_before", "apoe-wgs", "right"), ("before_wrong", "hgdp_before", "apoe-wgs", "wrong")] {
+            put(&format!("hgm_{k}"), thousands(mixes(&res, dir, tool, what)));
+        }
     }
     {
         let t = read(&format!("{res}/trios.txt"));

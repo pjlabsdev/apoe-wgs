@@ -1,9 +1,9 @@
 # apoe-wgs-validate eval kgp_panel.tsv panel_unseen_2_mixed.txt mix_20_5x.apoe.jsonl.gz mix_20_5x.bcftools.tsv.gz
-apoe-wgs	n 407	right 240	wrong 4	uncertain 163	uncertain_best_right 133	double_het 14	double_het_right 4	phase_from_reads 1
+apoe-wgs	n 407	right 177	wrong 1	uncertain 229	uncertain_best_right 209	double_het 14	double_het_right 2	phase_from_reads 1
 bcftools	n 407	right 343	wrong 64	uncertain 0	double_het 14	double_het_right 8
-site	rs429358	apoe-wgs	right 274	wrong 3	uncertain 130
+site	rs429358	apoe-wgs	right 229	wrong 1	uncertain 177
 site	rs429358	bcftools	right 364	wrong 43	uncertain 0
-site	rs7412	apoe-wgs	right 346	wrong 3	uncertain 58
+site	rs7412	apoe-wgs	right 316	wrong 0	uncertain 91
 site	rs7412	bcftools	right 384	wrong 23	uncertain 0
 wrong	bcftools HG00245 truth e3/e3 call e3/e4
 wrong	bcftools HG00288 truth e3/e4 call e3/e3
@@ -14,7 +14,6 @@ wrong	apoe-wgs HG00346 truth e3/e3 call e3/e4
 wrong	bcftools HG00346 truth e3/e3 call e3/e4
 wrong	bcftools HG00365 truth e2/e4 call e3/e4
 wrong	bcftools HG00631 truth e3/e3 call e3/e4
-wrong	apoe-wgs HG00672 truth e3/e3 call e3/e4
 wrong	bcftools HG00672 truth e3/e3 call e3/e4
 wrong	bcftools HG01097 truth e3/e4 call e3/e3
 wrong	bcftools HG01112 truth e3/e3 call e2/e3
@@ -39,7 +38,6 @@ wrong	bcftools HG03157 truth e3/e4 call e3/e3
 wrong	bcftools HG03445 truth e2/e4 call e3/e4
 wrong	bcftools HG03457 truth e2/e4 call e2/e3
 wrong	bcftools HG03577 truth e2/e4 call e3/e4
-wrong	apoe-wgs HG03660 truth e3/e3 call e2/e3
 wrong	bcftools HG03660 truth e3/e3 call e2/e3
 wrong	bcftools HG03694 truth e3/e4 call e3/e3
 wrong	bcftools HG03709 truth e3/e4 call e3/e3
@@ -56,7 +54,6 @@ wrong	bcftools NA18521 truth e3/e4 call e3/e3
 wrong	bcftools NA18571 truth e2/e3 call e3/e3
 wrong	bcftools NA18636 truth e2/e3 call e3/e4
 wrong	bcftools NA18941 truth e3/e4 call e3/e3
-wrong	apoe-wgs NA19056 truth e3/e3 call e2/e3
 wrong	bcftools NA19056 truth e3/e3 call e2/e3
 wrong	bcftools NA19082 truth e4/e4 call e3/e4
 wrong	bcftools NA19184 truth e4/e4 call e3/e4

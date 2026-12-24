@@ -1,0 +1,56 @@
+# apoe-wgs-validate eval hgdp.tsv hgdp.txt 10x.apoe.jsonl.gz 10x.bcftools.tsv.gz
+apoe-wgs	n 808	right 788	wrong 0	uncertain 20	uncertain_best_right 20	double_het 15	double_het_right 15	phase_from_reads 11
+bcftools	n 808	right 759	wrong 49	uncertain 0	double_het 15	double_het_right 8
+site	rs429358	apoe-wgs	right 793	wrong 0	uncertain 15
+site	rs429358	bcftools	right 777	wrong 31	uncertain 0
+site	rs7412	apoe-wgs	right 803	wrong 0	uncertain 5
+site	rs7412	bcftools	right 790	wrong 18	uncertain 0
+wrong	bcftools HGDP00021 truth e3/e4 call e3/e3
+wrong	bcftools HGDP00025 truth e3/e4 call e3/e3
+wrong	bcftools HGDP00035 truth e2/e3 call e3/e3
+wrong	bcftools HGDP00043 truth e2/e4 call e2/e3
+wrong	bcftools HGDP00092 truth e2/e3 call e3/e3
+wrong	bcftools HGDP00100 truth e2/e3 call e3/e3
+wrong	bcftools HGDP00148 truth e2/e3 call e3/e3
+wrong	bcftools HGDP00177 truth e3/e4 call e3/e3
+wrong	bcftools HGDP00192 truth e3/e4 call e3/e3
+wrong	bcftools HGDP00264 truth e3/e4 call e3/e3
+wrong	bcftools HGDP00469 truth e2/e3 call e3/e3
+wrong	bcftools HGDP00536 truth e2/e3 call e3/e3
+wrong	bcftools HGDP00571 truth e2/e3 call e3/e3
+wrong	bcftools HGDP00626 truth e2/e3 call e3/e3
+wrong	bcftools HGDP00646 truth e2/e3 call e3/e3
+wrong	bcftools HGDP00648 truth e3/e4 call e3/e3
+wrong	bcftools HGDP00668 truth e3/e4 call e4/e4
+wrong	bcftools HGDP00677 truth e2/e3 call e3/e3
+wrong	bcftools HGDP00680 truth e2/e3 call e3/e3
+wrong	bcftools HGDP00750 truth e2/e3 call e3/e3
+wrong	bcftools HGDP00754 truth e2/e4 call e3/e4
+wrong	bcftools HGDP00772 truth e2/e3 call e3/e3
+wrong	bcftools HGDP00786 truth e2/e4 call e2/e3
+wrong	bcftools HGDP00800 truth e3/e4 call e3/e3
+wrong	bcftools HGDP00879 truth e2/e3 call e3/e3
+wrong	bcftools HGDP00880 truth e3/e4 call e3/e3
+wrong	bcftools HGDP00882 truth e3/e4 call e3/e3
+wrong	bcftools HGDP00889 truth e3/e4 call e3/e3
+wrong	bcftools HGDP00900 truth e2/e4 call e3/e4
+wrong	bcftools HGDP00905 truth e3/e4 call e3/e3
+wrong	bcftools HGDP00918 truth e2/e3 call e3/e3
+wrong	bcftools HGDP00926 truth e3/e4 call e3/e3
+wrong	bcftools HGDP00933 truth e3/e4 call e3/e3
+wrong	bcftools HGDP00948 truth e3/e4 call e3/e3
+wrong	bcftools HGDP01031 truth e2/e4 call e1/e4
+wrong	bcftools HGDP01064 truth e3/e4 call e4/e4
+wrong	bcftools HGDP01101 truth e2/e3 call e3/e3
+wrong	bcftools HGDP01104 truth e3/e4 call e3/e3
+wrong	bcftools HGDP01230 truth e2/e4 call e2/e3
+wrong	bcftools HGDP01234 truth e3/e4 call e3/e3
+wrong	bcftools HGDP01239 truth e3/e4 call e3/e3
+wrong	bcftools HGDP01290 truth e3/e4 call e3/e3
+wrong	bcftools HGDP01291 truth e3/e4 call e3/e3
+wrong	bcftools HGDP01334 truth e2/e4 call e2/e3
+wrong	bcftools HGDP01358 truth e3/e4 call e3/e3
+wrong	bcftools HGDP01381 truth e3/e4 call e3/e3
+wrong	bcftools HGDP01386 truth e3/e4 call e4/e4
+wrong	bcftools HGDP01397 truth e3/e4 call e3/e3
+wrong	bcftools HGDP01403 truth e3/e4 call e3/e3

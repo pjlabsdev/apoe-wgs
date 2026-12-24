@@ -1,0 +1,5 @@
+# apoe-wgs-validate e4 hgdp.tsv hgdp.txt 30x.apoe.jsonl.gz 30x.bcftools.tsv.gz
+apoe-wgs diplotype	n 808	right 805	wrong 0	uncertain 3
+apoe-wgs e4_count	n 808	right 807	wrong 0	uncertain 1
+bcftools e4_count	n 808	right 808	wrong 0	uncertain 0
+e4_count certain where the diplotype is uncertain	2

@@ -204,8 +204,21 @@ fn readme_mixes_and_fourth_unseen_set() {
     let old = |pre: &str, ps: &[&str], ds: &[&str]| -> u64 { ps.iter().flat_map(|p| ds.iter().map(move |d| format!("version-1.0.0/{pre}{p}{d}"))).map(|f| res(&f, "apoe-wgs", "wrong").parse::<u64>().unwrap()).sum() };
     let (o1, o2) = (old("mix_", &["02", "05", "10", "20"], &["_15x", "_10x", "_5x"]), old("unseen2_mix_", &["05", "10", "20"], &["", "_15x", "_10x", "_5x"]));
     let low: u64 = ["02", "05", "10", "20"].iter().flat_map(|p| ["15x", "10x", "5x"].map(|d| format!("mix/{p}_{d}"))).map(|f| res(&f, "apoe-wgs", "wrong").parse::<u64>().unwrap()).sum();
-    assert!(flat.contains(&format!("({low} of these 2 664 results below 30x; version 1.0.0: {o1},")), "{low} {o1}");
+    assert!(flat.contains(&format!("Here {low} of these 2 664 results below 30x are certain and wrong (version 1.0.0: {o1},")), "{low} {o1}");
     assert!(flat.contains(&format!("and version 1.0.0 {o2} times")), "{o2}");
+    // the fifth unseen set: the frozen version, the version before and the current one
+    let sum = |set: &str, tool: &str, k: &str| -> u64 { ["05", "10", "20"].iter().flat_map(|p| ["", "_15x", "_10x", "_5x"].map(|d| format!("{set}/mix_{p}{d}"))).map(|f| res(&f, tool, k).parse::<u64>().unwrap()).sum() };
+    let sp = |n: u64| if n >= 1000 { format!("{} {:03}", n / 1000, n % 1000) } else { n.to_string() };
+    for d in ["30x", "15x", "10x", "5x"] {
+        let want = format!("| {d} | 808 | {} | {} | {} |", ["right", "wrong", "uncertain"].map(|k| res(&format!("hgdp/{d}"), "apoe-wgs", k)).join(" | "), res(&format!("hgdp_before/{d}"), "apoe-wgs", "right"), res(&format!("hgdp/{d}"), "bcftools", "wrong"));
+        assert!(t.contains(&want), "README lacks {want}");
+        assert_eq!(res(&format!("hgdp_current/{d}"), "apoe-wgs", "wrong"), "0");
+    }
+    let (w, b) = (sum("hgdp", "apoe-wgs", "wrong"), sum("hgdp_before", "apoe-wgs", "wrong"));
+    let want = format!("Of these 4 848 results {w} are certain and wrong (version before: {b}, bcftools: {}). The price: {} are right and certain instead of {}.", sum("hgdp", "bcftools", "wrong"), sp(sum("hgdp", "apoe-wgs", "right")), sp(sum("hgdp_before", "apoe-wgs", "right")));
+    assert!(flat.contains(&want), "README lacks {want}");
+    let want = format!("and in the mixtures {} right and {} wrong", sp(sum("hgdp_current", "apoe-wgs", "right")), sum("hgdp_current", "apoe-wgs", "wrong"));
+    assert!(flat.contains(&want), "README lacks {want}");
     let cur = ["02", "05", "10", "20"].map(|p| res(&format!("trio_mix/{p}"), "apoe-wgs", "right"));
     assert!(flat.contains(&format!("version calls {}, {}, {} and {} of them right and certain", cur[0], cur[1], cur[2], cur[3])));
     assert!(["02", "05", "10", "20"].iter().all(|p| res(&format!("trio_mix/{p}"), "apoe-wgs", "wrong") == "0"));

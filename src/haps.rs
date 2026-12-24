@@ -6,7 +6,9 @@
 use crate::align::Obs;
 use crate::call::HAPS;
 use crate::db::{PANEL, PANEL_SKIP};
+use crate::around::Evidence;
 use std::sync::OnceLock;
+use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 
 /// distinct chromosomes of the window in the 1000 Genomes phased panel (3 202 genomes, 6 404
 /// chromosomes): one digit per entry of db::PANEL (0 reference base, 1 other base), then how many
@@ -82,6 +84,14 @@ pub fn common(allele: usize) -> Vec<bool> {
     table().iter().max_by(|a, b| a.counts[allele].total_cmp(&b.counts[allele])).unwrap().alleles.clone()
 }
 
+/// surroundings of the same allele that differ from the most frequent ones at the most variants,
+/// among those seen at least 20 times, for the tests
+#[cfg(test)]
+pub fn another(allele: usize) -> Vec<bool> {
+    let c = common(allele);
+    table().iter().filter(|h| h.counts[allele] >= 20.0).max_by_key(|h| h.alleles.iter().zip(&c).filter(|(x, y)| x != y).count()).unwrap().alleles.clone()
+}
+
 /// what is asked: the APOE alleles, or the genotype of one known variant (index into PANEL)
 #[derive(Clone, Copy, PartialEq)]
 pub enum Target {
@@ -95,6 +105,9 @@ struct Cand {
     around: Option<Vec<bool>>,
     allele: usize,
     weight: f64,
+    /// weight as a chromosome of another person: only combinations that were counted, and the
+    /// unknown surroundings
+    foreign: f64,
 }
 
 fn candidates(t: &[Row], target: Target) -> Vec<Cand> {
@@ -128,11 +141,11 @@ fn candidates(t: &[Row], target: Target) -> Vec<Cand> {
         let n: f64 = counts.iter().sum();
         for (k, f) in freq.iter().enumerate() {
             let share = (1.0 - NOVEL) * (counts[k] + PSEUDO * f) / (n + PSEUDO) + NOVEL * f;
-            v.push(Cand { around: Some(around.clone()), allele: k, weight: (1.0 - UNKNOWN) * n / all * share });
+            v.push(Cand { around: Some(around.clone()), allele: k, weight: (1.0 - UNKNOWN) * n / all * share, foreign: (1.0 - UNKNOWN) * counts[k] / all });
         }
     }
     for (k, f) in freq.iter().enumerate() {
-        v.push(Cand { around: None, allele: k, weight: UNKNOWN * f });
+        v.push(Cand { around: None, allele: k, weight: UNKNOWN * f, foreign: UNKNOWN * f });
     }
     v
 }
@@ -144,6 +157,193 @@ const FOREIGN: f64 = 0.1;
 
 fn shares() -> Vec<(f64, f64)> {
     std::iter::once((0.0, 1.0 - FOREIGN)).chain(SHARES.map(|x| (x, FOREIGN / SHARES.len() as f64))).collect()
+}
+
+/// The shares when the variants around the window are read too: they tell the share more exactly,
+/// so the steps are finer.
+const FINE: [f64; 8] = [0.02, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.4];
+/// Probability of foreign DNA beforehand when the variants around the window are read. A small
+/// share is much more common than a large one: each share counts with its power of -1.5. With 0.1
+/// spread evenly over the shares, 696 instead of 711 of 798 thinned genomes at 5x were certain.
+const FOREIGN_FINE: f64 = 0.05;
+
+/// the evidence of the variants around the window for the shares used here
+pub fn weigh_around(frags: Vec<crate::around::Frag>, dedup: bool, min_bq: u8) -> Evidence {
+    let s: Vec<f64> = std::iter::once(0.0).chain(FINE).collect();
+    crate::around::weigh(frags, &s, &LESS, dedup, min_bq)
+}
+
+/// the variants around the window show one person only
+pub fn one_person(e: &Evidence) -> bool {
+    e.one_person(&std::iter::once(0.0).chain(FINE).collect::<Vec<_>>())
+}
+
+/// shares with the logarithm of their probability before the reads of the window are seen
+fn grid_of(around: Option<&Evidence>) -> Vec<(f64, f64)> {
+    match around {
+        None => shares().into_iter().map(|(g, p)| (g, p.ln())).collect(),
+        Some(e) => std::iter::once((0.0, 1.0 - FOREIGN_FINE)).chain(FINE.map(|x| (x, x.powf(-1.5) * FOREIGN_FINE / FINE.iter().map(|y| y.powf(-1.5)).sum::<f64>()))).zip(&e.foreign).map(|((g, p), l)| (g, p.ln() + l)).collect(),
+    }
+}
+
+/// How far the sums over own pairs of chromosomes and over foreign persons go: the best `own` own
+/// pairs beside every foreign pair with one of the `first` best chromosomes, and every own pair
+/// beside the best `persons` foreign persons found that way.
+struct Effort {
+    own: usize,
+    first: usize,
+    persons: usize,
+}
+
+/// Enough while foreign DNA is unlikely. Where it is likely, the short sums were up to 15 Phred too
+/// sure in 5 of 156 mixtures (the right own pair stood far down), the long ones cost about a second.
+const SHORT: Effort = Effort { own: 3, first: 6, persons: 5 };
+const LONG: Effort = Effort { own: 16, first: 16, persons: 40 };
+/// probability of foreign DNA after the short sums from which on the long ones are taken
+const LONG_FROM: f64 = 0.2;
+
+/// Logarithm of the product over all fragments of `with` plus each entry of the line; one line of
+/// the matrix after the other, so that the loop runs on whole registers. `most`: largest entry of
+/// each line
+fn products(lines: &[Vec<f32>], most: &[f64], with: impl Fn(usize) -> f64) -> Vec<f64> {
+    let n = lines.first().map_or(0, |r| r.len());
+    let (mut l, mut p) = (vec![0f64; n], vec![1f32; n]);
+    // every line is divided by its largest possible value, so that the logarithm is needed only
+    // now and then; what falls below f32 on the way is far too small to matter
+    let mut scale = 0.0;
+    for (i, r) in lines.iter().enumerate() {
+        let w = with(i);
+        let top = w + most[i];
+        scale += top.ln();
+        let (w, t) = ((w / top) as f32, (1.0 / top) as f32);
+        for (p, x) in p.iter_mut().zip(r) {
+            *p *= w + x * t;
+        }
+        if i % 64 == 63 || i + 1 == lines.len() {
+            for (l, p) in l.iter_mut().zip(p.iter_mut()) {
+                *l += p.max(f32::MIN_POSITIVE).ln() as f64;
+                *p = 1.0;
+            }
+        }
+    }
+    l.iter_mut().for_each(|l| *l += scale);
+    l
+}
+
+fn largest(lines: &[Vec<f32>]) -> Vec<f64> {
+    lines.iter().map(|r| r.iter().cloned().fold(0.0, f32::max) as f64).collect()
+}
+
+/// The foreign DNA comes from one person with two chromosomes, not read by read from the whole
+/// population: a foreign e4/e4 at 20 % puts e4 on every fifth read. All pairs of known chromosomes
+/// of that person beside one own pair (`own`: probability of each fragment from the own chromosomes
+/// with their share, `each`: per fragment the same for every foreign chromosome with half the
+/// foreign share, `most`: the largest of them, `mean`: for the average one), as logarithm and pair.
+fn persons(own: &[f64], each: &[Vec<f32>], most: &[f64], weight: &[f64], mean: &[f64], n: usize) -> Vec<(f64, usize, usize)> {
+    // the best first chromosomes, each beside an average second one
+    let mut first: Vec<(f64, usize)> = products(each, most, |i| own[i] + mean[i]).into_iter().zip(weight).enumerate().map(|(c, (l, w))| (l + w.ln(), c)).collect();
+    first.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    first.truncate(n);
+    let mut l = vec![];
+    for (i, &(_, c)) in first.iter().enumerate() {
+        for (d, x) in products(each, most, |i| own[i] + each[i][c] as f64).into_iter().enumerate() {
+            // a pair of two of the best comes up once; every pair of different ones counts twice
+            if !first[..i].iter().any(|x| x.1 == d) {
+                l.push((x + (weight[c] * weight[d] * if c == d { 1.0 } else { 2.0 }).ln(), c.min(d), c.max(d)));
+            }
+        }
+    }
+    l
+}
+
+/// threads for the sums over the foreign person (main.rs sets the number given on the command line)
+pub static THREADS: AtomicUsize = AtomicUsize::new(1);
+
+/// Own chromosomes per allele that are paired with each other (the best ones beside their best partner)
+const OWN_FIRST: usize = 24;
+
+/// Foreign share `g` from one person: per diplotype the logarithm of the largest term and the sum
+/// relative to it; None for those that are not wanted.
+fn people(rows: &[Vec<f64>], mean: &[f64], cand: &[Cand], dips: &[(usize, usize)], g: f64, effort: &Effort, wanted: &dyn Fn(usize) -> bool) -> Vec<Option<(f64, f64)>> {
+    let k = (1.0 - g) / 2.0;
+    let max: Vec<f64> = rows.iter().map(|r| r.iter().cloned().fold(0.0, f64::max)).collect();
+    let rank: Vec<f64> = (0..cand.len()).map(|a| ln_prod(rows.iter().zip(&max).zip(mean).map(|((r, m), f)| k * (r[a] + m) + g * f)) + cand[a].weight.ln()).collect();
+    let mut own: Vec<Vec<usize>> = vec![];
+    for x in 0..=cand.iter().map(|c| c.allele).max().unwrap() {
+        let mut v: Vec<usize> = (0..cand.len()).filter(|&a| cand[a].allele == x).collect();
+        v.sort_by(|&a, &b| rank[b].total_cmp(&rank[a]).then(a.cmp(&b)));
+        v.truncate(OWN_FIRST);
+        own.push(v);
+    }
+    let other: Vec<usize> = (0..cand.len()).filter(|&a| cand[a].foreign > 0.0).collect();
+    let all: f64 = other.iter().map(|&a| cand[a].foreign).sum();
+    let weight: Vec<f64> = other.iter().map(|&a| cand[a].foreign / all).collect();
+    let each: Vec<Vec<f32>> = rows.iter().map(|r| other.iter().map(|&a| (g / 2.0 * r[a]) as f32).collect()).collect();
+    let most = largest(&each);
+    let half: Vec<f64> = mean.iter().map(|f| g / 2.0 * f).collect();
+    let one = |&(x, y): &(usize, usize)| -> (f64, f64) {
+        let mut pairs: Vec<(usize, usize)> = vec![];
+        for (i, &a) in own[x].iter().enumerate() {
+            pairs.extend((if x == y { &own[y][i..] } else { &own[y][..] }).iter().map(|&b| (a, b)));
+        }
+        let prior: Vec<f64> = pairs.iter().map(|&(a, b)| (cand[a].weight * cand[b].weight * if a == b { 1.0 } else { 2.0 }).ln()).collect();
+        let lines: Vec<Vec<f32>> = rows.iter().map(|r| pairs.iter().map(|&(a, b)| (k * (r[a] + r[b])) as f32).collect()).collect();
+        let high = largest(&lines);
+        let beside = |f: &dyn Fn(usize) -> f64| -> Vec<f64> { products(&lines, &high, f).iter().zip(&prior).map(|(l, w)| l + w).collect() };
+        let best = |l: &[f64], skip: &[usize]| (0..l.len()).filter(|i| !skip.contains(i)).max_by(|&a, &b| l[a].total_cmp(&l[b]).then(b.cmp(&a)));
+        let mut done: Vec<usize> = vec![];
+        let mut terms: Vec<f64> = vec![];
+        let mut found: std::collections::BTreeMap<(usize, usize), f64> = Default::default();
+        let mut look = |o: usize, done: &mut Vec<usize>, terms: &mut Vec<f64>| -> (usize, usize) {
+            let l = persons(&lines.iter().map(|r| r[o] as f64).collect::<Vec<_>>(), &each, &most, &weight, &half, effort.first);
+            done.push(o);
+            let mut top = (f64::MIN, 0, 0);
+            for &(l, c, d) in &l {
+                let l = l + prior[o];
+                terms.push(l);
+                if l > top.0 {
+                    top = (l, c, d);
+                }
+                let e = found.entry((c, d)).or_insert(f64::MIN);
+                *e = e.max(l);
+            }
+            (top.1, top.2)
+        };
+        // Ranked beside the average foreign person alone, the right own pair can stand far
+        // down: the best one finds its most likely foreign person, then the others are ranked
+        // beside that person
+        let (c, d) = look(best(&beside(&|i| 2.0 * half[i]), &[]).unwrap(), &mut done, &mut terms);
+        let l = beside(&|i| (each[i][c] + each[i][d]) as f64);
+        while done.len() < effort.own {
+            let Some(o) = best(&l, &done) else { break };
+            look(o, &mut done, &mut terms);
+        }
+        let mut found: Vec<((usize, usize), f64)> = found.into_iter().collect();
+        found.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+        for ((c, d), _) in found.into_iter().take(effort.persons) {
+            let w = (weight[c] * weight[d] * if c == d { 1.0 } else { 2.0 }).ln();
+            let l = beside(&|i| (each[i][c] + each[i][d]) as f64);
+            terms.extend(l.iter().enumerate().filter(|(o, _)| !done.contains(o)).map(|(_, l)| l + w));
+        }
+        let t = terms.iter().cloned().fold(f64::MIN, f64::max);
+        (t, terms.iter().map(|x| (x - t).exp()).sum())
+    };
+    // the diplotypes are shared among the threads; the result does not depend on their number
+    let todo: Vec<usize> = (0..dips.len()).filter(|&i| wanted(i)).collect();
+    let mut out = vec![None; dips.len()];
+    let next = AtomicUsize::new(0);
+    let work = || -> Vec<(usize, (f64, f64))> { std::iter::from_fn(|| todo.get(next.fetch_add(1, Relaxed)).map(|&i| (i, one(&dips[i])))).collect() };
+    let done: Vec<(usize, (f64, f64))> = match THREADS.load(Relaxed).min(todo.len()) {
+        0 | 1 => work(),
+        n => std::thread::scope(|sc| {
+            let hs: Vec<_> = (0..n).map(|_| sc.spawn(work)).collect();
+            hs.into_iter().flat_map(|h| h.join().expect("model thread")).collect()
+        }),
+    };
+    for (i, r) in done {
+        out[i] = Some(r);
+    }
+    out
 }
 
 pub struct Posterior {
@@ -170,13 +370,16 @@ const LESS: [f64; 3] = [0.1, 0.2, 0.3];
 
 /// weight of every genotype under unequal shares, relative to exp(`total`); terms below 1e-7 of it
 /// are left out
-fn uneven(rows: &[Vec<f64>], cand: &[Cand], dips: &[(usize, usize)], total: f64) -> Vec<f64> {
+fn uneven(rows: &[Vec<f64>], cand: &[Cand], dips: &[(usize, usize)], total: f64, around: Option<&Evidence>) -> Vec<f64> {
     let mut w = vec![0f64; dips.len()];
     let cut = total - 16.1;
     let max: Vec<f64> = rows.iter().map(|r| r.iter().cloned().fold(0.0, f64::max)).collect();
     let heaviest = cand.iter().map(|c| c.weight).fold(0.0, f64::max);
-    for s in LESS {
+    for (i, s) in LESS.into_iter().enumerate() {
         let prior = UNEVEN / LESS.len() as f64;
+        // the variants around the window for these unequal shares
+        let far = around.map_or(0.0, |e| e.uneven[i]);
+        let cut = cut - far;
         // candidates for the common and for the rare chromosome that can reach the limit at all
         let can = |share: f64| -> Vec<usize> { (0..cand.len()).filter(|&a| ln_prod(rows.iter().zip(&max).map(|(r, m)| share * r[a] + (1.0 - share) * m)) + (cand[a].weight * heaviest * prior).ln() > cut).collect() };
         let (more, less) = (can(1.0 - s), can(s));
@@ -192,7 +395,7 @@ fn uneven(rows: &[Vec<f64>], cand: &[Cand], dips: &[(usize, usize)], total: f64)
                 }
                 if l >= cut {
                     let k = (ca.allele.min(cb.allele), ca.allele.max(cb.allele));
-                    w[dips.iter().position(|x| *x == k).unwrap()] += (l - total).exp();
+                    w[dips.iter().position(|x| *x == k).unwrap()] += (l + far - total).exp();
                 }
             }
         }
@@ -214,7 +417,7 @@ fn ln_prod(it: impl Iterator<Item = f64>) -> f64 {
 
 /// Probability of each genotype of the target and of each share of foreign DNA from all fragments
 /// and the known chromosomes. A foreign fragment is one of a chromosome drawn from the panel.
-pub fn posterior(frags: &[Shown], target: Target) -> Posterior {
+pub fn posterior(frags: &[Shown], target: Target, around: Option<&Evidence>) -> Posterior {
     let t = table();
     let cand = candidates(t, target);
     let all: f64 = t.iter().flat_map(|r| r.counts).sum();
@@ -273,7 +476,7 @@ pub fn posterior(frags: &[Shown], target: Target) -> Posterior {
             dips.push((a, b));
         }
     }
-    let grid = shares();
+    let grid = grid_of(around);
     let max: Vec<f64> = rows.iter().map(|r| r.iter().cloned().fold(0.0, f64::max)).collect();
     let nf = rows.len();
     // (diplotype, share) -> logarithm of the largest term and the sum relative to it
@@ -284,17 +487,21 @@ pub fn posterior(frags: &[Shown], target: Target) -> Posterior {
     let mut upper: Vec<Vec<f64>> = vec![];
     for &(g, pg) in &grid {
         let k = (1.0 - g) / 2.0;
-        let up: Vec<f64> = (0..cand.len()).map(|a| ln_prod((0..nf).map(|f| k * (rows[f][a] + max[f]) + g * foreign[f])) + (2.0 * cand[a].weight * pg).ln()).collect();
+        let up: Vec<f64> = (0..cand.len()).map(|a| ln_prod((0..nf).map(|f| k * (rows[f][a] + max[f]) + g * foreign[f])) + (2.0 * cand[a].weight).ln() + pg).collect();
         let mut a = (0..cand.len()).max_by(|&x, &y| up[x].total_cmp(&up[y])).unwrap();
         for _ in 0..3 {
-            let with: Vec<f64> = (0..cand.len()).map(|b| ln_prod((0..nf).map(|f| k * (rows[f][a] + rows[f][b]) + g * foreign[f])) + (cand[a].weight * cand[b].weight * pg).ln()).collect();
+            let with: Vec<f64> = (0..cand.len()).map(|b| ln_prod((0..nf).map(|f| k * (rows[f][a] + rows[f][b]) + g * foreign[f])) + (cand[a].weight * cand[b].weight).ln() + pg).collect();
             let b = (0..cand.len()).max_by(|&x, &y| with[x].total_cmp(&with[y])).unwrap();
             bound = bound.max(with[b]);
             a = b;
         }
         upper.push(up);
     }
+    let likely = grid.iter().map(|x| x.1).fold(f64::MIN, f64::max);
     for (gi, &(g, pg)) in grid.iter().enumerate() {
+        if around.is_some() && g > 0.0 {
+            continue;
+        }
         let k = (1.0 - g) / 2.0;
         // 1e-9 of the largest term
         let cut = bound - 20.7;
@@ -312,7 +519,7 @@ pub fn posterior(frags: &[Shown], target: Target) -> Posterior {
                 rest[i] = rest[i + 1] + part.iter().zip(&most[i * PART..]).map(|(r, x)| r[a] + x).product::<f64>().ln();
             }
             logs.clear();
-            logs.extend((0..=a).map(|b| (cand[keep[a]].weight * cand[keep[b]].weight * pg * if a == b { 1.0 } else { 2.0 }).ln()));
+            logs.extend((0..=a).map(|b| (cand[keep[a]].weight * cand[keep[b]].weight * if a == b { 1.0 } else { 2.0 }).ln() + pg));
             for (i, part) in m.chunks(PART).enumerate() {
                 prod.clear();
                 prod.resize(left.len(), 1f64);
@@ -359,6 +566,26 @@ pub fn posterior(frags: &[Shown], target: Target) -> Posterior {
             }
         }
     }
+    if around.is_some() {
+        for (round, effort) in [SHORT, LONG].into_iter().enumerate() {
+            // the long sums only where the short ones are within 1e-11 of the best
+            let least = top.iter().cloned().fold(f64::MIN, f64::max) - 25.0;
+            let before = top.clone();
+            // 1e-9 beforehand: such a share does not matter
+            for (gi, &(g, pg)) in grid.iter().enumerate().filter(|(_, x)| x.0 > 0.0 && x.1 > likely - 20.7) {
+                for (d, r) in people(&rows, &foreign, &cand, &dips, g, &effort, &|d| round == 0 || before[d * grid.len() + gi] > least).into_iter().enumerate() {
+                    let Some((t, s)) = r else { continue };
+                    (top[d * grid.len() + gi], sum[d * grid.len() + gi]) = (t + pg, s);
+                }
+            }
+            let m = top.iter().cloned().fold(f64::MIN, f64::max);
+            let of = |own: bool| (0..top.len()).filter(|i| (grid[i % grid.len()].0 == 0.0) == own && sum[*i] > 0.0).map(|i| (top[i] - m).exp() * sum[i]).sum::<f64>();
+            let (one, two) = (of(true), of(false));
+            if two < LONG_FROM * (one + two) {
+                break;
+            }
+        }
+    }
     let m = top.iter().cloned().fold(f64::MIN, f64::max);
     let w: Vec<f64> = top.iter().zip(&sum).map(|(t, s)| if *s > 0.0 { (t - m).exp() * s } else { 0.0 }).collect();
     let z: f64 = w.iter().sum();
@@ -368,9 +595,15 @@ pub fn posterior(frags: &[Shown], target: Target) -> Posterior {
     let mut objection = 0.0;
     if foreign[0].1 < 0.5 {
         let best = (0..dips.len()).max_by(|&a, &b| genotypes[a].1.total_cmp(&genotypes[b].1)).unwrap();
-        let mut u = uneven(&rows, &cand, &dips, m + z.ln());
+        let mut u = uneven(&rows, &cand, &dips, m + z.ln(), around);
+        // unequal shares that lead to the same genotype are no objection to it: HG02602 is e4/e4 with
+        // 58 of 58 reads, although one of its chromosomes has a share of about 0.2 only
+        let same = if around.is_some() { u[best] } else { 0.0 };
         u[best] = 0.0;
-        let all: f64 = u.iter().sum();
+        let all: f64 = u.iter().sum::<f64>() / (1.0 + same);
+        for x in u.iter_mut() {
+            *x /= 1.0 + same;
+        }
         objection = all / (1.0 + all);
         // it lowers the quality of the most likely genotype and never replaces it
         let scale = if all > 0.0 { (0.9 * genotypes[best].1 / all).min(1.0) } else { 0.0 };

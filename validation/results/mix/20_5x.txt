@@ -1,9 +1,9 @@
 # apoe-wgs-validate eval hprc.tsv hprc.txt 20_5x.apoe.jsonl.gz 20_5x.bcftools.tsv.gz
-apoe-wgs	n 222	right 127	wrong 0	uncertain 95	uncertain_best_right 84	double_het 4	double_het_right 1	phase_from_reads 0
+apoe-wgs	n 222	right 103	wrong 0	uncertain 119	uncertain_best_right 110	double_het 4	double_het_right 1	phase_from_reads 0
 bcftools	n 222	right 200	wrong 22	uncertain 0	double_het 4	double_het_right 4
-site	rs429358	apoe-wgs	right 154	wrong 0	uncertain 68
+site	rs429358	apoe-wgs	right 134	wrong 0	uncertain 88
 site	rs429358	bcftools	right 207	wrong 15	uncertain 0
-site	rs7412	apoe-wgs	right 182	wrong 0	uncertain 40
+site	rs7412	apoe-wgs	right 164	wrong 0	uncertain 58
 site	rs7412	bcftools	right 214	wrong 8	uncertain 0
 wrong	bcftools HG00329 truth e4/e4 call e3/e4
 wrong	bcftools HG00350 truth e3/e4 call e3/e3

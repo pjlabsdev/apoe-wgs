@@ -4,6 +4,62 @@
 
 - DOI of the software on Zenodo (10.5281/zenodo.25129892, all versions; 1.0.0: 10.5281/zenodo.25129893) in the result page, the report part,
   the software report, the README and `CITATION.cff`; the README names the release packages.
+- Foreign DNA (`APOE_SURROUNDINGS=0`: as before, byte-identical TSV, JSON and details on 180 test
+  inputs). In the 7 kb of the window two people often look the same, and 20 % of a second person stayed
+  unseen in most samples at 5x. Where the whole window is needed, 113 common variants in the 60 kb around it
+  (`data/surroundings.tsv`, chr19:44880001-44940000, recognised by 31-mers without alignment) now show how
+  likely each share of foreign DNA is, and that DNA is one second person with two chromosomes instead of
+  random chromosomes of the population. New JSON field `surroundings` and log decision `surroundings`; no
+  other field, column or command changed. Two more objections: a homozygous site is never certain
+  against 30 % or more reads of the other allele, and the two sites decide only when the window
+  supports them with quality 30 as well (before: 25). Unequal shares of a genome's own two
+  chromosomes no longer object when both carry the same allele. Heterozygous promoter variants are checked
+  against a second person that the surroundings show. Right and certain, before -> now:
+
+  | set | before right | wrong | now right | wrong |
+  |---|---|---|---|---|
+  | 222 HPRC mixtures at four depths, 2 % foreign (888) | 846 | 0 | 838 | 0 |
+  | 222 HPRC mixtures at four depths, 5 % foreign (888) | 830 | 0 | 811 | 0 |
+  | 222 HPRC mixtures at four depths, 10 % foreign (888) | 790 | 0 | 768 | 0 |
+  | 222 HPRC mixtures at four depths, 20 % foreign (888) | 687 | 3 | 657 | 0 |
+  | 407 panel mixtures at four depths, 5 % foreign (1 628) | 1525 | 0 | 1486 | 0 |
+  | 407 panel mixtures at four depths, 10 % foreign (1 628) | 1456 | 0 | 1401 | 0 |
+  | 407 panel mixtures at four depths, 20 % foreign (1 628) | 1249 | 10 | 1140 | 1 |
+  | 428 mixed trio children at 30x, 2 % foreign | 428 | 0 | 428 | 0 |
+  | 428 mixed trio children at 30x, 5 % foreign | 427 | 0 | 426 | 0 |
+  | 428 mixed trio children at 30x, 10 % foreign | 419 | 0 | 419 | 0 |
+  | 428 mixed trio children at 30x, 20 % foreign | 367 | 0 | 388 | 0 |
+  | 815 panel genomes, 30x | 814 | 0 | 815 | 0 |
+  | 815 panel genomes, 15x | 814 | 0 | 814 | 0 |
+  | 815 panel genomes, 10x | 810 | 0 | 809 | 0 |
+  | 815 panel genomes, 5x | 738 | 0 | 739 | 0 |
+  | 808 unseen HGDP genomes, 30x | 806 | 0 | 805 | 0 |
+  | 808 unseen HGDP genomes, 15x | 806 | 0 | 806 | 0 |
+  | 808 unseen HGDP genomes, 10x | 788 | 0 | 787 | 0 |
+  | 808 unseen HGDP genomes, 5x | 656 | 0 | 649 | 0 |
+  | 404 unseen HGDP mixtures at four depths, 5 % foreign (1 616) | 1452 | 0 | 1377 | 0 |
+  | 404 unseen HGDP mixtures at four depths, 10 % foreign (1 616) | 1353 | 4 | 1259 | 0 |
+  | 404 unseen HGDP mixtures at four depths, 20 % foreign (1 616) | 1143 | 16 | 1010 | 3 |
+  | 4 440 thinned HPRC copies, 15x | 4427 | 0 | 4425 | 0 |
+  | 4 440 thinned HPRC copies, 10x | 4404 | 0 | 4399 | 0 |
+  | 4 440 thinned HPRC copies, 5x | 4048 | 0 | 4063 | 0 |
+  | 4 440 thinned HPRC copies, 3x | 3051 | 0 | 3141 | 0 |
+  | 140 simulated ε2/ε4 genomes, 15x | 132 | 0 | 136 | 0 |
+  | 140 simulated ε2/ε4 genomes, 10x | 103 | 0 | 123 | 0 |
+  | 140 simulated ε2/ε4 genomes, 5x | 35 | 1 | 75 | 1 |
+
+  Worse than before: foreign DNA makes more results uncertain, because its real share is now seen.
+  Samples whose window is needed take longer (cloud computer, one thread, median of 8 region CRAMs or 6
+  mixtures, before -> now: 30x 0.18 -> 0.28 s, 15x 0.24 -> 0.41 s, 10x 0.19 -> 0.33 s, 5x 0.15 -> 0.25 s, with
+  20 % foreign DNA 0.39 -> 1.58 s at 30x and 0.11 -> 0.92 s at 5x; bcftools about 0.3 s on each). Where both
+  sites and the promoter are clear, the time is the same.
+- FASTQ reads that come from elsewhere in the genome are sorted out in one pass with a small bit table
+  (`APOE_SCREEN=0`: off, same result), so the 31-mers around the window cost almost nothing: 3.2 million
+  reads 5.5 s (before: 5.3 s; without the table about twice as long).
+- `apoe-wgs-validate surroundings` builds the table of these variants.
+- Fifth unseen set: 808 genomes of the Human Genome Diversity Project and 404 mixtures of them, measured
+  once with the frozen model (`validation/results/hgdp`; the version before: `hgdp_before`). The objection
+  of unequal shares was corrected afterwards; `hgdp_current` is the version with it.
 - Known chromosomes of the whole window (`APOE_HAPLOTYPES=0`: as in 1.0.0, byte-identical TSV, JSON
   and details on 120 test inputs). When a site has fewer than 25 fragments, or quality, allele
   balance or mixture test leave a doubt, every pair of the 184 different chromosomes of the phased

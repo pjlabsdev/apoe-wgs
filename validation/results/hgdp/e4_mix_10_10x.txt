@@ -1,0 +1,24 @@
+# apoe-wgs-validate e4 hgdp.tsv hgdp_mixed.txt mix_10_10x.apoe.jsonl.gz mix_10_10x.bcftools.tsv.gz
+apoe-wgs diplotype	n 404	right 312	wrong 0	uncertain 92
+apoe-wgs e4_count	n 404	right 332	wrong 0	uncertain 72
+bcftools e4_count	n 404	right 385	wrong 19	uncertain 0
+e4_count certain where the diplotype is uncertain	20
+wrong	bcftools	HGDP00025	truth e3/e4	e4 count 0
+wrong	bcftools	HGDP00072	truth e3/e4	e4 count 0
+wrong	bcftools	HGDP00177	truth e3/e4	e4 count 0
+wrong	bcftools	HGDP00545	truth e4/e4	e4 count 1
+wrong	bcftools	HGDP00716	truth e3/e4	e4 count 0
+wrong	bcftools	HGDP00817	truth e3/e4	e4 count 0
+wrong	bcftools	HGDP00880	truth e3/e4	e4 count 0
+wrong	bcftools	HGDP00926	truth e3/e4	e4 count 0
+wrong	bcftools	HGDP00933	truth e3/e4	e4 count 0
+wrong	bcftools	HGDP00948	truth e3/e4	e4 count 0
+wrong	bcftools	HGDP01064	truth e3/e4	e4 count 2
+wrong	bcftools	HGDP01234	truth e3/e4	e4 count 0
+wrong	bcftools	HGDP01318	truth e3/e3	e4 count 1
+wrong	bcftools	HGDP01358	truth e3/e4	e4 count 0
+wrong	bcftools	HGDP01381	truth e3/e4	e4 count 0
+wrong	bcftools	HGDP01386	truth e3/e4	e4 count 2
+wrong	bcftools	HGDP01403	truth e3/e4	e4 count 0
+wrong	bcftools	HGDP01405	truth e3/e4	e4 count 0
+wrong	bcftools	HGDP01412	truth e4/e4	e4 count 1

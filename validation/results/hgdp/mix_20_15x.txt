@@ -1,0 +1,34 @@
+# apoe-wgs-validate eval hgdp.tsv hgdp_mixed.txt mix_20_15x.apoe.jsonl.gz mix_20_15x.bcftools.tsv.gz
+apoe-wgs	n 404	right 289	wrong 0	uncertain 115	uncertain_best_right 105	double_het 5	double_het_right 4	phase_from_reads 4
+bcftools	n 404	right 377	wrong 27	uncertain 0	double_het 5	double_het_right 5
+site	rs429358	apoe-wgs	right 321	wrong 0	uncertain 83
+site	rs429358	bcftools	right 382	wrong 22	uncertain 0
+site	rs7412	apoe-wgs	right 359	wrong 0	uncertain 45
+site	rs7412	bcftools	right 398	wrong 6	uncertain 0
+wrong	bcftools HGDP00025 truth e3/e4 call e3/e3
+wrong	bcftools HGDP00035 truth e2/e3 call e3/e3
+wrong	bcftools HGDP00072 truth e3/e4 call e3/e3
+wrong	bcftools HGDP00155 truth e3/e4 call e3/e3
+wrong	bcftools HGDP00177 truth e3/e4 call e3/e3
+wrong	bcftools HGDP00189 truth e3/e3 call e3/e4
+wrong	bcftools HGDP00469 truth e2/e3 call e3/e4
+wrong	bcftools HGDP00491 truth e4/e4 call e3/e4
+wrong	bcftools HGDP00544 truth e3/e4 call e2/e4
+wrong	bcftools HGDP00545 truth e4/e4 call e3/e4
+wrong	bcftools HGDP00613 truth e4/e4 call e3/e4
+wrong	bcftools HGDP00664 truth e3/e3 call e3/e4
+wrong	bcftools HGDP00712 truth e3/e3 call e3/e4
+wrong	bcftools HGDP00716 truth e3/e4 call e3/e3
+wrong	bcftools HGDP00740 truth e3/e3 call e2/e3
+wrong	bcftools HGDP00780 truth e3/e3 call e3/e4
+wrong	bcftools HGDP00880 truth e3/e4 call e3/e3
+wrong	bcftools HGDP00892 truth e2/e3 call e3/e3
+wrong	bcftools HGDP00893 truth e3/e4 call e3/e3
+wrong	bcftools HGDP00933 truth e3/e4 call e3/e3
+wrong	bcftools HGDP00948 truth e3/e4 call e3/e3
+wrong	bcftools HGDP00983 truth e4/e4 call e3/e4
+wrong	bcftools HGDP01077 truth e3/e3 call e2/e3
+wrong	bcftools HGDP01318 truth e3/e3 call e3/e4
+wrong	bcftools HGDP01358 truth e3/e4 call e3/e3
+wrong	bcftools HGDP01388 truth e3/e3 call e3/e4
+wrong	bcftools HGDP01412 truth e4/e4 call e3/e4

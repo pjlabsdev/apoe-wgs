@@ -1,0 +1,36 @@
+# apoe-wgs-validate e4 hgdp.tsv hgdp.txt 10x.apoe.jsonl.gz 10x.bcftools.tsv.gz
+apoe-wgs diplotype	n 808	right 788	wrong 0	uncertain 20
+apoe-wgs e4_count	n 808	right 794	wrong 0	uncertain 14
+bcftools e4_count	n 808	right 777	wrong 31	uncertain 0
+e4_count certain where the diplotype is uncertain	6
+wrong	bcftools	HGDP00021	truth e3/e4	e4 count 0
+wrong	bcftools	HGDP00025	truth e3/e4	e4 count 0
+wrong	bcftools	HGDP00043	truth e2/e4	e4 count 0
+wrong	bcftools	HGDP00177	truth e3/e4	e4 count 0
+wrong	bcftools	HGDP00192	truth e3/e4	e4 count 0
+wrong	bcftools	HGDP00264	truth e3/e4	e4 count 0
+wrong	bcftools	HGDP00648	truth e3/e4	e4 count 0
+wrong	bcftools	HGDP00668	truth e3/e4	e4 count 2
+wrong	bcftools	HGDP00786	truth e2/e4	e4 count 0
+wrong	bcftools	HGDP00800	truth e3/e4	e4 count 0
+wrong	bcftools	HGDP00880	truth e3/e4	e4 count 0
+wrong	bcftools	HGDP00882	truth e3/e4	e4 count 0
+wrong	bcftools	HGDP00889	truth e3/e4	e4 count 0
+wrong	bcftools	HGDP00905	truth e3/e4	e4 count 0
+wrong	bcftools	HGDP00926	truth e3/e4	e4 count 0
+wrong	bcftools	HGDP00933	truth e3/e4	e4 count 0
+wrong	bcftools	HGDP00948	truth e3/e4	e4 count 0
+wrong	bcftools	HGDP01031	truth e2/e4	e4 count 2
+wrong	bcftools	HGDP01064	truth e3/e4	e4 count 2
+wrong	bcftools	HGDP01104	truth e3/e4	e4 count 0
+wrong	bcftools	HGDP01230	truth e2/e4	e4 count 0
+wrong	bcftools	HGDP01234	truth e3/e4	e4 count 0
+wrong	bcftools	HGDP01239	truth e3/e4	e4 count 0
+wrong	bcftools	HGDP01290	truth e3/e4	e4 count 0
+wrong	bcftools	HGDP01291	truth e3/e4	e4 count 0
+wrong	bcftools	HGDP01334	truth e2/e4	e4 count 0
+wrong	bcftools	HGDP01358	truth e3/e4	e4 count 0
+wrong	bcftools	HGDP01381	truth e3/e4	e4 count 0
+wrong	bcftools	HGDP01386	truth e3/e4	e4 count 2
+wrong	bcftools	HGDP01397	truth e3/e4	e4 count 0
+wrong	bcftools	HGDP01403	truth e3/e4	e4 count 0

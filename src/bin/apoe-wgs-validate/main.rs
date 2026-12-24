@@ -59,6 +59,97 @@ fn outside(fa: &str, out: &str) {
     eprintln!("{} positions", hit.len());
 }
 
+/// `surroundings PANEL.vcf.gz GENOME.fa OUT.tsv`: data/surroundings.tsv, the common variants around
+/// the window (around.rs). PANEL.vcf.gz: the phased 1000 Genomes panel in chr19:44.88-44.94 Mb.
+/// Taken: single bases with a frequency of 2 % or more on both sides of the window. A 31-mer over
+/// the variant may be used when it occurs nowhere else in GENOME.fa with either base (GRCh38 with
+/// ALT, decoy and HLA contigs) and touches no other variant of 1 % or more; a variant needs 8 such
+/// 31-mers in a row, so that a read over it is recognised.
+fn surroundings(vcf: &str, fa: &str, out: &str) {
+    use apoewgs::{around::REGION, bamin::GRCH38_WINDOW, db::{K, kmers}};
+    // position, reference, other allele, frequency
+    let mut all: Vec<(usize, String, String, f64)> = vec![];
+    for l in read_text(vcf).lines().filter(|l| !l.starts_with('#')) {
+        let f: Vec<&str> = l.split('\t').collect();
+        let g: Vec<u8> = f[9..].iter().flat_map(|g| g.split(':').next().unwrap().bytes().filter(|b| b.is_ascii_digit())).collect();
+        let p = g.iter().filter(|b| **b == b'1').count() as f64 / g.len() as f64;
+        all.push((f[1].parse().unwrap(), f[3].into(), f[4].into(), p));
+    }
+    let common = |p: f64, least: f64| p >= least && p <= 1.0 - least;
+    let near: Vec<(usize, usize)> = all.iter().filter(|v| common(v.3, 0.01)).map(|v| (v.0, v.0 + v.1.len() - 1)).collect();
+    let snvs: Vec<_> = all.iter().filter(|v| v.1.len() == 1 && v.2.len() == 1 && common(v.3, 0.02) && v.0 >= REGION.0 + K && v.0 + K <= REGION.1 && (v.0 < GRCH38_WINDOW.0 || v.0 > GRCH38_WINDOW.1)).filter(|v| all.iter().filter(|w| w.0 == v.0).count() == 1).collect();
+    let mut chr19: Vec<u8> = vec![];
+    each_contig(fa, |name, seq| {
+        if name == "chr19" {
+            chr19 = seq.to_vec();
+        }
+    });
+    let context = |v: &(usize, String, String, f64), alt: bool| {
+        let mut s = chr19[v.0 - K..v.0 + K - 1].to_vec();
+        assert_eq!(s[K - 1], v.1.as_bytes()[0], "{}: reference base", v.0);
+        if alt {
+            s[K - 1] = v.2.as_bytes()[0];
+        }
+        s
+    };
+    let mut seen: ahash::AHashMap<u64, u32> = Default::default();
+    for v in &snvs {
+        for alt in [false, true] {
+            kmers(&context(v, alt), |_, k| {
+                seen.insert(k, 0);
+            });
+        }
+    }
+    each_contig(fa, |_, seq| {
+        kmers(seq, |_, k| {
+            if let Some(n) = seen.get_mut(&k) {
+                *n += 1;
+            }
+        })
+    });
+    let mut t = String::new();
+    let mut n = 0;
+    for v in &snvs {
+        let mut ok = [true; K];
+        for alt in [false, true] {
+            let mut there = [false; K];
+            kmers(&context(v, alt), |i, k| {
+                there[i] = true;
+                ok[i] &= seen[&k] == !alt as u32;
+            });
+            (0..K).for_each(|i| ok[i] &= there[i]);
+        }
+        for (i, ok) in ok.iter_mut().enumerate() {
+            let (a, b) = (v.0 + 1 + i - K, v.0 + i);
+            *ok &= !near.iter().any(|x| x.0 != v.0 && x.0 <= b && x.1 >= a);
+        }
+        let bits: String = ok.iter().map(|b| if *b { '1' } else { '0' }).collect();
+        if bits.contains("11111111") {
+            t += &format!("{}\t{}\t{}\t{:.4}\t{}\t{bits}\n", v.0, v.1, v.2, v.3, String::from_utf8_lossy(&context(v, false)));
+            n += 1;
+        }
+    }
+    std::fs::write(out, t).unwrap_or_else(|e| die(&format!("{out}: {e}")));
+    eprintln!("{n} of {} common variants", snvs.len());
+}
+
+/// every sequence of a FASTA file (upper case)
+fn each_contig(fa: &str, mut f: impl FnMut(&str, &[u8])) {
+    let r = std::io::BufReader::with_capacity(1 << 22, std::fs::File::open(fa).unwrap_or_else(|e| die(&format!("{fa}: {e}"))));
+    let (mut name, mut seq) = (String::new(), vec![]);
+    for l in r.split(b'\n') {
+        let l = l.unwrap();
+        if l.first() == Some(&b'>') {
+            f(&name, &seq);
+            name = String::from_utf8_lossy(&l[1..]).split_whitespace().next().unwrap_or("").to_string();
+            seq.clear();
+        } else {
+            seq.extend(l.iter().filter(|b| !b.is_ascii_whitespace()).map(|b| b.to_ascii_uppercase()));
+        }
+    }
+    f(&name, &seq);
+}
+
 /// truth table: sample, bases at rs429358 of haplotype 1 and 2, at rs7412, diplotype
 fn truth(p: &str) -> std::collections::BTreeMap<String, ([u8; 2], [u8; 2], String)> {
     let t = std::fs::read_to_string(p).unwrap_or_else(|e| die(&format!("{p}: {e}")));
@@ -646,8 +737,9 @@ fn main() {
         Some("promoter-reps") if a.len() == 4 => promoter_reps(&a[1..]),
         Some("haplotypes") if a.len() >= 4 => haplotypes(&a[1], &a[2], &a[3], &a[4..]),
         Some("haplotypes-each") if a.len() == 5 => haplotypes_each(&a[1..]),
+        Some("surroundings") if a.len() == 4 => surroundings(&a[1], &a[2], &a[3]),
         Some("paper") => paper::main(&a[1..].iter().map(|s| s.as_str()).collect::<Vec<_>>()),
-        _ => die("usage: apoe-wgs-validate outside GENOME.fa OUT.txt.gz | eval TRUTH.tsv SAMPLES.txt APOE BCF OUT.txt [POINTS.tsv] | collect SAMPLES.txt APOE_DIR BCF_DIR OUT_PREFIX | pack SAMPLES.txt DIR OUT.tsv.gz | callers TRUTH.tsv SAMPLES.txt OUT.txt APOE NAME=CALLS... | reps-callers TRUTH.tsv OUT.txt NAME=REPS.tsv.gz... | truth-vcf PHASED.vcf.gz OUT.tsv | truth-pileup DIR OUT.tsv | reps TRUTH.tsv APOE_REPS.tsv.gz BCF_REPS.tsv.gz OUT.txt | e4 TRUTH.tsv SAMPLES.txt APOE BCF OUT.txt | e4-reps TRUTH.tsv APOE_REPS.tsv.gz BCF_REPS.tsv.gz OUT.txt | calibration TRUTH.tsv APOE_REPS.tsv.gz OUT.txt | truth-rare PHASED.vcf.gz OUT.tsv | rare TRUTH.tsv SAMPLES.txt APOE OUT.txt | trios TRIOS.tsv APOE BCF OUT.txt | haplotypes PANEL.vcf.gz PEDIGREE.txt OUT.tsv [SAMPLE...] | haplotypes-each PANEL.vcf.gz PEDIGREE.txt SAMPLES.txt OUT_DIR | paper"),
+        _ => die("usage: apoe-wgs-validate outside GENOME.fa OUT.txt.gz | eval TRUTH.tsv SAMPLES.txt APOE BCF OUT.txt [POINTS.tsv] | collect SAMPLES.txt APOE_DIR BCF_DIR OUT_PREFIX | pack SAMPLES.txt DIR OUT.tsv.gz | callers TRUTH.tsv SAMPLES.txt OUT.txt APOE NAME=CALLS... | reps-callers TRUTH.tsv OUT.txt NAME=REPS.tsv.gz... | truth-vcf PHASED.vcf.gz OUT.tsv | truth-pileup DIR OUT.tsv | reps TRUTH.tsv APOE_REPS.tsv.gz BCF_REPS.tsv.gz OUT.txt | e4 TRUTH.tsv SAMPLES.txt APOE BCF OUT.txt | e4-reps TRUTH.tsv APOE_REPS.tsv.gz BCF_REPS.tsv.gz OUT.txt | calibration TRUTH.tsv APOE_REPS.tsv.gz OUT.txt | truth-rare PHASED.vcf.gz OUT.tsv | rare TRUTH.tsv SAMPLES.txt APOE OUT.txt | trios TRIOS.tsv APOE BCF OUT.txt | haplotypes PANEL.vcf.gz PEDIGREE.txt OUT.tsv [SAMPLE...] | haplotypes-each PANEL.vcf.gz PEDIGREE.txt SAMPLES.txt OUT_DIR | surroundings PANEL.vcf.gz GENOME.fa OUT.tsv | paper"),
     }
 }
 

@@ -63,6 +63,10 @@ last line.
 - `haplotypes`, subject `APOE`: `haplotypes`, `sites` or `uncertain`: whether the whole window or the
   two sites decide the diplotype, with both results and the probability of foreign DNA (only when
   the window was needed; absent with `APOE_HAPLOTYPES=0`).
+- `surroundings`, subject `chr19:44880001-44940000`: `foreign_dna` or `one_person`: what the common
+  variants around the window show, with their number, the fragments, the best share of foreign DNA
+  and its likelihood ratio (only when the window was needed; absent with `APOE_SURROUNDINGS=0`). For a
+  BAM or CRAM a step `surroundings` before it counts the records read there.
 - `diplotype`, subject `APOE`: the diplotype and the reason (`phase_not_needed`,
   `phase_from_reads`, `phase_from_reads_and_population`, `phase_from_population`, `no_reads`, `low_genotype_quality`,
   `low_phase_quality`, `allele_imbalance`, `mixture`).

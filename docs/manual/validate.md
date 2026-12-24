@@ -9,6 +9,7 @@ apoe-wgs-validate truth-vcf PHASED.vcf.gz OUT.tsv
 apoe-wgs-validate truth-pileup DIR OUT.tsv
 apoe-wgs-validate haplotypes PANEL.vcf.gz PEDIGREE.txt OUT.tsv [SAMPLE...]
 apoe-wgs-validate haplotypes-each PANEL.vcf.gz PEDIGREE.txt SAMPLES.txt OUT_DIR
+apoe-wgs-validate surroundings PANEL.vcf.gz GENOME.fa OUT.tsv
 apoe-wgs-validate eval TRUTH.tsv SAMPLES.txt APOE BCF OUT.txt [POINTS.tsv]
 apoe-wgs-validate collect SAMPLES.txt APOE_DIR BCF_DIR OUT_PREFIX
 apoe-wgs-validate pack SAMPLES.txt DIR OUT.tsv.gz
@@ -41,6 +42,10 @@ apoe-wgs-validate paper [OUT.pdf]          (build with --features paper)
   `data/haplotypes.tsv`, which is built into apoe-wgs.
 - `haplotypes-each`: one such table per line of SAMPLES (`S` gives `S.tsv`, `S OTHER` gives `S+OTHER.tsv`),
   for `APOE_HAPLOTYPE_TABLE`: a test genome must not be in its own table.
+- `surroundings`: `data/surroundings.tsv`, the common variants around the window (built into apoe-wgs).
+  PANEL holds the phased 1000 Genomes panel in chr19:44880001-44940000, GENOME.fa GRCh38 with ALT,
+  decoy and HLA contigs; per variant position, both bases, frequency, the 61 bases around it and
+  which of its 31-mers occur nowhere else.
 - `eval`: apoe-wgs (a folder with `S.json`, or a collected `.apoe.jsonl.gz`) and bcftools (a folder
   with `S.txt` of `bcftools query`, or a collected `.bcftools.tsv.gz`) against the truth: diplotypes
   right, wrong and uncertain (with how many uncertain ones had the right best guess), double

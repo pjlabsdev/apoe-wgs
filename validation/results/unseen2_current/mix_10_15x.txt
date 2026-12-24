@@ -1,9 +1,9 @@
 # apoe-wgs-validate eval kgp_panel.tsv panel_unseen_2_mixed.txt mix_10_15x.apoe.jsonl.gz mix_10_15x.bcftools.tsv.gz
-apoe-wgs	n 407	right 390	wrong 0	uncertain 17	uncertain_best_right 16	double_het 14	double_het_right 14	phase_from_reads 9
+apoe-wgs	n 407	right 379	wrong 0	uncertain 28	uncertain_best_right 28	double_het 14	double_het_right 14	phase_from_reads 9
 bcftools	n 407	right 400	wrong 7	uncertain 0	double_het 14	double_het_right 14
-site	rs429358	apoe-wgs	right 397	wrong 0	uncertain 10
+site	rs429358	apoe-wgs	right 390	wrong 0	uncertain 17
 site	rs429358	bcftools	right 403	wrong 4	uncertain 0
-site	rs7412	apoe-wgs	right 400	wrong 0	uncertain 7
+site	rs7412	apoe-wgs	right 397	wrong 0	uncertain 10
 site	rs7412	bcftools	right 404	wrong 3	uncertain 0
 wrong	bcftools HG00180 truth e3/e3 call e3/e4
 wrong	bcftools HG01191 truth e3/e4 call e3/e3
