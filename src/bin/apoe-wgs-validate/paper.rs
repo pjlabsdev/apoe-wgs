@@ -31,6 +31,8 @@ const REFS: [(&str, &str); 18] = [
     ("hprc", "Liao WW, Asri M, Ebler J, et al. A draft human pangenome reference. Nature. 2023;617:312–324."),
     ("hgsvc", "Logsdon GA, Ebert P, Audano PA, et al. Complex genetic variation in nearly complete human genomes. Nature. 2025;644:430–441."),
     ("kgp", "Byrska-Bishop M, Evani US, Zhao X, et al. High-coverage whole-genome sequencing of the expanded 1000 Genomes Project cohort including 602 trios. Cell. 2022;185(18):3426–3440."),
+    ("hgdp", "Bergström A, McCarthy SA, Hui R, et al. Insights into human genetic variation and population history from 929 diverse genomes. Science. 2020;367(6484):eaay5012."),
+    ("koenig", "Koenig Z, Yohannes MT, Nkambule LL, et al. A harmonized public resource of deeply sequenced diverse human genomes. Genome Res. 2024;34(5):796–809."),
     ("leguen", "Le Guen Y, Belloy ME, Grenier-Boley B, et al. Association of rare APOE missense variants V236E and R251G with risk of Alzheimer disease. JAMA Neurol. 2022;79(7):652–663."),
     ("arboleda", "Arboleda-Velasquez JF, Lopera F, O'Hare M, et al. Resistance to autosomal dominant Alzheimer's disease in an APOE3 Christchurch homozygote: a case report. Nat Med. 2019;25(11):1680–1683."),
     ("gatk", "Poplin R, Ruano-Rubio V, DePristo MA, et al. Scaling accurate genetic variant discovery to tens of thousands of samples. bioRxiv. 2018. doi:10.1101/201178."),

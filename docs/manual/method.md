@@ -196,7 +196,8 @@ Three rules keep this careful:
 - **Unequal chromosomes.** In some people a chromosome is lost or doubled in part of the cells. Its
   alleles are then as unequal as in a sample with foreign DNA (HG02887 of the 1000 Genomes: 82 to
   18 along the whole window). When unequal shares of two own chromosomes explain the reads far
-  better than foreign DNA does, the result is `uncertain`.
+  better than foreign DNA does, the result is `uncertain`, unless both chromosomes then
+  carry the same allele (HG02602 is ε4/ε4 with 58 of 58 reads).
 
 The result is taken from the whole window when it reaches quality 30, no heterozygous site is too
 unequal (allele balance 25, or 18 when foreign DNA is likely), and the older tests raise no

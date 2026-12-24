@@ -84,6 +84,14 @@ pub fn common(allele: usize) -> Vec<bool> {
     table().iter().max_by(|a, b| a.counts[allele].total_cmp(&b.counts[allele])).unwrap().alleles.clone()
 }
 
+/// surroundings of the same allele that differ from the most frequent ones at the most variants,
+/// among those seen at least 20 times, for the tests
+#[cfg(test)]
+pub fn another(allele: usize) -> Vec<bool> {
+    let c = common(allele);
+    table().iter().filter(|h| h.counts[allele] >= 20.0).max_by_key(|h| h.alleles.iter().zip(&c).filter(|(x, y)| x != y).count()).unwrap().alleles.clone()
+}
+
 /// what is asked: the APOE alleles, or the genotype of one known variant (index into PANEL)
 #[derive(Clone, Copy, PartialEq)]
 pub enum Target {
@@ -588,8 +596,14 @@ pub fn posterior(frags: &[Shown], target: Target, around: Option<&Evidence>) -> 
     if foreign[0].1 < 0.5 {
         let best = (0..dips.len()).max_by(|&a, &b| genotypes[a].1.total_cmp(&genotypes[b].1)).unwrap();
         let mut u = uneven(&rows, &cand, &dips, m + z.ln(), around);
+        // unequal shares that lead to the same genotype are no objection to it: HG02602 is e4/e4 with
+        // 58 of 58 reads, although one of its chromosomes has a share of about 0.2 only
+        let same = if around.is_some() { u[best] } else { 0.0 };
         u[best] = 0.0;
-        let all: f64 = u.iter().sum();
+        let all: f64 = u.iter().sum::<f64>() / (1.0 + same);
+        for x in u.iter_mut() {
+            *x /= 1.0 + same;
+        }
         objection = all / (1.0 + all);
         // it lowers the quality of the most likely genotype and never replaces it
         let scale = if all > 0.0 { (0.9 * genotypes[best].1 / all).min(1.0) } else { 0.0 };

@@ -247,6 +247,20 @@ pub mod tests {
         v
     }
 
+    /// one person who has a fifth of the reads from one chromosome: at every second common variant
+    /// one read in five, or four in five, show the other base; 40 fragments deep
+    pub fn person_with_unequal_chromosomes() -> Vec<Frag> {
+        let (mut v, mut common) = (vec![], 0);
+        for (k, x) in variants().iter().enumerate() {
+            common += (x.freq > 0.1) as usize;
+            for i in 0..40 {
+                let alt = x.freq > 0.1 && common % 2 == 0 && (i % 5 == 0) == (common % 4 == 0);
+                v.push(Frag { name: format!("f{k}.{i}"), starts: None, seen: vec![(k as u16, alt, 30)] });
+            }
+        }
+        v
+    }
+
     /// a read over a variant shows it with its base and the quality of that base, on both strands
     #[test]
     fn reads_show_the_variant() {

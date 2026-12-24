@@ -1355,6 +1355,17 @@ mod tests {
         }
     }
 
+    /// all 60 reads show e4: however unequal the two chromosomes are, both carry e4 (HG02602)
+    #[test]
+    fn unequal_chromosomes_with_the_same_allele_are_no_objection() {
+        let e4 = crate::haps::common(3);
+        // surroundings of another e4 chromosome, with a share of one fifth
+        let other = crate::haps::another(3);
+        let v = genome((&e4, 3), (&e4, 3), Some((&other, 3)), 60, 5);
+        let r = call_with(&v, true, &|| Some(crate::around::tests::person_with_unequal_chromosomes()));
+        assert_eq!(r.diplotype.call, "e4/e4", "{:?} {:?}", r.haplotypes, r.around);
+    }
+
     /// the same reads could come from one person whose e3 chromosome is lost in part of the cells
     /// (HG02887): e4/e4 is the best explanation but never certain
     #[test]
