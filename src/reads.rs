@@ -31,6 +31,8 @@ pub struct Stats {
 pub struct Collected {
     pub stats: Stats,
     pub frags: Vec<Frag>,
+    /// what the fragments show at the variants around the window (around.rs)
+    pub around: Vec<crate::around::Frag>,
 }
 
 /// bytes of the input files read so far, for the progress events
@@ -81,6 +83,10 @@ pub struct Collector {
     /// than one, fragments wait in `pend` and are aligned in batches
     par: usize,
     pend: Vec<Waiting>,
+    /// the 31-mers over the variants around the window, when those are read
+    marks: Option<Arc<ahash::AHashMap<u64, crate::around::Mark>>>,
+    /// false: only the variants around the window are read (second pass over a BAM or CRAM)
+    window: bool,
 }
 
 /// a fragment waiting for alignment: name, first read, second read (bases and qualities)
@@ -113,11 +119,27 @@ fn align_one(db: &Db, s: &[u8], q: &[u8]) -> (Option<Aln>, [u64; 3]) {
 impl Collector {
     /// a collector that writes every pair as interleaved FASTQ (Phred+33) and aligns nothing
     pub fn dump(db: Arc<Db>, w: Box<dyn std::io::Write + Send>) -> Collector {
-        Collector { db, c: Collected { stats: Stats::default(), frags: vec![] }, dump: Some(w), par: 1, pend: vec![] }
+        Collector { db, c: Collected { stats: Stats::default(), frags: vec![], around: vec![] }, dump: Some(w), par: 1, pend: vec![], marks: None, window: true }
     }
 
     pub fn new(db: Arc<Db>) -> Collector {
-        Collector { db, c: Collected { stats: Stats::default(), frags: vec![] }, dump: None, par: 1, pend: vec![] }
+        Collector { db, c: Collected { stats: Stats::default(), frags: vec![], around: vec![] }, dump: None, par: 1, pend: vec![], marks: None, window: true }
+    }
+
+    /// a collector that also reads the variants around the window; with `window` false only those
+    pub fn with_around(db: Arc<Db>, window: bool) -> Collector {
+        Collector { marks: Some(Arc::new(crate::around::marks())), window, ..Collector::new(db) }
+    }
+
+    /// is only the region around the window asked for
+    pub fn only_around(&self) -> bool {
+        !self.window
+    }
+
+    fn look_around(&mut self, name: &str, r1: (&[u8], &[u8]), r2: Option<(&[u8], &[u8])>) {
+        if let Some(m) = &self.marks {
+            self.c.around.extend(crate::around::fragment(name, m, r1, r2));
+        }
     }
 
     fn one(&mut self, s: &[u8], q: &[u8]) -> Option<Aln> {
@@ -212,6 +234,10 @@ impl Collector {
             }
             return;
         }
+        self.look_around(name, (s1, q1), Some((s2, q2)));
+        if !self.window {
+            return;
+        }
         if self.par > 1 {
             return self.wait(name, s1, q1, Some((s2, q2)));
         }
@@ -228,6 +254,10 @@ impl Collector {
         if let Some(w) = self.dump.as_mut() {
             let q: Vec<u8> = if q.len() == s.len() { q.iter().map(|q| q + 33).collect() } else { vec![b'I'; s.len()] };
             writeln!(w, "@{name}\n{}\n+\n{}", String::from_utf8_lossy(s), String::from_utf8_lossy(&q)).expect("write FASTQ");
+            return;
+        }
+        self.look_around(name, (s, q), None);
+        if !self.window {
             return;
         }
         if self.par > 1 {
@@ -248,7 +278,7 @@ impl Collector {
     }
 
     fn fork(&self) -> Collector {
-        Collector::new(self.db.clone())
+        Collector { marks: self.marks.clone(), window: self.window, ..Collector::new(self.db.clone()) }
     }
 
     fn merge(&mut self, o: Collected) {
@@ -259,6 +289,7 @@ impl Collector {
         s.aligned += t.aligned;
         s.too_long += t.too_long;
         self.c.frags.extend(o.frags);
+        self.c.around.extend(o.around);
     }
 }
 
@@ -447,7 +478,7 @@ fn qname(h: &str) -> String {
 
 /// all pairs of two FASTQ files: one reader thread per file, `threads` worker threads
 pub fn read_fastq(db: Arc<Db>, r1: &str, r2: &str, threads: usize) -> Result<Collected, Fail> {
-    let mut col = Collector::new(db);
+    let mut col = if crate::around::on() { Collector::with_around(db, true) } else { Collector::new(db) };
     let prog = Progress::new(&[r1, r2]);
     let (a, b) = (reader(r1.to_string(), false), reader(r2.to_string(), false));
     let pool = Pool::new(&col, threads);
@@ -480,7 +511,7 @@ pub fn read_fastq(db: Arc<Db>, r1: &str, r2: &str, threads: usize) -> Result<Col
 /// every read of one FASTQ file (single-end, interleaved, or "-" for standard input); consecutive
 /// records of the same name are one pair
 pub fn read_single(db: Arc<Db>, path: &str, threads: usize) -> Result<Collected, Fail> {
-    let mut col = Collector::new(db);
+    let mut col = if crate::around::on() { Collector::with_around(db, true) } else { Collector::new(db) };
     let prog = Progress::new(&[path]);
     let a = reader(path.to_string(), true);
     let pool = Pool::new(&col, threads);

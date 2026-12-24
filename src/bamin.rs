@@ -20,15 +20,15 @@ pub fn assembly() -> &'static str {
     ASSEMBLY.get().map_or("none (FASTQ)", |s| s.as_str())
 }
 
-/// regions to query, as "name:start-end" strings (1-based, inclusive)
-pub fn regions(refs: &[(String, usize)]) -> Vec<String> {
+/// regions to query for a GRCh38 span, as "name:start-end" strings (1-based, inclusive)
+pub fn regions(refs: &[(String, usize)], (start, end): (usize, usize)) -> Vec<String> {
     let mut out = vec![];
     for (name, len) in refs {
         let n = name.as_str();
         if n == "chr19" || n == "19" {
             let (s, e, build) = match *len {
-                GRCH38_CHR19 => (GRCH38_WINDOW.0, GRCH38_WINDOW.1, "GRCh38"),
-                GRCH37_CHR19 => (GRCH38_WINDOW.0 + GRCH37_SHIFT, GRCH38_WINDOW.1 + GRCH37_SHIFT, "GRCh37"),
+                GRCH38_CHR19 => (start, end, "GRCh38"),
+                GRCH37_CHR19 => (start + GRCH37_SHIFT, end + GRCH37_SHIFT, "GRCh37"),
                 _ => crate::errors::fail("AW-E019", &format!("chromosome {n} has length {len}, neither GRCh38 ({GRCH38_CHR19}) nor GRCh37 ({GRCH37_CHR19})")),
             };
             let _ = ASSEMBLY.set(build.to_string());
@@ -125,6 +125,10 @@ struct Pairer<'a> {
 }
 
 impl Pairer<'_> {
+    /// what is read of chromosome 19: the window, or the region around it
+    fn region(&self) -> (usize, usize) {
+        if self.col.only_around() { crate::around::REGION } else { GRCH38_WINDOW }
+    }
     fn add(&mut self, name: &[u8], flags: Flags, seq: Vec<u8>, qual: &[u8]) {
         self.records += 1;
         if flags.intersects(Flags::SECONDARY.union(Flags::SUPPLEMENTARY)) {
@@ -240,7 +244,7 @@ where
         rd.read_header()?
     };
     let refs: Vec<(String, usize)> = header.reference_sequences().iter().map(|(n, m)| (n.to_string(), m.length().get())).collect();
-    let regs = regions(&refs);
+    let regs = regions(&refs, p.region());
     let small = if window_only() && fast_index_on() { bai_of_regions(path, &refs, &regs) } else { None };
     let index = match small { Some(i) => Ok(i), None => bam::fs::read_associated_index(path) }
         .or_else(|_| {
@@ -421,7 +425,7 @@ fn pass(path: &str, reference: Option<&str>, threads: usize, skip: u64, p: &mut 
         let header = rd.read_header()?;
         let index = cram::fs::read_associated_index(path).map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, format!("index .cram.crai needed: {e}")))?;
         let refs: Vec<(String, usize)> = header.reference_sequences().iter().map(|(n, m)| (n.to_string(), m.length().get())).collect();
-        for reg in regions(&refs) {
+        for reg in regions(&refs, p.region()) {
             let region = reg.parse().unwrap();
             for r in rd.query(&header, &index, &region)?.records() {
                 let r = r.map_err(|e| std::io::Error::new(e.kind(), format!("{reg}: {e}")))?;

@@ -123,7 +123,7 @@ fn main() {
     );
     runlog::begin("panel").end(json!({"anchor_31mers": db.anchors.len(), "repeated_in_window": db.repeated, "removed_by_genome_filter": db.filtered}));
     let step = runlog::begin("reads");
-    let (col, input_desc) = if aligned {
+    let (mut col, input_desc) = if aligned {
         let p = &args[0];
         let reference = args.get(3).map(|s| s.as_str());
         let mut col = reads::Collector::new(db.clone());
@@ -148,7 +148,24 @@ fn main() {
         runlog::trace("reads", &format!("fragment {}", i + 1), json!({"paired": f.paired, "mates": f.mates.iter().map(|m| m.as_ref().map(|a| json!({"start": a.start as usize + db::OFFSET, "end": a.end as usize + db::OFFSET - 1, "reverse": a.reverse, "score": a.score, "edits": a.edits, "sites": a.sites.iter().map(|o| o.map(|o| format!("{}{}", o.base as char, o.qual))).collect::<Vec<_>>()}))).collect::<Vec<_>>()}));
     }
     let step = runlog::begin("genotypes");
-    let r = call::call(&col.frags);
+    // the variants around the window: FASTQ input has them already, a BAM or CRAM is read a second
+    // time in the wider region, and only when they are needed
+    let found = std::cell::RefCell::new(std::mem::take(&mut col.around));
+    let look = || -> Option<Vec<apoewgs::around::Frag>> {
+        if !apoewgs::around::on() {
+            return None;
+        }
+        if !aligned {
+            return Some(found.take());
+        }
+        let step = runlog::begin("surroundings");
+        let mut c = reads::Collector::with_around(db.clone(), false);
+        let (records, pairs, single) = bamin::stream(&args[0], args.get(3).map(|s| s.as_str()), threads, &mut c);
+        let v = c.finish().around;
+        step.end(json!({"records": records, "pairs": pairs, "unpaired": single, "fragments_on_variants": v.len()}));
+        Some(v)
+    };
+    let r = call::call(&col.frags, &look);
     for s in &r.sites {
         runlog::decision("genotypes", s.id, &s.genotype, &format!("GQ {} (needed {}), {} reads: {} {}, {} {}, {} other", s.gq, call::min_gq(), s.depth, s.ref_count, s.ref_base, s.alt_count, s.alt_base, s.other_count), json!(s));
         runlog::trace(s.id, "call", json!(s));
@@ -224,6 +241,10 @@ fn main() {
     }
     if let Some(h) = &r.haplotypes {
         j["haplotypes"] = json!(h);
+    }
+    if let Some(e) = &r.around {
+        j["surroundings"] = json!(e);
+        runlog::decision("surroundings", "chr19:44880001-44940000", if e.lr > 0.0 { "foreign_dna" } else { "one_person" }, &format!("{} common variants around the window on {} fragments; best share of foreign DNA {} with a likelihood ratio of 10^{} against one person", e.variants, e.fragments, e.fraction, e.lr), json!(e));
     }
     if !r.promoter.is_empty() {
         j["promoter"] = json!(r.promoter);
