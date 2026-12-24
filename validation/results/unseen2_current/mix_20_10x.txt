@@ -1,16 +1,15 @@
 # apoe-wgs-validate eval kgp_panel.tsv panel_unseen_2_mixed.txt mix_20_10x.apoe.jsonl.gz mix_20_10x.bcftools.tsv.gz
-apoe-wgs	n 407	right 314	wrong 3	uncertain 90	uncertain_best_right 75	double_het 14	double_het_right 11	phase_from_reads 8
+apoe-wgs	n 407	right 262	wrong 0	uncertain 145	uncertain_best_right 139	double_het 14	double_het_right 9	phase_from_reads 7
 bcftools	n 407	right 366	wrong 41	uncertain 0	double_het 14	double_het_right 14
-site	rs429358	apoe-wgs	right 342	wrong 1	uncertain 64
+site	rs429358	apoe-wgs	right 304	wrong 1	uncertain 102
 site	rs429358	bcftools	right 379	wrong 28	uncertain 0
-site	rs7412	apoe-wgs	right 374	wrong 3	uncertain 30
+site	rs7412	apoe-wgs	right 356	wrong 0	uncertain 51
 site	rs7412	bcftools	right 394	wrong 13	uncertain 0
 wrong	bcftools HG00180 truth e3/e3 call e3/e4
 wrong	bcftools HG00245 truth e3/e3 call e3/e4
 wrong	bcftools HG00265 truth e3/e3 call e3/e4
 wrong	bcftools HG00308 truth e4/e4 call e3/e4
 wrong	bcftools HG00324 truth e3/e3 call e2/e3
-wrong	apoe-wgs HG00631 truth e3/e3 call e3/e4
 wrong	bcftools HG00631 truth e3/e3 call e3/e4
 wrong	bcftools HG00672 truth e3/e3 call e3/e4
 wrong	bcftools HG01112 truth e3/e3 call e2/e3
@@ -27,7 +26,6 @@ wrong	bcftools HG03073 truth e3/e4 call e4/e4
 wrong	bcftools HG03157 truth e3/e4 call e3/e3
 wrong	bcftools HG03238 truth e3/e3 call e2/e3
 wrong	bcftools HG03271 truth e4/e4 call e3/e4
-wrong	apoe-wgs HG03660 truth e3/e3 call e2/e3
 wrong	bcftools HG03660 truth e3/e3 call e2/e3
 wrong	bcftools HG03694 truth e3/e4 call e3/e3
 wrong	bcftools HG03709 truth e3/e4 call e3/e3
@@ -38,7 +36,6 @@ wrong	bcftools NA18504 truth e4/e4 call e3/e4
 wrong	bcftools NA18571 truth e2/e3 call e3/e3
 wrong	bcftools NA18610 truth e3/e3 call e3/e4
 wrong	bcftools NA18636 truth e2/e3 call e2/e4
-wrong	apoe-wgs NA19056 truth e3/e3 call e2/e3
 wrong	bcftools NA19056 truth e3/e3 call e2/e3
 wrong	bcftools NA19082 truth e4/e4 call e3/e4
 wrong	bcftools NA19184 truth e4/e4 call e3/e4

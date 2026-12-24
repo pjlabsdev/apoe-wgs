@@ -1,0 +1,11 @@
+# apoe-wgs-validate eval hgdp.tsv hgdp_mixed.txt mix_10.apoe.jsonl.gz mix_10.bcftools.tsv.gz
+apoe-wgs	n 404	right 385	wrong 0	uncertain 19	uncertain_best_right 19	double_het 5	double_het_right 5	phase_from_reads 5
+bcftools	n 404	right 400	wrong 4	uncertain 0	double_het 5	double_het_right 5
+site	rs429358	apoe-wgs	right 389	wrong 0	uncertain 15
+site	rs429358	bcftools	right 402	wrong 2	uncertain 0
+site	rs7412	apoe-wgs	right 396	wrong 0	uncertain 8
+site	rs7412	bcftools	right 402	wrong 2	uncertain 0
+wrong	bcftools HGDP00469 truth e2/e3 call e3/e3
+wrong	bcftools HGDP00613 truth e4/e4 call e3/e4
+wrong	bcftools HGDP00740 truth e3/e3 call e2/e3
+wrong	bcftools HGDP01412 truth e4/e4 call e3/e4

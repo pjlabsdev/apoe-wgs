@@ -23,7 +23,7 @@ const ABLAUF: &str = include_str!("../../../docs/ablauf.html");
 
 const TITLE: &str = "apoe-wgs: APOE genotype and diplotype from whole-genome sequencing, certain or marked as uncertain";
 
-const REFS: [(&str, &str); 18] = [
+const REFS: [(&str, &str); 20] = [
     ("farrer", "Farrer LA, Cupples LA, Haines JL, et al. Effects of age, sex, and ethnicity on the association between apolipoprotein E genotype and Alzheimer disease. A meta-analysis. JAMA. 1997;278(16):1349–1356."),
     ("mahley", "Mahley RW. Apolipoprotein E: from cardiovascular disease to neurodegenerative disorders. J Mol Med. 2016;94(7):739–746."),
     ("belloy", "Belloy ME, Andrews SJ, Le Guen Y, et al. APOE genotype and Alzheimer disease risk across age, sex, and population ancestry. JAMA Neurol. 2023;80(12):1284–1294."),
@@ -618,6 +618,7 @@ pub fn main(a: &[&str]) {
     put("rep_certain", thousands(all_c));
     put("rep_wrong", thousands(all_w));
     assert_eq!(all_w, 0, "the text says that no certain call among the thinned copies is wrong");
+    assert_eq!(reps.g("15x", "apoe-wgs", minq)[2], 15, "the text says that 14 of the uncertain copies at 15x are of NA21144");
     {
         // the linked variant of the methods text, from the constants of the program
         let (l, t) = (apoewgs::db::LINKED, apoewgs::db::LINKED_T);
@@ -708,7 +709,7 @@ pub fn main(a: &[&str]) {
         sim.push((d.replace('x', "×"), a, b));
     }
     let sim_wrong: u64 = sim.iter().map(|(_, a, b)| a.g("apoe-wgs", "wrong") + b.g("apoe-wgs", "wrong")).sum();
-    assert!(sim_wrong == 1 && sim[3].1.g("apoe-wgs", "wrong") == 1 && sim[2].1.g("apoe-wgs", "right") == 103 && sim[3].1.g("apoe-wgs", "right") == 35, "the text names one wrong simulated call, e2/e4 at 5x, and the right calls of e2/e4");
+    assert!(sim_wrong == 1 && sim[3].1.g("apoe-wgs", "wrong") == 1 && sim[2].1.g("apoe-wgs", "right") == 123 && sim[3].1.g("apoe-wgs", "right") == 75, "the text names one wrong simulated call, e2/e4 at 5x, and the right calls of e2/e4");
     put("sim_wrong", sim_wrong.to_string());
     put("sim_n", sim[0].1.g("apoe-wgs", "n").to_string());
     put("sim_table", sim_table(&sim));
@@ -797,7 +798,12 @@ pub fn main(a: &[&str]) {
             put(&format!("hg{k}_right"), r.g("apoe-wgs", "right").to_string());
             put(&format!("hg{k}_before"), b.g("apoe-wgs", "right").to_string());
             put(&format!("hg{k}_b"), r.g("bcftools", "wrong").to_string());
+            let c = Res::load(&format!("{res}/hgdp_current/{d}.txt"));
+            assert_eq!(c.g("apoe-wgs", "wrong"), 0, "the text says none wrong with the current version");
+            put(&format!("hgc{k}_right"), c.g("apoe-wgs", "right").to_string());
         }
+        put("hgcm_right", thousands(mixes(&res, "hgdp_current", "apoe-wgs", "right")));
+        put("hgcm_wrong", mixes(&res, "hgdp_current", "apoe-wgs", "wrong").to_string());
         put("hgm_pairs", Res::load(&format!("{res}/hgdp/mix_20.txt")).g("apoe-wgs", "n").to_string());
         for (k, dir, tool, what) in [("n", "hgdp", "apoe-wgs", "n"), ("right", "hgdp", "apoe-wgs", "right"), ("wrong", "hgdp", "apoe-wgs", "wrong"), ("b", "hgdp", "bcftools", "wrong"), ("before_right", "hgdp_before", "apoe-wgs", "right"), ("before_wrong", "hgdp_before", "apoe-wgs", "wrong")] {
             put(&format!("hgm_{k}"), thousands(mixes(&res, dir, tool, what)));

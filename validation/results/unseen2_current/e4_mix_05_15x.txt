@@ -1,6 +1,6 @@
 # apoe-wgs-validate e4 kgp_panel.tsv panel_unseen_2_mixed.txt mix_05_15x.apoe.jsonl.gz mix_05_15x.bcftools.tsv.gz
-apoe-wgs diplotype	n 407	right 398	wrong 0	uncertain 9
-apoe-wgs e4_count	n 407	right 401	wrong 0	uncertain 6
+apoe-wgs diplotype	n 407	right 392	wrong 0	uncertain 15
+apoe-wgs e4_count	n 407	right 397	wrong 0	uncertain 10
 bcftools e4_count	n 407	right 406	wrong 1	uncertain 0
-e4_count certain where the diplotype is uncertain	3
+e4_count certain where the diplotype is uncertain	5
 wrong	bcftools	HG01191	truth e3/e4	e4 count 0

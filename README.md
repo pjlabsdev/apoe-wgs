@@ -38,6 +38,10 @@ Current release: 1.0.0 (12 December 2026), DOI
   genome the reads are compared with the 184 different chromosomes that the 1000 Genomes panel
   shows in this window (52 variants), together with a possible share of foreign DNA. This decides
   most genomes at 5x to 10x that the two sites leave open (`APOE_HAPLOTYPES=0` switches it off).
+- **Foreign DNA from the wider region:** two people often look the same in the 7 kb of the window. When
+  the whole window is needed, 113 common variants in the 60 kb around APOE therefore show how much
+  foreign DNA is likely. They say nothing about the ε alleles themselves (`APOE_SURROUNDINGS=0`
+  switches this off).
 - **Certain or uncertain:** a diplotype or genotype below quality 30 (more than 0.1 % probability of being wrong) is reported as uncertain with
   its best guess, never as a call.
 - **Not one genome:** when the two alleles of a heterozygous site are too unequal for a single
@@ -55,8 +59,8 @@ Current release: 1.0.0 (12 December 2026), DOI
   autosomal dominant hypercholesterolaemia (`APOE_DEL167=0`: without it).
 - **Promoter variants:** the genotypes of -491 A/T (rs449647), -427 T/C (rs769446) and -219 T/G
   (rs405509), each with its quality or as uncertain (`APOE_PROMOTER=0` switches this off).
-  A genotype is stated only when the reads carry it: 665 of 666 at 30x, 653 at 15x and
-  592 at 10x on the 222 HPRC genomes, none of them wrong; with 20 % foreign reads
+  A genotype is stated only when the reads carry it: 665 of 666 at 30x, 656 at 15x and
+  600 at 10x on the 222 HPRC genomes, none of them wrong; with 20 % foreign reads
   a few are (`validation/results/promoter`).
 - **Output:** `PREFIX.tsv`, `PREFIX.json` (`genome.apoe.v1`), the measurements behind it
   `PREFIX.details.json` (`genome.apoe.details.v1`), a result page `PREFIX.html` in German and
@@ -78,11 +82,11 @@ From source (Rust 1.85 or newer, nothing else): `cargo build --release`.
 
 ## Why this is different
 
-- **No certain call was wrong on unmixed genomes:** all 914 certain diplotype calls of the six
+- **No certain call was wrong on unmixed genomes:** all 915 certain diplotype calls of the six
   validation sets are right. In 17 760 thinned copies of the HPRC genomes (15x down to 3x) no
   certain call is wrong, while bcftools is wrong 4, 28, 219 and 508 times at 15x, 10x, 5x and 3x.
   Where the reads are too few, apoe-wgs says uncertain.
-- **Useful at low depth:** 99 % of the copies at 10x and 91 % at 5x get a certain diplotype,
+- **Useful at low depth:** 99 % of the copies at 10x and 92 % at 5x get a certain diplotype,
   because the reads on 52 known variants around the two sites count too.
 - **Phase from the reads:** when both sites are heterozygous, fragments over both decide between
   ε2/ε4 and ε1/ε3; bcftools does not phase.
@@ -117,11 +121,11 @@ Diplotypes (right, wrong, uncertain; bcftools right and wrong):
 | check | 111 | 111 | 0 | 0 | 111 | 0 |
 | unseen | 58 | 58 | 0 | 0 | 58 | 0 |
 | depth15 | 222 | 221 | 0 | 1 | 221 | 1 |
-| depth10 | 222 | 219 | 0 | 3 | 219 | 3 |
-| depth5 | 222 | 194 | 0 | 28 | 213 | 9 |
+| depth10 | 222 | 218 | 0 | 4 | 219 | 3 |
+| depth5 | 222 | 196 | 0 | 26 | 213 | 9 |
 
 `depth15`, `depth10` and `depth5` are the 222 HPRC genomes thinned to 15x, 10x and 5x (the same
-pairs for both tools). apoe-wgs made no wrong call at any depth: all 914 certain calls in the table
+pairs for both tools). apoe-wgs made no wrong call at any depth: all 915 certain calls in the table
 are right. Where the reads are too few, it says uncertain instead of guessing; bcftools guesses and
 is wrong 13 times at 15x, 10x and 5x. The four double heterozygotes (ε2/ε4) at 30x were phased from
 the reads. Version 1.0.0, which decided from the two sites only, called 222, 208 and 92 of them at
@@ -138,19 +142,20 @@ certain = quality 30 or more for apoe-wgs, every call for bcftools):
 
 | depth | copies | apoe-wgs certain | of them wrong | bcftools wrong |
 |---|---|---|---|---|
-| 15x | 4440 | 4427 | 0 | 4 |
-| 10x | 4440 | 4404 | 0 | 28 |
-| 5x | 4440 | 4048 | 0 | 219 |
-| 3x | 4440 | 3051 | 0 | 508 |
+| 15x | 4440 | 4425 | 0 | 4 |
+| 10x | 4440 | 4399 | 0 | 28 |
+| 5x | 4440 | 4063 | 0 | 219 |
+| 3x | 4440 | 3141 | 0 | 508 |
 
-No certain call is wrong. Version 1.0.0 called 4430, 4264, 1839 and 588 of these copies. All 13
-uncertain copies at 15x are copies of NA21144 (see above). Both sites heterozygous was also
-simulated on 140 genomes for ε2/ε4 and ε1/ε3 ([validation](validation/README.md),
-`validation/results/sim`). ε1/ε3 is right and certain for 140, 137, 122 and 65 of 140 at 30x, 15x,
-10x and 5x (version 1.0.0: 137, 103, 59 and 17). The simulated ε2/ε4 genomes became worse, 140,
-132, 103 and 35 instead of 140, 137, 125 and 89, with one certain wrong call at 5x: here ε2 and ε4
-were written into ε3 chromosomes, a combination that hardly occurs in nature and that the known
-chromosomes speak against. Real ε2/ε4 genomes are called more often than before at every depth.
+No certain call is wrong. Version 1.0.0 called 4430, 4264, 1839 and 588 of these copies. Of the 15
+uncertain copies at 15x 14 are copies of NA21144 and 1 is a copy of HG02602. Both sites
+heterozygous was also simulated on 140 genomes for ε2/ε4 and ε1/ε3
+([validation](validation/README.md), `validation/results/sim`). ε1/ε3 is right and certain for 140,
+136, 123 and 68 of 140 at 30x, 15x, 10x and 5x (version 1.0.0: 137, 103, 59 and 17). The simulated
+ε2/ε4 genomes became worse, 140, 136, 123 and 75 instead of 140, 137, 125 and 89, with one certain
+wrong call at 5x: here ε2 and ε4 were written into ε3 chromosomes, a combination that hardly occurs
+in nature and that the known chromosomes speak against. Real ε2/ε4 genomes are called more often
+than before at every depth.
 
 Number of ε4 alleles: some uses need only how many ε4 alleles a genome has (0, 1 or 2), for
 example the ε4 status asked for before treatment with antibodies against amyloid. apoe-wgs
@@ -162,13 +167,13 @@ rs429358, as called):
 
 | depth | copies | diplotype certain | ε4 count certain | of them wrong | bcftools ε4 count wrong |
 |---|---|---|---|---|---|
-| 15x | 4440 | 4427 | 4427 | 0 | 2 |
-| 10x | 4440 | 4404 | 4414 | 0 | 13 |
-| 5x | 4440 | 4048 | 4205 | 0 | 120 |
-| 3x | 4440 | 3051 | 3516 | 0 | 304 |
+| 15x | 4440 | 4425 | 4425 | 0 | 2 |
+| 10x | 4440 | 4399 | 4409 | 0 | 13 |
+| 5x | 4440 | 4063 | 4200 | 0 | 120 |
+| 3x | 4440 | 3141 | 3580 | 0 | 304 |
 
 No certain ε4 count is wrong. On the one thinned set per genome the count is certain for
-220 of 222 genomes at 10x (diplotype 219) and for 204 at 5x (diplotype 194), all right
+220 of 222 genomes at 10x (diplotype 218) and for 204 at 5x (diplotype 196), all right
 (`validation/results/e4`). Certain and wrong counts occur in two of the simulated ε2/ε4 genomes at 5x
 and in samples with 20 % reads of a second genome at low depth (below). `APOE_E4COUNT=0` switches
 the statement off.
@@ -179,15 +184,15 @@ its most likely diplotype, also when the program says uncertain
 
 | quality | copies | wrong | wrong as the qualities state |
 |---|---|---|---|
-| 0-9 | 189 | 52 | 50.5 |
-| 10-19 | 367 | 14 | 14.3 |
-| 20-29 | 1230 | 1 | 4.3 |
-| 30-39 | 3200 | 0 | 1.3 |
-| 40-49 | 2976 | 0 | 0.1 |
-| 50+ | 9754 | 0 | 0.0 |
+| 0-9 | 185 | 50 | 49.5 |
+| 10-19 | 344 | 13 | 13.9 |
+| 20-29 | 1159 | 2 | 4.0 |
+| 30-39 | 3138 | 0 | 1.3 |
+| 40-49 | 2879 | 0 | 0.1 |
+| 50+ | 10011 | 0 | 0.0 |
 
 The observed numbers fit the stated ones, and from quality 20 on fewer diplotypes were wrong than
-stated (67 in all, 70 stated): the
+stated (65 in all, 69 stated): the
 quality needs no correction.
 
 Second unseen set, inheritance as truth (`validation/results/trios-frozen-2.txt`): 428
@@ -214,10 +219,10 @@ its read pairs replaced by those of another genome; the truth stays the first ge
 
 | mix | samples | right | wrong | uncertain | bcf_right | bcf_wrong |
 |---|---|---|---|---|---|---|
-| mix/02 | 222 | 222 | 0 | 0 | 222 | 0 |
+| mix/02 | 222 | 221 | 0 | 1 | 222 | 0 |
 | mix/05 | 222 | 220 | 0 | 2 | 221 | 1 |
-| mix/10 | 222 | 216 | 0 | 6 | 221 | 1 |
-| mix/20 | 222 | 186 | 0 | 36 | 205 | 17 |
+| mix/10 | 222 | 219 | 0 | 3 | 221 | 1 |
+| mix/20 | 222 | 208 | 0 | 14 | 205 | 17 |
 
 Two tests guard against a second genome. Without them apoe-wgs made 0, 1, 8 and 35 certain wrong
 calls on the same mixes (`validation/results/mix/frozen-2_*.txt`); with the allele balance check
@@ -230,14 +235,14 @@ The same mixes at lower depth (`validation/results/mix/PCT_DEPTH.txt`; right / w
 
 | foreign reads | 30x | 15x | 10x | 5x |
 |---|---|---|---|---|
-| 2 % | 222 / 0 / 0 | 221 / 0 / 1 | 218 / 0 / 4 | 185 / 0 / 37 |
-| 5 % | 220 / 0 / 2 | 220 / 0 / 2 | 212 / 0 / 10 | 178 / 0 / 44 |
-| 10 % | 216 / 0 / 6 | 211 / 0 / 11 | 200 / 0 / 22 | 163 / 0 / 59 |
-| 20 % | 186 / 0 / 36 | 187 / 1 / 34 | 187 / 2 / 33 | 127 / 0 / 95 |
+| 2 % | 221 / 0 / 1 | 217 / 0 / 5 | 214 / 0 / 8 | 186 / 0 / 36 |
+| 5 % | 220 / 0 / 2 | 215 / 0 / 7 | 206 / 0 / 16 | 170 / 0 / 52 |
+| 10 % | 219 / 0 / 3 | 212 / 0 / 10 | 193 / 0 / 29 | 144 / 0 / 78 |
+| 20 % | 208 / 0 / 14 | 188 / 0 / 34 | 158 / 0 / 64 | 103 / 0 / 119 |
 
 Few reads and 20 % foreign DNA together are the weak spot: there the shares of the two genomes
-cannot always be told apart, and a certain call can be wrong (3 of these 2 664 results below 30x;
-version 1.0.0: 53, `validation/results/version-1.0.0`).
+cannot always be told apart, and a certain call can be wrong. Here 0 of these 2 664 results below 30x
+are certain and wrong (version 1.0.0: 53, `validation/results/version-1.0.0`).
 
 Third unseen set (`validation/results/trio_mix`): the rule of the mixture test was set with the
 mixes above in view, so it was frozen (tag `unseen-frozen-3`) and measured once on genomes that no
@@ -253,7 +258,7 @@ diplotype of the unmixed child, which agrees with inheritance.
 | trio_mix/frozen-3_20 | 428 | 287 | 0 | 141 | 396 | 32 |
 
 apoe-wgs made no certain wrong call in these 1 712 mixed samples; bcftools made 35. The current
-version calls 428, 427, 419 and 367 of them right and certain, none wrong
+version calls 428, 426, 419 and 388 of them right and certain, none wrong
 (`validation/results/trio_mix/02.txt` to `20.txt`).
 
 Fourth unseen set (`validation/results/unseen2`): 815 unrelated genomes of the 1000 Genomes panel
@@ -281,8 +286,41 @@ The 11 certain wrong calls all have 20 % foreign reads; bcftools was wrong 286 t
 mixtures and version 1.0.0 115 times (`validation/results/version-1.0.0`). Two rules were added
 afterwards with this set in view (a stricter allele balance when foreign DNA is likely, and the
 objection for unequal chromosomes); `validation/results/unseen2_current` is the current version on
-it: 10 wrong. This set is therefore no longer unseen, and the 1000 Genomes Project holds no further
+it: 1 wrong. This set is therefore no longer unseen, and the 1000 Genomes Project holds no further
 unused genomes.
+
+Fifth unseen set (`validation/results/hgdp`): 808 genomes of the Human Genome Diversity Project,
+sequenced by another laboratory and in no way part of the 1000 Genomes Project or of the table of
+known chromosomes; the table built into the program was used. The model with the variants around the
+window was frozen (tag `unseen-frozen-6`) before a mixture of this set was looked at, and measured
+once. The truth is the phased HGDP and 1000 Genomes call set of gnomAD, called from the same reads
+at full depth. "Version before" is the model without the variants around the window on the same
+reads (`validation/results/hgdp_before`):
+
+| depth | genomes | right | wrong | uncertain | version before right | bcftools wrong |
+|---|---|---|---|---|---|---|
+| 30x | 808 | 805 | 0 | 3 | 806 | 2 |
+| 15x | 808 | 806 | 0 | 2 | 806 | 24 |
+| 10x | 808 | 787 | 0 | 21 | 788 | 49 |
+| 5x | 808 | 649 | 0 | 159 | 656 | 141 |
+
+404 mixtures of two of these genomes (right / wrong / uncertain of 404):
+
+| foreign reads | 30x | 15x | 10x | 5x |
+|---|---|---|---|---|
+| 5 % | 389 / 0 / 15 | 373 / 0 / 31 | 353 / 0 / 51 | 262 / 0 / 142 |
+| 10 % | 381 / 0 / 23 | 346 / 0 / 58 | 312 / 0 / 92 | 220 / 0 / 184 |
+| 20 % | 341 / 0 / 63 | 289 / 0 / 115 | 232 / 0 / 172 | 148 / 3 / 253 |
+
+Of these 4 848 results 3 are certain and wrong (version before: 20, bcftools: 411). The price: 3 646
+are right and certain instead of 3 948. The number of ε4 alleles is certain and wrong in 6 of them
+(version before: 20), all at 5x.
+
+One objection was corrected afterwards (unequal shares of two chromosomes with the same allele no
+longer make a result uncertain; seen at HG02602 and HGDP01313). The current version on the same
+reads (`validation/results/hgdp_current`): 806 / 806 / 787 / 649 of 808 right and certain at 30x /
+15x / 10x / 5x and 0 wrong, and in the mixtures 3 664 right and 3 wrong. This set is no longer
+unseen for later changes.
 
 Rare variants (`validation/results/rare_*.txt` and `sim_rare/`): the HPRC truth holds five carriers
 with reads (one of Leu28Pro, three of Arg145Cys, one of ε7); for every variant 140 e3/e3 genomes
@@ -325,7 +363,7 @@ sites: bcftools 1.19, GATK HaplotypeCaller 4.6.2.0 and FreeBayes 1.3.10 on the s
 
 | caller | calls counted | 30x | 15x | 10x | 5x |
 |---|---|---|---|---|---|
-| apoe-wgs | as_called | 222 / 0 / 0 | 221 / 0 / 1 | 219 / 0 / 3 | 194 / 0 / 28 |
+| apoe-wgs | as_called | 222 / 0 / 0 | 221 / 0 / 1 | 218 / 0 / 4 | 196 / 0 / 26 |
 | bcftools | as_called | 222 / 0 / 0 | 221 / 1 / 0 | 219 / 3 / 0 | 213 / 9 / 0 |
 | gatk | as_called | 222 / 0 / 0 | 222 / 0 / 0 | 220 / 2 / 0 | 213 / 9 / 0 |
 | gatk | quality_20 | 222 / 0 / 0 | 220 / 0 / 2 | 210 / 0 / 12 | 94 / 0 / 128 |
@@ -340,7 +378,7 @@ depth, GATK on 2; right / wrong, the rest is no call):
 
 | caller | calls counted | copies per depth | 15x | 10x | 5x | 3x |
 |---|---|---|---|---|---|---|
-| apoe-wgs | quality 30 | 4440 | 4427 / 0 | 4404 / 0 | 4048 / 0 | 3051 / 0 |
+| apoe-wgs | quality 30 | 4440 | 4425 / 0 | 4399 / 0 | 4063 / 0 | 3141 / 0 |
 | freebayes | as_called | 4440 | 4439 / 1 | 4429 / 11 | 4268 / 166 | 3907 / 477 |
 | freebayes | quality_20 | 4440 | 4411 / 1 | 4243 / 11 | 3548 / 158 | 3193 / 452 |
 | freebayes | quality_30 | 4440 | 4398 / 1 | 4172 / 10 | 3355 / 155 | 3032 / 448 |
@@ -351,7 +389,7 @@ depth, GATK on 2; right / wrong, the rest is no call):
 With fewer reads the callers without a filter give wrong diplotypes, and the quality of FreeBayes
 removes few of them. GATK with a genotype quality of at least 20 made no wrong call in its 1 776
 copies and calls 97 % of them at 10x and 41 % at 5x; at the same quality 30 as apoe-wgs it calls
-far fewer (10x 82 % against 99 %, 5x 11 % against 91 %), because it sees each site alone. The
+far fewer (10x 82 % against 99 %, 5x 11 % against 92 %), because it sees each site alone. The
 general callers do not phase the two sites (ε1/ε3 against ε2/ε4), do not notice a mixed sample and
 need the reference genome.
 

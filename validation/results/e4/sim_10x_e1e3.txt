@@ -1,6 +1,6 @@
 # apoe-wgs-validate e4 sim_phase.tsv sim_e1e3.txt 10x_e1e3.apoe.jsonl.gz 10x_e1e3.bcftools.tsv.gz
-apoe-wgs diplotype	n 140	right 122	wrong 0	uncertain 18
-apoe-wgs e4_count	n 140	right 126	wrong 0	uncertain 14
+apoe-wgs diplotype	n 140	right 123	wrong 0	uncertain 17
+apoe-wgs e4_count	n 140	right 127	wrong 0	uncertain 13
 bcftools e4_count	n 140	right 2	wrong 138	uncertain 0
 e4_count certain where the diplotype is uncertain	4
 wrong	bcftools	HG00099_e1e3	truth e1/e3	e4 count 1

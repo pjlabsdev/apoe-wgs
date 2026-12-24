@@ -1,0 +1,40 @@
+# apoe-wgs-validate e4 hgdp.tsv hgdp_mixed.txt mix_20_10x.apoe.jsonl.gz mix_20_10x.bcftools.tsv.gz
+apoe-wgs diplotype	n 404	right 291	wrong 4	uncertain 109
+apoe-wgs e4_count	n 404	right 325	wrong 4	uncertain 75
+bcftools e4_count	n 404	right 373	wrong 31	uncertain 0
+e4_count certain where the diplotype is uncertain	33
+wrong	bcftools	HGDP00025	truth e3/e4	e4 count 0
+wrong	bcftools	HGDP00072	truth e3/e4	e4 count 0
+wrong	bcftools	HGDP00115	truth e3/e4	e4 count 0
+wrong	bcftools	HGDP00177	truth e3/e4	e4 count 0
+wrong	apoe-wgs	HGDP00189	truth e3/e3	e4 count 1	quality 30	diplotype e3/e4
+wrong	bcftools	HGDP00189	truth e3/e3	e4 count 1
+wrong	bcftools	HGDP00364	truth e3/e4	e4 count 0
+wrong	bcftools	HGDP00469	truth e2/e3	e4 count 1
+wrong	bcftools	HGDP00545	truth e4/e4	e4 count 1
+wrong	bcftools	HGDP00613	truth e4/e4	e4 count 1
+wrong	bcftools	HGDP00664	truth e3/e3	e4 count 1
+wrong	bcftools	HGDP00712	truth e3/e3	e4 count 1
+wrong	bcftools	HGDP00716	truth e3/e4	e4 count 0
+wrong	apoe-wgs	HGDP00779	truth e3/e3	e4 count 1	quality 32	diplotype uncertain
+wrong	bcftools	HGDP00803	truth e3/e4	e4 count 0
+wrong	bcftools	HGDP00817	truth e3/e4	e4 count 0
+wrong	bcftools	HGDP00880	truth e3/e4	e4 count 0
+wrong	bcftools	HGDP00893	truth e3/e4	e4 count 0
+wrong	bcftools	HGDP00926	truth e3/e4	e4 count 0
+wrong	bcftools	HGDP00933	truth e3/e4	e4 count 0
+wrong	bcftools	HGDP00948	truth e3/e4	e4 count 0
+wrong	bcftools	HGDP01064	truth e3/e4	e4 count 2
+wrong	bcftools	HGDP01171	truth e3/e4	e4 count 0
+wrong	bcftools	HGDP01259	truth e3/e4	e4 count 0
+wrong	apoe-wgs	HGDP01318	truth e3/e3	e4 count 1	quality 46	diplotype e3/e4
+wrong	bcftools	HGDP01318	truth e3/e3	e4 count 1
+wrong	bcftools	HGDP01358	truth e3/e4	e4 count 0
+wrong	bcftools	HGDP01381	truth e3/e4	e4 count 0
+wrong	bcftools	HGDP01386	truth e3/e4	e4 count 2
+wrong	bcftools	HGDP01388	truth e3/e3	e4 count 1
+wrong	bcftools	HGDP01403	truth e3/e4	e4 count 0
+wrong	bcftools	HGDP01405	truth e3/e4	e4 count 0
+wrong	bcftools	HGDP01411	truth e3/e4	e4 count 0
+wrong	apoe-wgs	HGDP01412	truth e4/e4	e4 count 1	quality 47	diplotype e3/e4
+wrong	bcftools	HGDP01412	truth e4/e4	e4 count 1

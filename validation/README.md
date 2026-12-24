@@ -94,6 +94,37 @@ instead of 25) when foreign DNA is more likely than not, and unequal shares of t
 chromosomes are an objection. `results/unseen2_current/` is the current version on the same reads. No
 genome of the panel is left that these two rules have not seen.
 
+## Genomes of the Human Genome Diversity Project (fifth unseen set)
+
+808 HGDP genomes (`samples/hgdp.txt`), sequenced at the Wellcome Sanger Institute (Bergström et al. 2020)
+and in no way part of the 1000 Genomes panel, so the built-in tables are used as they are. Reads: the
+region of `scripts/fetch_region.sh` from the 30x CRAMs in `sources/hgdp_30x_cram.tsv` (data reuse
+statement of the collection: README_HGDP_datareuse_statement.md at the source, Fort Lauderdale
+principles; the producers' genome-wide analysis is published). Truth: `truth/hgdp_panel.vcf.gz`, the
+two sites and the three promoter variants from the phased HGDP and 1000 Genomes call set of gnomAD
+(Koenig et al. 2024), `apoe-wgs-validate truth-vcf` and `truth-promoter`. The unphased gnomAD genotypes
+agree at 1 613 of 1 616 sites, the other three are missing there. As for the panel, the truth was
+called from the same reads at full depth.
+
+`samples/hgdp_pairs.tsv` pairs the shuffled list (seed 20261224) into 404 mixtures with 5, 10 and 20 %
+foreign reads; it was committed before the first run. What was looked at when:
+
+1. The model with the variants around the window was frozen (`unseen-frozen-5`) and the 808 unmixed
+   genomes were evaluated at 30x, 15x, 10x and 5x.
+2. A mixture of the trio children (HG02800, 20 %) then turned out certain and wrong. Two rules
+   followed from the development mixtures: no certain homozygous site against 30 % or more reads of the
+   other allele, and heterozygous promoter variants are checked against a second person that the
+   variants around the window show. Frozen again as `unseen-frozen-6`. No result of a HGDP mixture had
+   been looked at.
+3. The mixtures were evaluated once. Results of `unseen-frozen-5` that the two rules can touch were
+   computed again with `unseen-frozen-6`; the others are the same by construction (checked on 200
+   mixtures drawn at random: every genotype the same).
+
+`results/hgdp/` holds the frozen version, `results/hgdp_before/` the version before (commit 539cb54,
+without the variants around the window) on the same reads. Afterwards one objection was corrected:
+unequal shares of two own chromosomes that carry the same allele made HG02602 and HGDP01313 uncertain at
+30x. `results/hgdp_current/` is the current version, for which this set is not unseen any more.
+
 ## Reads
 
 `scripts/fetch_region.sh` takes chr19:44 880 000-44 940 000 of each 1000 Genomes 30x GRCh38 CRAM

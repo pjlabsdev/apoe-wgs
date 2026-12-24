@@ -27,8 +27,8 @@ pub const VALIDATION: [Val; 6] = [
     Val { id: "check", samples: 111, right: 111, wrong: 0, uncertain: 0, bcf_right: 111, bcf_wrong: 0 },
     Val { id: "unseen", samples: 58, right: 58, wrong: 0, uncertain: 0, bcf_right: 58, bcf_wrong: 0 },
     Val { id: "depth15", samples: 222, right: 221, wrong: 0, uncertain: 1, bcf_right: 221, bcf_wrong: 1 },
-    Val { id: "depth10", samples: 222, right: 219, wrong: 0, uncertain: 3, bcf_right: 219, bcf_wrong: 3 },
-    Val { id: "depth5", samples: 222, right: 194, wrong: 0, uncertain: 28, bcf_right: 213, bcf_wrong: 9 },
+    Val { id: "depth10", samples: 222, right: 218, wrong: 0, uncertain: 4, bcf_right: 219, bcf_wrong: 3 },
+    Val { id: "depth5", samples: 222, right: 196, wrong: 0, uncertain: 26, bcf_right: 213, bcf_wrong: 9 },
 ];
 
 /// rare variants at 30x: real carriers in the HPRC genomes (validation/results/rare_30x.txt) and

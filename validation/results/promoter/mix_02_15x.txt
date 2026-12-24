@@ -1,5 +1,5 @@
 # apoe-wgs-validate promoter hprc_promoter.tsv hprc.txt 02_15x.apoe.jsonl.gz -
-apoe-wgs all	n 666	right 638	wrong 0	uncertain 28
-apoe-wgs rs449647	n 222	right 205	wrong 0	uncertain 17
-apoe-wgs rs769446	n 222	right 220	wrong 0	uncertain 2
-apoe-wgs rs405509	n 222	right 213	wrong 0	uncertain 9
+apoe-wgs all	n 666	right 630	wrong 0	uncertain 36
+apoe-wgs rs449647	n 222	right 203	wrong 0	uncertain 19
+apoe-wgs rs769446	n 222	right 218	wrong 0	uncertain 4
+apoe-wgs rs405509	n 222	right 209	wrong 0	uncertain 13

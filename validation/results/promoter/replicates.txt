@@ -1,18 +1,18 @@
 # apoe-wgs-validate promoter-reps hprc_promoter.tsv replicates.apoe.tsv.gz
-15x all	n 13320	right 12990	wrong 0	uncertain 330
-15x rs449647	n 4440	right 4166	wrong 0	uncertain 274
+15x all	n 13320	right 13011	wrong 0	uncertain 309
+15x rs449647	n 4440	right 4187	wrong 0	uncertain 253
 15x rs769446	n 4440	right 4428	wrong 0	uncertain 12
 15x rs405509	n 4440	right 4396	wrong 0	uncertain 44
-10x all	n 13320	right 11853	wrong 1	uncertain 1466
-10x rs449647	n 4440	right 3325	wrong 1	uncertain 1114
+10x all	n 13320	right 11925	wrong 1	uncertain 1394
+10x rs449647	n 4440	right 3366	wrong 1	uncertain 1073
 10x rs769446	n 4440	right 4246	wrong 0	uncertain 194
-10x rs405509	n 4440	right 4282	wrong 0	uncertain 158
-5x all	n 13320	right 6929	wrong 0	uncertain 6391
-5x rs449647	n 4440	right 1218	wrong 0	uncertain 3222
-5x rs769446	n 4440	right 2737	wrong 0	uncertain 1703
-5x rs405509	n 4440	right 2974	wrong 0	uncertain 1466
-3x all	n 13320	right 3460	wrong 0	uncertain 9860
-3x rs449647	n 4440	right 469	wrong 0	uncertain 3971
-3x rs769446	n 4440	right 1513	wrong 0	uncertain 2927
-3x rs405509	n 4440	right 1478	wrong 0	uncertain 2962
+10x rs405509	n 4440	right 4313	wrong 0	uncertain 127
+5x all	n 13320	right 7328	wrong 0	uncertain 5992
+5x rs449647	n 4440	right 1389	wrong 0	uncertain 3051
+5x rs769446	n 4440	right 2779	wrong 0	uncertain 1661
+5x rs405509	n 4440	right 3160	wrong 0	uncertain 1280
+3x all	n 13320	right 4081	wrong 0	uncertain 9239
+3x rs449647	n 4440	right 635	wrong 0	uncertain 3805
+3x rs769446	n 4440	right 1575	wrong 0	uncertain 2865
+3x rs405509	n 4440	right 1871	wrong 0	uncertain 2569
 wrong	HG02976	fraction 30	seed 14	rs449647	truth 1	called 0

@@ -1,0 +1,5 @@
+# apoe-wgs-validate e4 hgdp.tsv hgdp_mixed.txt mix_05.apoe.jsonl.gz mix_05.bcftools.tsv.gz
+apoe-wgs diplotype	n 404	right 391	wrong 0	uncertain 13
+apoe-wgs e4_count	n 404	right 396	wrong 0	uncertain 8
+bcftools e4_count	n 404	right 404	wrong 0	uncertain 0
+e4_count certain where the diplotype is uncertain	5
