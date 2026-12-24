@@ -193,6 +193,7 @@ pub const KNOBS: &[(&str, &str)] = &[
     ("APOE_EXACT", "on (0: also reads that equal the window go through the full alignment, as before; same result)"),
     ("APOE_FAST_ALIGN", "on (0: the plain matrix loop of the alignment, as before; same result)"),
     ("APOE_PAR_ALIGN", "on (0: reads of a BAM or CRAM are aligned on one thread, as before; same result)"),
+    ("APOE_SCREEN", "on (0: every FASTQ read is looked up in the tables of 31-mers, without the bit table before them; same result)"),
     ("APOE_FAST_HEADER", "on (0: the text of a BAM header is parsed, as before; same result)"),
     ("APOE_FAST_INDEX", "on (0: the whole index of a BAM is read and its blocks are unpacked ahead on several threads, as before; same result)"),
     ("APOE_CRC_MIB", "1 (64: the checksum of an input above 2 GiB covers its first and last 64 MiB, as before)"),

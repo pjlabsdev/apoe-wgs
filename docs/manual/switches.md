@@ -16,6 +16,7 @@
 | `APOE_EXACT` | on | `0`: reads that equal the window outside the two sites also go through the full alignment, as before; the result is the same, only slower |
 | `APOE_FAST_ALIGN` | on | `0`: the plain matrix loop of the alignment for every read that needs it, as before; the result is the same, only slower |
 | `APOE_PAR_ALIGN` | on | `0`: the reads of a BAM or CRAM are aligned one after the other on one thread, as before; the result is the same for every number of threads |
+| `APOE_SCREEN` | on | `0`: every read of a FASTQ is looked up in the tables of 31-mers, without the small bit table before them; the result is the same, only slower |
 | `APOE_FAST_HEADER` | on | `0`: the text of a BAM header (thousands of contig lines in a whole-genome file) is parsed, as before; otherwise only the binary list of contigs behind it is read, which the index and the records refer to |
 | `APOE_FAST_INDEX` | on | `0`: the whole index of a BAM is read and its blocks are unpacked ahead on several threads, as before; otherwise, when only the window is read, the `.bai` is reduced to the contig of the window without the chunks that begin behind it, and one thread reads the few blocks. The records are the same |
 | `APOE_CRC_MIB` | 1 | `64`: the checksum of an input above 2 GiB in the log covers its first and last 64 MiB, as before; otherwise its first and last MiB (64 MiB each took longer than the rest of a run on a whole-genome BAM) |

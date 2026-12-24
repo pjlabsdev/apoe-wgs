@@ -28,7 +28,7 @@ pub struct Variant {
     pub refb: u8,
     pub alt: u8,
     pub freq: f64,
-    context: &'static [u8],
+    pub(crate) context: &'static [u8],
     usable: &'static [u8],
 }
 

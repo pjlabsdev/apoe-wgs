@@ -3,7 +3,7 @@
 //! reads) with at least one placed read are kept with their alignments. Both inputs feed the same
 //! collector, so they treat the same reads the same way.
 use crate::align::{self, Aln};
-use crate::db::Db;
+use crate::db::{Db, K, kmers2};
 use std::io::{BufRead, BufReader, Read};
 use std::sync::Arc;
 
@@ -87,6 +87,51 @@ pub struct Collector {
     marks: Option<Arc<ahash::AHashMap<u64, crate::around::Mark>>>,
     /// false: only the variants around the window are read (second pass over a BAM or CRAM)
     window: bool,
+    /// FASTQ input: tells at once that a read shows none of the 31-mers looked for
+    screen: Option<Arc<Screen>>,
+}
+
+/// Nearly every read of a whole-genome FASTQ comes from elsewhere. One pass over its 31-mers and a
+/// small bit table (two bits per 31-mer) sort it out before the tables of the window and of the
+/// variants around it are asked; a read that may show one of their 31-mers goes on as before, so the
+/// result is the same. 0.8 million reads: 1.4 s instead of 2.4 s with both look-ups one after the
+/// other (1.3 s with the look-up of the window alone). APOE_SCREEN=0: off.
+struct Screen(Vec<u64>);
+
+const SCREEN_BITS: u32 = 19;
+
+impl Screen {
+    fn new(col: &Collector) -> Option<Arc<Screen>> {
+        if std::env::var("APOE_SCREEN").as_deref() == Ok("0") {
+            return None;
+        }
+        let mut t = vec![0u64; 1 << (SCREEN_BITS - 6)];
+        for &k in col.db.anchors.keys().chain(col.marks.iter().flat_map(|m| m.keys())) {
+            for b in Screen::bits(k) {
+                t[b >> 6] |= 1 << (b & 63);
+            }
+        }
+        Some(Arc::new(Screen(t)))
+    }
+
+    fn bits(k: u64) -> [usize; 2] {
+        let h = k.wrapping_mul(0x9E37_79B9_7F4A_7C15);
+        [(h >> (64 - SCREEN_BITS)) as usize, (h >> (64 - 2 * SCREEN_BITS)) as usize & ((1 << SCREEN_BITS) - 1)]
+    }
+
+    /// may the read show a 31-mer of the tables (at the positions that place and see look up)
+    fn any(&self, s: &[u8]) -> bool {
+        if s.len() < K {
+            return false;
+        }
+        let (last, mut hit) = (s.len() - K, false);
+        kmers2(s, |i, f, r| {
+            if i % align::STRIDE == 0 || i == last {
+                hit |= Screen::bits(f.min(r)).iter().all(|&b| self.0[b >> 6] >> (b & 63) & 1 == 1);
+            }
+        });
+        hit
+    }
 }
 
 /// a fragment waiting for alignment: name, first read, second read (bases and qualities)
@@ -119,11 +164,11 @@ fn align_one(db: &Db, s: &[u8], q: &[u8]) -> (Option<Aln>, [u64; 3]) {
 impl Collector {
     /// a collector that writes every pair as interleaved FASTQ (Phred+33) and aligns nothing
     pub fn dump(db: Arc<Db>, w: Box<dyn std::io::Write + Send>) -> Collector {
-        Collector { db, c: Collected { stats: Stats::default(), frags: vec![], around: vec![] }, dump: Some(w), par: 1, pend: vec![], marks: None, window: true }
+        Collector { db, c: Collected { stats: Stats::default(), frags: vec![], around: vec![] }, dump: Some(w), par: 1, pend: vec![], marks: None, window: true, screen: None }
     }
 
     pub fn new(db: Arc<Db>) -> Collector {
-        Collector { db, c: Collected { stats: Stats::default(), frags: vec![], around: vec![] }, dump: None, par: 1, pend: vec![], marks: None, window: true }
+        Collector { db, c: Collected { stats: Stats::default(), frags: vec![], around: vec![] }, dump: None, par: 1, pend: vec![], marks: None, window: true, screen: None }
     }
 
     /// a collector that also reads the variants around the window; with `window` false only those
@@ -134,6 +179,16 @@ impl Collector {
     /// is only the region around the window asked for
     pub fn only_around(&self) -> bool {
         !self.window
+    }
+
+    /// a fragment without any of the 31-mers looked for is only counted
+    fn elsewhere(&mut self, reads: &[&[u8]]) -> bool {
+        let no = self.screen.as_ref().is_some_and(|x| !reads.iter().any(|s| x.any(s)));
+        if no {
+            self.c.stats.fragments += 1;
+            self.c.stats.reads += reads.len() as u64;
+        }
+        no
     }
 
     fn look_around(&mut self, name: &str, r1: (&[u8], &[u8]), r2: Option<(&[u8], &[u8])>) {
@@ -234,6 +289,9 @@ impl Collector {
             }
             return;
         }
+        if self.elsewhere(&[s1, s2]) {
+            return;
+        }
         self.look_around(name, (s1, q1), Some((s2, q2)));
         if !self.window {
             return;
@@ -254,6 +312,9 @@ impl Collector {
         if let Some(w) = self.dump.as_mut() {
             let q: Vec<u8> = if q.len() == s.len() { q.iter().map(|q| q + 33).collect() } else { vec![b'I'; s.len()] };
             writeln!(w, "@{name}\n{}\n+\n{}", String::from_utf8_lossy(s), String::from_utf8_lossy(&q)).expect("write FASTQ");
+            return;
+        }
+        if self.elsewhere(&[s]) {
             return;
         }
         self.look_around(name, (s, q), None);
@@ -278,7 +339,7 @@ impl Collector {
     }
 
     fn fork(&self) -> Collector {
-        Collector { marks: self.marks.clone(), window: self.window, ..Collector::new(self.db.clone()) }
+        Collector { marks: self.marks.clone(), window: self.window, screen: self.screen.clone(), ..Collector::new(self.db.clone()) }
     }
 
     fn merge(&mut self, o: Collected) {
@@ -479,6 +540,7 @@ fn qname(h: &str) -> String {
 /// all pairs of two FASTQ files: one reader thread per file, `threads` worker threads
 pub fn read_fastq(db: Arc<Db>, r1: &str, r2: &str, threads: usize) -> Result<Collected, Fail> {
     let mut col = if crate::around::on() { Collector::with_around(db, true) } else { Collector::new(db) };
+    col.screen = Screen::new(&col);
     let prog = Progress::new(&[r1, r2]);
     let (a, b) = (reader(r1.to_string(), false), reader(r2.to_string(), false));
     let pool = Pool::new(&col, threads);
@@ -512,6 +574,7 @@ pub fn read_fastq(db: Arc<Db>, r1: &str, r2: &str, threads: usize) -> Result<Col
 /// records of the same name are one pair
 pub fn read_single(db: Arc<Db>, path: &str, threads: usize) -> Result<Collected, Fail> {
     let mut col = if crate::around::on() { Collector::with_around(db, true) } else { Collector::new(db) };
+    col.screen = Screen::new(&col);
     let prog = Progress::new(&[path]);
     let a = reader(path.to_string(), true);
     let pool = Pool::new(&col, threads);
@@ -574,6 +637,47 @@ mod tests {
 
     fn key(c: &Collected) -> String {
         format!("{:?} {:?}", c.stats, c.frags)
+    }
+
+    /// the bit table lets every read through that shows a 31-mer of the window or of the variants
+    /// around it, so the collected reads are the same with and without it; most others it stops
+    #[test]
+    fn screen_changes_nothing() {
+        let mut a = Collector::with_around(Arc::new(Db::load()), true);
+        let mut b = Collector::with_around(a.db.clone(), true);
+        a.screen = Screen::new(&a);
+        let screen = a.screen.clone().expect("on by default");
+        let (w, mut stopped, mut seed) = (a.db.window.clone(), 0, 7u64);
+        let mut other = || -> Vec<u8> {
+            (0..150)
+                .map(|_| {
+                    seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+                    b"ACGT"[(seed >> 60) as usize & 3]
+                })
+                .collect()
+        };
+        let q = [30u8; 150];
+        for i in (0..w.len() - 150).step_by(3) {
+            let (x, y) = (w[i..i + 150].to_vec(), other());
+            stopped += !screen.any(&y) as usize;
+            for (n, (s, t)) in [(&x, &y), (&y, &rc(&x)), (&y, &other())].into_iter().enumerate() {
+                a.add(&format!("p{i}.{n}"), s, &q, t, &q);
+                b.add(&format!("p{i}.{n}"), s, &q, t, &q);
+            }
+            a.add_single(&format!("s{i}"), &x[..60], &q[..60]);
+            b.add_single(&format!("s{i}"), &x[..60], &q[..60]);
+        }
+        for v in crate::around::variants() {
+            let s = v.context.to_vec();
+            assert!(screen.any(&s), "{}", v.pos);
+            a.add_single("v", &s, &q[..s.len()]);
+            b.add_single("v", &s, &q[..s.len()]);
+        }
+        let (a, b) = (a.finish(), b.finish());
+        assert_eq!(key(&a), key(&b));
+        assert!(!a.around.is_empty() && a.around.len() == b.around.len());
+        let n = (w.len() - 150).div_ceil(3);
+        assert!(stopped * 10 > n * 8, "{stopped} of {n} reads stopped");
     }
 
     #[test]

@@ -22,6 +22,10 @@ decoy and HLA included) are removed (`APOE_GENOME_FILTER`, 1 198 window position
 
 1. Every 4th 31-mer of the read is looked up among the anchors. The anchors vote for a strand and
    a diagonal (window position minus read position); without an anchor the read is not used.
+   In a FASTQ nearly every read comes from elsewhere in the genome: one pass with a small bit table
+   of all 31-mers looked for (also those [around the window](#foreign-dna-around-the-window))
+   sorts these reads out first (`APOE_SCREEN=0`: every read is looked up in the tables; the result
+   is the same).
 2. The read (reverse complemented if needed) is aligned to the window around the diagonal with a
    local alignment with affine gaps (Gotoh; match 1, mismatch -4, gap open -6, gap extend -1).
    The two sites are scored 0 for every base, so a read with the alternative base aligns exactly
