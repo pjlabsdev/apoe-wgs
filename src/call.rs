@@ -739,7 +739,9 @@ fn decide<'a>(sites: Post, cautious: Post, kept: &[&Frag], used: &[[Option<Obs>;
     // (unless the variants around the window show one person as well, then only the unequal site counts)
     let alone_around = around().is_some_and(crate::haps::one_person);
     let unseen = |k: usize| new == old && own >= 0.5 && if alone_around { het(old, k) && balance_on() && bal(k) >= min } else { suspicious(old, k) };
-    let near = min.saturating_sub(5);
+    // with the surroundings a quality just below the limit counts as below it: of the 7 calls in the
+    // mixtures of the HPRC genomes that lived on this margin one was wrong (HG02071, 20 % at 5x)
+    let near = if crate::around::on() { min } else { min.saturating_sub(5) };
     let by_model = hq >= min && !(0..2).any(|k| unequal(k) || unseen(k));
     // e2/e4 without the support of the surroundings only where nothing speaks for a second genome: a
     // little foreign DNA with the other allele looks exactly like that
