@@ -1,0 +1,41 @@
+# apoe-wgs-validate eval hprc.tsv hprc.txt mix_20_5x.apoe.jsonl.gz 20_5x.bcftools.tsv.gz
+apoe-wgs	n 222	right 80	wrong 12	uncertain 130	uncertain_best_right 105	double_het 4	double_het_right 2	phase_from_reads 0
+bcftools	n 222	right 200	wrong 22	uncertain 0	double_het 4	double_het_right 4
+site	rs429358	apoe-wgs	right 115	wrong 13	uncertain 94
+site	rs429358	bcftools	right 207	wrong 15	uncertain 0
+site	rs7412	apoe-wgs	right 156	wrong 3	uncertain 63
+site	rs7412	bcftools	right 214	wrong 8	uncertain 0
+wrong	apoe-wgs HG00329 truth e4/e4 call e3/e4
+wrong	bcftools HG00329 truth e4/e4 call e3/e4
+wrong	bcftools HG00350 truth e3/e4 call e3/e3
+wrong	bcftools HG00544 truth e3/e4 call e3/e3
+wrong	apoe-wgs HG00558 truth e3/e3 call e3/e4
+wrong	bcftools HG00558 truth e3/e3 call e3/e4
+wrong	apoe-wgs HG00609 truth e3/e3 call e3/e4
+wrong	apoe-wgs HG00733 truth e3/e3 call e3/e4
+wrong	bcftools HG00738 truth e2/e3 call e3/e4
+wrong	bcftools HG01167 truth e3/e4 call e3/e3
+wrong	bcftools HG01243 truth e2/e3 call e3/e3
+wrong	apoe-wgs HG01258 truth e3/e3 call e3/e4
+wrong	bcftools HG01258 truth e3/e3 call e3/e4
+wrong	apoe-wgs HG01884 truth e4/e4 call e3/e4
+wrong	bcftools HG01884 truth e4/e4 call e3/e4
+wrong	apoe-wgs HG02071 truth e2/e2 call e2/e3
+wrong	bcftools HG02071 truth e2/e2 call e2/e3
+wrong	apoe-wgs HG02602 truth e4/e4 call e3/e4
+wrong	bcftools HG02602 truth e4/e4 call e3/e4
+wrong	bcftools HG02647 truth e2/e3 call e2/e2
+wrong	bcftools HG02668 truth e2/e3 call e3/e3
+wrong	bcftools HG02984 truth e4/e4 call e3/e4
+wrong	bcftools HG03139 truth e3/e4 call e3/e3
+wrong	apoe-wgs HG03239 truth e3/e3 call e3/e4
+wrong	bcftools HG03239 truth e3/e3 call e3/e4
+wrong	bcftools HG03540 truth e3/e4 call e3/e3
+wrong	bcftools HG03874 truth e2/e3 call e3/e3
+wrong	bcftools NA18570 truth e2/e3 call e3/e3
+wrong	bcftools NA18940 truth e2/e3 call e3/e3
+wrong	apoe-wgs NA18952 truth e3/e3 call e3/e4
+wrong	bcftools NA18952 truth e3/e3 call e3/e4
+wrong	apoe-wgs NA18983 truth e3/e3 call e2/e3
+wrong	apoe-wgs NA20346 truth e2/e3 call e2/e4
+wrong	bcftools NA20752 truth e3/e3 call e3/e4

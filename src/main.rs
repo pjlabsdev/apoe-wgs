@@ -196,7 +196,7 @@ fn main() {
         tsv = tsv.replacen('\n', &format!("{}\n", r.promoter.iter().map(|x| format!("\t{}", x.id)).collect::<String>()), 1);
         for x in &r.promoter {
             tsv += &format!("\t{}", x.genotype);
-            runlog::decision("genotypes", x.id, &x.genotype, &format!("promoter {}: GQ {} (needed {}), reads alone {} (needed {}), {} reads: {} {}, {} {}, {} other; best {}", x.name, x.gq, call::min_gq(), x.reads_quality, call::PROMOTER_MIN_READS_Q, x.depth, x.ref_count, x.ref_base, x.alt_count, x.alt_base, x.other_count, x.best), json!(x));
+            runlog::decision("genotypes", x.id, &x.genotype, &format!("promoter {}: GQ {} (needed {}), {}, {} reads: {} {}, {} {}, {} other; best {}", x.name, x.gq, call::min_gq(), if x.by_haplotypes { "from all variants of the window".to_string() } else { format!("reads alone {} (needed {})", x.reads_quality, call::PROMOTER_MIN_READS_Q) }, x.depth, x.ref_count, x.ref_base, x.alt_count, x.alt_base, x.other_count, x.best), json!(x));
         }
     }
     tsv += "\n";
@@ -221,6 +221,9 @@ fn main() {
     }
     if let Some(e) = &r.e4 {
         j["e4"] = json!(e);
+    }
+    if let Some(h) = &r.haplotypes {
+        j["haplotypes"] = json!(h);
     }
     if !r.promoter.is_empty() {
         j["promoter"] = json!(r.promoter);

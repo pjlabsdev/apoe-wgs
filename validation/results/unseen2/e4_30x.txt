@@ -1,0 +1,5 @@
+# apoe-wgs-validate e4 kgp_panel.tsv panel_unseen_2.txt 30x.apoe.jsonl.gz 30x.bcftools.tsv.gz
+apoe-wgs diplotype	n 815	right 814	wrong 0	uncertain 1
+apoe-wgs e4_count	n 815	right 814	wrong 0	uncertain 1
+bcftools e4_count	n 815	right 815	wrong 0	uncertain 0
+e4_count certain where the diplotype is uncertain	0

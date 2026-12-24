@@ -1,5 +1,7 @@
 # apoe-wgs-validate promoter kgp_panel_promoter.tsv trio_children.txt 20.apoe.jsonl.gz -
-apoe-wgs all	n 1284	right 723	wrong 0	uncertain 561
-apoe-wgs rs449647	n 428	right 209	wrong 0	uncertain 219
-apoe-wgs rs769446	n 428	right 364	wrong 0	uncertain 64
-apoe-wgs rs405509	n 428	right 150	wrong 0	uncertain 278
+apoe-wgs all	n 1284	right 971	wrong 2	uncertain 311
+apoe-wgs rs449647	n 428	right 304	wrong 2	uncertain 122
+apoe-wgs rs769446	n 428	right 391	wrong 0	uncertain 37
+apoe-wgs rs405509	n 428	right 276	wrong 0	uncertain 152
+wrong	apoe-wgs	HG00702	rs449647	truth 0	called 1	quality 83	18 ref	6 alt
+wrong	apoe-wgs	HG01671	rs449647	truth 0	called 1	quality 47	17 ref	12 alt

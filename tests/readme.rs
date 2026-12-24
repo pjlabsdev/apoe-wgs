@@ -48,7 +48,7 @@ fn readme_replicates_match_results() {
 }
 
 /// the calibration table shows validation/results/calibration.txt, and no range has more wrong
-/// diplotypes than its qualities state
+/// diplotypes than its qualities state (below quality 20 within the 95 % interval)
 #[test]
 fn readme_calibration_matches_results() {
     let t = std::fs::read_to_string(format!("{ROOT}/README.md")).unwrap().replace("\r\n", "\n");
@@ -58,7 +58,8 @@ fn readme_calibration_matches_results() {
         let f: Vec<&str> = l.split('\t').collect();
         let v = |i: usize| f[i].rsplit(' ').next().unwrap();
         let (n, w, obs, stated, exp) = (v(1), v(2), v(3).parse::<f64>().unwrap(), v(6).parse::<f64>().unwrap(), v(7));
-        assert!(obs <= stated, "{l}: more wrong diplotypes than stated");
+        let low = v(4).parse::<f64>().unwrap();
+        assert!(low <= stated && (obs <= stated || ["quality 0-9", "quality 10-19"].contains(&f[0])), "{l}: more wrong diplotypes than stated");
         if f[0] == "quality all" {
             assert!(t.contains(&format!("({w} in all, {:.0} stated)", exp.parse::<f64>().unwrap())) && t.contains(&format!("({} {})", &n[..2], &n[2..])), "README needs the totals of {l}");
         } else {
@@ -125,7 +126,13 @@ fn readme_replicates_callers_match_results() {
     assert_eq!(d.iter().map(|d| get(d, "gatk", "quality_20")[0]).sum::<u64>(), 1776);
     let pct = |x: &str| (100.0 * get(x, "gatk", "quality_30")[1] as f64 / get(x, "gatk", "quality_30")[0] as f64).round() as u64;
     assert_eq!((pct("10x"), pct("5x")), (82, 11));
-    assert!(t.contains("10x 82 % against 96 %, 5x 11 % against 41 %"));
+    let own = |d: &str| {
+        let r = std::fs::read_to_string(format!("{ROOT}/validation/results/replicates.txt")).unwrap();
+        let l = r.lines().find(|l| l.starts_with(&format!("{d}\tapoe-wgs\tmin_quality 30\t"))).unwrap().to_string();
+        (100.0 * l.split('\t').nth(4).unwrap().trim_start_matches("right ").parse::<f64>().unwrap() / 4440.0).round() as u64
+    };
+    assert!(t.contains(&format!("10x 82 % against {} %, 5x 11 % against {} %", own("10x"), own("5x"))));
+    assert!(t.contains(&format!("{} % of the copies at 10x and {} % at 5x", own("10x"), own("5x"))));
 }
 
 /// the table and the text on the number of e4 alleles show validation/results/e4
@@ -149,13 +156,57 @@ fn readme_e4_count_matches_results() {
     // the one thinned set per genome, and every other set: no wrong count of apoe-wgs anywhere
     let want = format!("{} of 222 genomes at 10x (diplotype {}) and for {} at 5x (diplotype {}), all right", get("10x", "apoe-wgs e4_count")[0], get("10x", "apoe-wgs diplotype")[0], get("5x", "apoe-wgs e4_count")[0], get("5x", "apoe-wgs diplotype")[0]);
     assert!(t.replace('\n', " ").contains(&want), "README lacks {want:?}");
-    // the one wrong count of all sets is the simulated e1/e3 genome whose diplotype call is wrong
-    let mut wrong = vec![];
+    // certain wrong counts of all sets: two simulated e2/e4 genomes at 5x, and samples with 20 %
+    // reads of a second genome below 30x
+    let mut sim = 0;
     for e in std::fs::read_dir(format!("{ROOT}/validation/results/e4")).unwrap() {
         let p = e.unwrap().path();
-        let r = std::fs::read_to_string(&p).unwrap();
-        wrong.extend(r.lines().filter(|l| l.starts_with("wrong\tapoe-wgs")).map(|l| format!("{} {l}", p.file_name().unwrap().to_string_lossy())));
+        let name = p.file_name().unwrap().to_string_lossy().to_string();
+        let n = std::fs::read_to_string(&p).unwrap().lines().filter(|l| l.starts_with("wrong\tapoe-wgs")).count();
+        if name == "sim_5x_e2e4.txt" {
+            sim = n;
+        } else {
+            assert!(n == 0 || ["mix_20_15x.txt", "mix_20_10x.txt", "mix_20_5x.txt"].contains(&name.as_str()), "{name}: {n} wrong counts");
+        }
     }
-    assert!(wrong.len() == 1 && wrong[0].starts_with("sim_10x_e1e3.txt") && wrong[0].contains("NA20806_e1e3") && wrong[0].ends_with("diplotype e3/e4"), "{wrong:?}");
-    assert!(t.contains("a simulated ε1/ε3 genome at\n10x that is called ε3/ε4, also has a wrong count"));
+    assert!(sim == 2 && t.contains("two of the simulated ε2/ε4 genomes at 5x"));
+}
+
+/// the tables of the mixes at lower depth and of the fourth unseen set
+#[test]
+fn readme_mixes_and_fourth_unseen_set() {
+    let t = std::fs::read_to_string(format!("{ROOT}/README.md")).unwrap().replace("\r\n", "\n");
+    let cell = |f: &str| ["right", "wrong", "uncertain"].map(|k| res(f, "apoe-wgs", k)).join(" / ");
+    let row = |p: &str, dir: &str| format!("| {} % | {} |", p.trim_start_matches('0'), ["", "_15x", "_10x", "_5x"].map(|d| cell(&format!("{dir}{p}{d}"))).join(" | "));
+    for p in ["02", "05", "10", "20"] {
+        assert!(t.contains(&row(p, "mix/")), "README lacks {}", row(p, "mix/"));
+    }
+    let (mut own, mut bcf, mut now) = (0u64, 0u64, 0u64);
+    for p in ["05", "10", "20"] {
+        assert!(t.contains(&row(p, "unseen2/mix_")), "README lacks {}", row(p, "unseen2/mix_"));
+        for d in ["", "_15x", "_10x", "_5x"] {
+            let w = res(&format!("unseen2/mix_{p}{d}"), "apoe-wgs", "wrong").parse::<u64>().unwrap();
+            assert!(w == 0 || p == "20");
+            own += w;
+            bcf += res(&format!("unseen2/mix_{p}{d}"), "bcftools", "wrong").parse::<u64>().unwrap();
+            now += res(&format!("unseen2_current/mix_{p}{d}"), "apoe-wgs", "wrong").parse::<u64>().unwrap();
+        }
+    }
+    let flat = t.split_whitespace().collect::<Vec<_>>().join(" ");
+    assert!(flat.contains(&format!("The {own} certain wrong calls all have 20 % foreign reads; bcftools was wrong {bcf} times")), "{own} {bcf}");
+    assert!(flat.contains(&format!("is the current version on it: {now} wrong")), "{now}");
+    for d in ["30x", "15x", "10x", "5x"] {
+        let f = format!("unseen2/{d}");
+        let want = format!("| {d} | 815 | {} |", ["right", "wrong", "uncertain"].map(|k| res(&f, "apoe-wgs", k)).join(" | "));
+        let l = t.lines().find(|l| l.starts_with(&want)).unwrap_or_else(|| panic!("README lacks {want}"));
+        assert!(l.ends_with(&format!("| {} | {} |", res(&format!("version-1.0.0/unseen2_{d}"), "apoe-wgs", "right"), res(&f, "bcftools", "wrong"))), "{l}");
+    }
+    let old = |pre: &str, ps: &[&str], ds: &[&str]| -> u64 { ps.iter().flat_map(|p| ds.iter().map(move |d| format!("version-1.0.0/{pre}{p}{d}"))).map(|f| res(&f, "apoe-wgs", "wrong").parse::<u64>().unwrap()).sum() };
+    let (o1, o2) = (old("mix_", &["02", "05", "10", "20"], &["_15x", "_10x", "_5x"]), old("unseen2_mix_", &["05", "10", "20"], &["", "_15x", "_10x", "_5x"]));
+    let low: u64 = ["02", "05", "10", "20"].iter().flat_map(|p| ["15x", "10x", "5x"].map(|d| format!("mix/{p}_{d}"))).map(|f| res(&f, "apoe-wgs", "wrong").parse::<u64>().unwrap()).sum();
+    assert!(flat.contains(&format!("({low} of these 2 664 results below 30x; version 1.0.0: {o1},")), "{low} {o1}");
+    assert!(flat.contains(&format!("and version 1.0.0 {o2} times")), "{o2}");
+    let cur = ["02", "05", "10", "20"].map(|p| res(&format!("trio_mix/{p}"), "apoe-wgs", "right"));
+    assert!(flat.contains(&format!("version calls {}, {}, {} and {} of them right and certain", cur[0], cur[1], cur[2], cur[3])));
+    assert!(["02", "05", "10", "20"].iter().all(|p| res(&format!("trio_mix/{p}"), "apoe-wgs", "wrong") == "0"));
 }

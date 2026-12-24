@@ -166,6 +166,50 @@ Measured on the same mixed samples: see [validation](../../validation/README.md)
 positions where the two genomes differ; two people with the same alleles in the whole window
 cannot be told apart, and then the two sites are the same as well.
 
+## The whole window
+
+With few reads the two sites alone cannot decide, and in a mixed sample they mislead. But the reads
+on the known variants around them show which chromosomes the sample carries. `data/haplotypes.tsv`
+holds the 184 different chromosomes of the window in the phased 1000 Genomes panel (6 404
+chromosomes, 52 variants), each with the number of ε1, ε2, ε3 and ε4 chromosomes that carry it
+(`apoe-wgs-validate haplotypes`). It is used only when it is needed: when a site has fewer than 25
+fragments, when the diplotype of the two sites is below the needed quality or fails the allele
+balance or the mixture test, or when these tests show a trace (Phred 10 or more). A clean 30x genome
+is mostly decided by the two sites as before.
+
+Every pair of chromosomes is a candidate, together with a share g of foreign DNA (0, 2, 5, 10, 20 or
+30 %; foreign DNA has a prior probability of 10 %). The probability of the reads is the product
+over the fragments of `(1 - g) / 2 · (P(fragment | first) + P(fragment | second)) + g · P(fragment
+| a random chromosome of the panel)`. The pairs are summed per diplotype, which gives its quality.
+Three rules keep this careful:
+
+- **Any allele on any surroundings.** Each of the 184 surroundings also carries the other APOE
+  alleles with a small weight, and 1 % of the weight is a chromosome with unknown surroundings.
+  Two of the 222 HPRC genomes carry an allele on surroundings that the panel shows only with
+  another one (NA21144, NA19036); without this rule they were certain and wrong.
+- **ε1 counted as 3 %** (it is about 0.03 %), so that a missed allele of an ε1 genome is not
+  explained away. A certain result of the two sites also has to stand with this value, except
+  ε2/ε4.
+- **Unequal chromosomes.** In some people a chromosome is lost or doubled in part of the cells. Its
+  alleles are then as unequal as in a sample with foreign DNA (HG02887 of the 1000 Genomes: 82 to
+  18 along the whole window). When unequal shares of two own chromosomes explain the reads far
+  better than foreign DNA does, the result is `uncertain`.
+
+The result is taken from the whole window when it reaches quality 30, no heterozygous site is too
+unequal (allele balance 25, or 18 when foreign DNA is likely), and the older tests raise no
+objection that it does not explain. Otherwise the two sites decide if they are certain by
+themselves and the window supports the same diplotype with a quality of at least 25, or, for
+ε2/ε4, shows no sign of foreign DNA. Otherwise the diplotype is `uncertain`. The field `haplotypes`
+of the JSON shows both results and which one decided. The number of ε4 alleles and the promoter
+variants are decided in the same way. `APOE_HAPLOTYPES=0` switches all of this off.
+
+All 1000 Genomes test genomes are themselves in the panel. Every measurement therefore uses a table
+without the genome and its family (`APOE_HAPLOTYPE_TABLE`, `apoe-wgs-validate haplotypes-each`).
+
+Limits: an ε2/ε4 or ε1/ε3 combination that nature has not made, such as ε2 on typical ε3
+surroundings, is stated less often than by the two sites alone. With 20 % foreign DNA and fewer
+than 30x a certain result can still be wrong (see [validation](../../validation/README.md)).
+
 ## Rare variants
 
 Rare missense variants that change what an ε allele does are read from the same fragments
@@ -255,7 +299,12 @@ diplotype: a few foreign reads at one promoter position look like a second allel
 else covers that position. Otherwise the genotype is
 `uncertain` and `best` names the most likely one. On 17,760 thinned copies and the mixed samples
 the first condition alone gave wrong genotypes (4 of 53,280 and 6 of 2,664); all three together
-gave none (see [validation](validate.md)). The promoter genotypes do not enter the diplotype.
+gave none (see [validation](validate.md)). With fewer than 25 fragments at the position, a genotype
+that these conditions leave open, or a mixture quality of 10 or more, the [whole window](#the-whole-window)
+decides instead, with this variant as the question: its genotype needs quality 30, a heterozygous
+one also balanced alleles (Phred at most 5 with a sign of foreign DNA, otherwise below 25), and it
+must not contradict a genotype that the reads at the position state with quality 30.
+`by_haplotypes` in the JSON says which way was taken. The promoter genotypes do not enter the diplotype.
 
 ## What the result does not cover
 

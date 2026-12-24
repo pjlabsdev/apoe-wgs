@@ -1,0 +1,15 @@
+# apoe-wgs-validate promoter hprc_promoter.tsv hprc.txt mix_10_10x.apoe.jsonl.gz -
+apoe-wgs all	n 666	right 273	wrong 10	uncertain 383
+apoe-wgs rs449647	n 222	right 76	wrong 4	uncertain 142
+apoe-wgs rs769446	n 222	right 92	wrong 1	uncertain 129
+apoe-wgs rs405509	n 222	right 105	wrong 5	uncertain 112
+wrong	apoe-wgs	HG00099	rs449647	truth 0	called 1	quality 43	6 ref	2 alt
+wrong	apoe-wgs	HG00642	rs405509	truth 2	called 1	quality 45	2 ref	7 alt
+wrong	apoe-wgs	HG01109	rs405509	truth 2	called 1	quality 65	3 ref	11 alt
+wrong	apoe-wgs	HG02723	rs769446	truth 0	called 1	quality 40	5 ref	2 alt
+wrong	apoe-wgs	HG03453	rs449647	truth 0	called 1	quality 40	7 ref	2 alt
+wrong	apoe-wgs	HG03521	rs405509	truth 0	called 1	quality 92	13 ref	4 alt
+wrong	apoe-wgs	HG03710	rs449647	truth 0	called 1	quality 59	11 ref	3 alt
+wrong	apoe-wgs	NA18943	rs405509	truth 0	called 1	quality 49	6 ref	2 alt
+wrong	apoe-wgs	NA19909	rs449647	truth 2	called 1	quality 57	2 ref	5 alt
+wrong	apoe-wgs	NA20346	rs405509	truth 2	called 1	quality 74	3 ref	8 alt

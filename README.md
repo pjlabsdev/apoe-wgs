@@ -4,13 +4,18 @@
 
 APOE genotype from whole-genome sequencing reads: the genotypes of rs429358 and rs7412 with their
 quality and read depth, the phase of the two sites from the reads, the APOE diplotype (ε2/ε2,
-ε2/ε3, ε2/ε4, ε3/ε3, ε3/ε4, ε4/ε4, and the rare ε1), and rare variants that change what an
-ε allele does (Christchurch, Jacksonville, Arg251Gly, Arg145Cys, Leu28Pro, the two changes of ε7, and the deletion Leu167del) and three promoter variants (rs449647, rs769446, rs405509). A single Rust program, no external tool at
-run time, no reference genome needed (the APOE window of GRCh38 and GRCh37 is built into the
-program). It replaces genotyping the two sites with bcftools. Research use only; not a diagnosis.
+ε2/ε3, ε2/ε4, ε3/ε3, ε3/ε4, ε4/ε4, and the rare ε1), and rare variants that change what an ε allele
+does (Christchurch, Jacksonville, Arg251Gly, Arg145Cys, Leu28Pro, the two changes of ε7, and the
+deletion Leu167del) and three promoter variants (rs449647, rs769446, rs405509). A single Rust
+program, no external tool at run time, no reference genome needed (the APOE window of GRCh38 and
+GRCh37 is built into the program). It replaces genotyping the two sites with bcftools. Research use
+only; not a diagnosis.
 
-Current release: 1.0.0 (12 December 2026), DOI [10.5281/zenodo.25129893](https://doi.org/10.5281/zenodo.25129893) (all versions: [10.5281/zenodo.25129892](https://doi.org/10.5281/zenodo.25129892)). Software report:
-[PDF](docs/paper/apoe-wgs-report.pdf), [HTML](docs/paper/apoe-wgs-report.html). What changed: [CHANGELOG.md](CHANGELOG.md).
+Current release: 1.0.0 (12 December 2026), DOI
+[10.5281/zenodo.25129893](https://doi.org/10.5281/zenodo.25129893) (all versions:
+[10.5281/zenodo.25129892](https://doi.org/10.5281/zenodo.25129892)). Software report:
+[PDF](docs/paper/apoe-wgs-report.pdf), [HTML](docs/paper/apoe-wgs-report.html). What changed:
+[CHANGELOG.md](CHANGELOG.md).
 
 - **Input:** paired FASTQ, one FASTQ (single-end, interleaved or standard input), or an indexed
   BAM/CRAM on GRCh38 or GRCh37, with or without the reference FASTA (only the APOE window of
@@ -29,6 +34,10 @@ Current release: 1.0.0 (12 December 2026), DOI [10.5281/zenodo.25129893](https:/
   travels with ε2 on 492 of 494 haplotypes of the 1000 Genomes panel and with 20 of 4 942 ε3.
   Reads with T there object to a diplotype without ε2; they never add confidence to a call
   (`APOE_LINKED=0` switches this off).
+- **The whole window when the two sites are not enough:** with few reads or a trace of a second
+  genome the reads are compared with the 184 different chromosomes that the 1000 Genomes panel
+  shows in this window (52 variants), together with a possible share of foreign DNA. This decides
+  most genomes at 5x to 10x that the two sites leave open (`APOE_HAPLOTYPES=0` switches it off).
 - **Certain or uncertain:** a diplotype or genotype below quality 30 (more than 0.1 % probability of being wrong) is reported as uncertain with
   its best guess, never as a call.
 - **Not one genome:** when the two alleles of a heterozygous site are too unequal for a single
@@ -36,7 +45,8 @@ Current release: 1.0.0 (12 December 2026), DOI [10.5281/zenodo.25129893](https:/
   with the reason `allele_imbalance` instead of a wrong heterozygous call (`APOE_BALANCE=0`
   switches the check off). The program also counts both alleles at 50 known variants of the
   window: when they show a second genome and it explains a heterozygous site, the result is
-  uncertain with the reason `mixture` (`APOE_MIXTURE=0` switches the test off).
+  uncertain with the reason `mixture` (`APOE_MIXTURE=0` switches the test off), unless the whole
+  window still shows which diplotype the main genome has.
 - **Rare variants:** Leu28Pro (rs769452), Arg136Ser Christchurch (rs121918393), Arg145Cys
   (rs769455), Val236Glu Jacksonville (rs199768005), Arg251Gly (rs267606661) and the two changes
   of ε7, Glu244Lys (rs140808909) and Glu245Lys (rs190853081; `APOE_E7=0`: without these two), are each reported
@@ -45,9 +55,9 @@ Current release: 1.0.0 (12 December 2026), DOI [10.5281/zenodo.25129893](https:/
   autosomal dominant hypercholesterolaemia (`APOE_DEL167=0`: without it).
 - **Promoter variants:** the genotypes of -491 A/T (rs449647), -427 T/C (rs769446) and -219 T/G
   (rs405509), each with its quality or as uncertain (`APOE_PROMOTER=0` switches this off).
-  A genotype is stated only when the reads alone carry it: 650 of 666 at 30x and 521 at 15x on
-  the 222 HPRC genomes, none wrong at any depth or in the mixed samples
-  (`validation/results/promoter`).
+  A genotype is stated only when the reads carry it: 665 of 666 at 30x, 653 at 15x and
+  592 at 10x on the 222 HPRC genomes, none of them wrong; with 20 % foreign reads
+  a few are (`validation/results/promoter`).
 - **Output:** `PREFIX.tsv`, `PREFIX.json` (`genome.apoe.v1`), the measurements behind it
   `PREFIX.details.json` (`genome.apoe.details.v1`), a result page `PREFIX.html` in German and
   English with the tabs "Result" and "Details" and figures of every core result (the switches work
@@ -68,10 +78,12 @@ From source (Rust 1.85 or newer, nothing else): `cargo build --release`.
 
 ## Why this is different
 
-- **It never guessed wrong in the tests:** all 802 certain diplotype calls of the six validation
-  sets are right. In 17 760 thinned copies of the HPRC genomes (15x down to 3x) no certain call
-  is wrong, while bcftools is wrong 4, 28, 219 and 508 times at 15x, 10x, 5x and 3x. Where the
-  reads are too few, apoe-wgs says uncertain.
+- **No certain call was wrong on unmixed genomes:** all 914 certain diplotype calls of the six
+  validation sets are right. In 17 760 thinned copies of the HPRC genomes (15x down to 3x) no
+  certain call is wrong, while bcftools is wrong 4, 28, 219 and 508 times at 15x, 10x, 5x and 3x.
+  Where the reads are too few, apoe-wgs says uncertain.
+- **Useful at low depth:** 99 % of the copies at 10x and 91 % at 5x get a certain diplotype,
+  because the reads on 52 known variants around the two sites count too.
 - **Phase from the reads:** when both sites are heterozygous, fragments over both decide between
   ε2/ε4 and ε1/ε3; bcftools does not phase.
 - **The number of ε4 alleles on its own**, with its own quality: certain more often than the whole
@@ -94,7 +106,8 @@ ran on the same reads; it does not phase, so its double heterozygotes count as �
 `apoe-wgs-validate` ([validation](validation/README.md), `validation/results`). The development
 and check sets decided every change, so neither is unseen. The unseen set (58 HGSVC3 genomes in no
 other set) was measured once with the frozen version (tag `unseen-frozen-1`); the current version
-gives the same 58 calls. A second unseen set of 428 trios follows below.
+gives the same 58 calls. Further unseen sets follow below: 428 trios, and 815 genomes that the
+current model was frozen for.
 
 Diplotypes (right, wrong, uncertain; bcftools right and wrong):
 
@@ -103,15 +116,21 @@ Diplotypes (right, wrong, uncertain; bcftools right and wrong):
 | dev | 111 | 111 | 0 | 0 | 111 | 0 |
 | check | 111 | 111 | 0 | 0 | 111 | 0 |
 | unseen | 58 | 58 | 0 | 0 | 58 | 0 |
-| depth15 | 222 | 222 | 0 | 0 | 221 | 1 |
-| depth10 | 222 | 208 | 0 | 14 | 219 | 3 |
-| depth5 | 222 | 92 | 0 | 130 | 213 | 9 |
+| depth15 | 222 | 221 | 0 | 1 | 221 | 1 |
+| depth10 | 222 | 219 | 0 | 3 | 219 | 3 |
+| depth5 | 222 | 194 | 0 | 28 | 213 | 9 |
 
 `depth15`, `depth10` and `depth5` are the 222 HPRC genomes thinned to 15x, 10x and 5x (the same
-pairs for both tools). apoe-wgs made no wrong call at any depth: all 802 certain calls in the table are
-right. Where the reads are too few (at 5x often 3 or 4 reads at rs429358), it says uncertain
-instead of guessing; bcftools guesses and is wrong 13 times at 15x, 10x and 5x. The four double
-heterozygotes (ε2/ε4) at 30x were phased from the reads.
+pairs for both tools). apoe-wgs made no wrong call at any depth: all 914 certain calls in the table
+are right. Where the reads are too few, it says uncertain instead of guessing; bcftools guesses and
+is wrong 13 times at 15x, 10x and 5x. The four double heterozygotes (ε2/ε4) at 30x were phased from
+the reads. Version 1.0.0, which decided from the two sites only, called 222, 208 and 92 of them at
+15x, 10x and 5x. The one genome that is now uncertain at 15x (NA21144) carries ε3 on surroundings
+that the panel shows only with ε4.
+
+All HPRC, HGSVC3 and trio genomes are themselves in the 1000 Genomes panel. Every number on this
+page was therefore measured with a table of known chromosomes from which the genome and its family
+were taken out (`apoe-wgs-validate haplotypes-each`).
 
 Stress test for calls that are certain but wrong: every HPRC genome thinned 20 times with
 different seeds to 15x, 10x, 5x and 3x (17 760 copies, `validation/results/replicates.txt`;
@@ -119,16 +138,19 @@ certain = quality 30 or more for apoe-wgs, every call for bcftools):
 
 | depth | copies | apoe-wgs certain | of them wrong | bcftools wrong |
 |---|---|---|---|---|
-| 15x | 4440 | 4430 | 0 | 4 |
-| 10x | 4440 | 4264 | 0 | 28 |
-| 5x | 4440 | 1839 | 0 | 219 |
-| 3x | 4440 | 588 | 0 | 508 |
+| 15x | 4440 | 4427 | 0 | 4 |
+| 10x | 4440 | 4404 | 0 | 28 |
+| 5x | 4440 | 4048 | 0 | 219 |
+| 3x | 4440 | 3051 | 0 | 508 |
 
-No certain call is wrong. Without the linked variant (`APOE_LINKED=0`) one copy at 5x was: an
-ε2/ε4 genome whose rs7412 showed the same allele in all 11 reads, while 5 reads at the linked
-variant showed the allele that travels with ε2. Both sites
-heterozygous was also simulated on 140 genomes for ε2/ε4 and ε1/ε3
-([validation](validation/README.md), `validation/results/sim`).
+No certain call is wrong. Version 1.0.0 called 4430, 4264, 1839 and 588 of these copies. All 13
+uncertain copies at 15x are copies of NA21144 (see above). Both sites heterozygous was also
+simulated on 140 genomes for ε2/ε4 and ε1/ε3 ([validation](validation/README.md),
+`validation/results/sim`). ε1/ε3 is right and certain for 140, 137, 122 and 65 of 140 at 30x, 15x,
+10x and 5x (version 1.0.0: 137, 103, 59 and 17). The simulated ε2/ε4 genomes became worse, 140,
+132, 103 and 35 instead of 140, 137, 125 and 89, with one certain wrong call at 5x: here ε2 and ε4
+were written into ε3 chromosomes, a combination that hardly occurs in nature and that the known
+chromosomes speak against. Real ε2/ε4 genomes are called more often than before at every depth.
 
 Number of ε4 alleles: some uses need only how many ε4 alleles a genome has (0, 1 or 2), for
 example the ε4 status asked for before treatment with antibodies against amyloid. apoe-wgs
@@ -140,17 +162,16 @@ rs429358, as called):
 
 | depth | copies | diplotype certain | ε4 count certain | of them wrong | bcftools ε4 count wrong |
 |---|---|---|---|---|---|
-| 15x | 4440 | 4430 | 4434 | 0 | 2 |
-| 10x | 4440 | 4264 | 4335 | 0 | 13 |
-| 5x | 4440 | 1839 | 2581 | 0 | 120 |
-| 3x | 4440 | 588 | 1241 | 0 | 304 |
+| 15x | 4440 | 4427 | 4427 | 0 | 2 |
+| 10x | 4440 | 4404 | 4414 | 0 | 13 |
+| 5x | 4440 | 4048 | 4205 | 0 | 120 |
+| 3x | 4440 | 3051 | 3516 | 0 | 304 |
 
 No certain ε4 count is wrong. On the one thinned set per genome the count is certain for
-213 of 222 genomes at 10x (diplotype 208) and for 128 at 5x (diplotype 92), all right
-(`validation/results/e4`). In the mixed samples (2 to 20 % reads of a second genome) no certain
-count is wrong either. The one certain wrong diplotype of all sets, a simulated ε1/ε3 genome at
-10x that is called ε3/ε4, also has a wrong count (1 instead of 0). The diplotype call is
-unchanged; `APOE_E4COUNT=0` switches the statement off.
+220 of 222 genomes at 10x (diplotype 219) and for 204 at 5x (diplotype 194), all right
+(`validation/results/e4`). Certain and wrong counts occur in two of the simulated ε2/ε4 genomes at 5x
+and in samples with 20 % reads of a second genome at low depth (below). `APOE_E4COUNT=0` switches
+the statement off.
 
 Is the stated quality true? Each of these copies with reads at both sites (17 716), counted with
 its most likely diplotype, also when the program says uncertain
@@ -158,15 +179,16 @@ its most likely diplotype, also when the program says uncertain
 
 | quality | copies | wrong | wrong as the qualities state |
 |---|---|---|---|
-| 0-9 | 432 | 92 | 107.6 |
-| 10-19 | 2992 | 69 | 106.9 |
-| 20-29 | 3171 | 7 | 13.9 |
-| 30-39 | 2155 | 0 | 1.0 |
-| 40-49 | 2036 | 0 | 0.1 |
-| 50+ | 6930 | 0 | 0.0 |
+| 0-9 | 189 | 52 | 50.5 |
+| 10-19 | 367 | 14 | 14.3 |
+| 20-29 | 1230 | 1 | 4.3 |
+| 30-39 | 3200 | 0 | 1.3 |
+| 40-49 | 2976 | 0 | 0.1 |
+| 50+ | 9754 | 0 | 0.0 |
 
-In no range were more diplotypes wrong than the qualities state (168 in all, 230 stated): the
-quality is slightly careful and needs no correction.
+The observed numbers fit the stated ones, and from quality 20 on fewer diplotypes were wrong than
+stated (67 in all, 70 stated): the
+quality needs no correction.
 
 Second unseen set, inheritance as truth (`validation/results/trios-frozen-2.txt`): 428
 parent-child trios of the 1000 Genomes 30x data, 1 277 genomes that are in no other set, measured
@@ -183,27 +205,39 @@ in which not every allele is ε3 and the 21 with a child heterozygous at both si
 from the reads as ε2/ε4, as the parents require). The set holds 21 carriers of rare variants (2
 Leu28Pro, 2 Christchurch, 17 Arg145Cys); all 6 carrier children have a carrier parent. The two
 changes of ε7, read by the current version, are found in one parent and its child
-(`validation/results/trios.txt`). With the
-allele balance check added afterwards (`validation/results/trios.txt`), one of the 1 277 genomes is
-reported as uncertain: its two alleles are split 6 to 34 at both sites, which does not look like
-one balanced diploid genome; the other 427 trios stay consistent.
+(`validation/results/trios.txt`). The current version reports 2 of the 1 277 genomes as
+uncertain, because their two alleles are split 6 to 34 and 13 to 34, which does not look like one
+balanced diploid genome; the other 426 trios stay consistent.
 
 Mixed samples (`validation/results/mix`): each of the 222 HPRC genomes with 2, 5, 10 and 20 % of
 its read pairs replaced by those of another genome; the truth stays the first genome.
 
 | mix | samples | right | wrong | uncertain | bcf_right | bcf_wrong |
 |---|---|---|---|---|---|---|
-| mix/02 | 222 | 221 | 0 | 1 | 222 | 0 |
-| mix/05 | 222 | 218 | 0 | 4 | 221 | 1 |
-| mix/10 | 222 | 192 | 0 | 30 | 221 | 1 |
-| mix/20 | 222 | 146 | 0 | 76 | 205 | 17 |
+| mix/02 | 222 | 222 | 0 | 0 | 222 | 0 |
+| mix/05 | 222 | 220 | 0 | 2 | 221 | 1 |
+| mix/10 | 222 | 216 | 0 | 6 | 221 | 1 |
+| mix/20 | 222 | 186 | 0 | 36 | 205 | 17 |
 
 Two tests guard against a second genome. Without them apoe-wgs made 0, 1, 8 and 35 certain wrong
 calls on the same mixes (`validation/results/mix/frozen-2_*.txt`); with the allele balance check
 of each heterozygous site 0, 0, 1 and 2 (`balance_*.txt`); with the mixture test over 50 known
-variants of the window none, at the price of 4 and 15 right calls at 10 and 20 % that are now
-uncertain. Neither test cost a certain call on the clean sets above or on the 17 760 thinned
-copies at the default quality.
+variants of the window none, but only 192 and 146 right calls at 10 and 20 % (version 1.0.0). The
+whole window gives many of them back, because it tells the main genome from the foreign one.
+
+The same mixes at lower depth (`validation/results/mix/PCT_DEPTH.txt`; right / wrong / uncertain of
+222):
+
+| foreign reads | 30x | 15x | 10x | 5x |
+|---|---|---|---|---|
+| 2 % | 222 / 0 / 0 | 221 / 0 / 1 | 218 / 0 / 4 | 185 / 0 / 37 |
+| 5 % | 220 / 0 / 2 | 220 / 0 / 2 | 212 / 0 / 10 | 178 / 0 / 44 |
+| 10 % | 216 / 0 / 6 | 211 / 0 / 11 | 200 / 0 / 22 | 163 / 0 / 59 |
+| 20 % | 186 / 0 / 36 | 187 / 1 / 34 | 187 / 2 / 33 | 127 / 0 / 95 |
+
+Few reads and 20 % foreign DNA together are the weak spot: there the shares of the two genomes
+cannot always be told apart, and a certain call can be wrong (3 of these 2 664 results below 30x;
+version 1.0.0: 53, `validation/results/version-1.0.0`).
 
 Third unseen set (`validation/results/trio_mix`): the rule of the mixture test was set with the
 mixes above in view, so it was frozen (tag `unseen-frozen-3`) and measured once on genomes that no
@@ -218,15 +252,45 @@ diplotype of the unmixed child, which agrees with inheritance.
 | trio_mix/frozen-3_10 | 428 | 379 | 0 | 49 | 425 | 3 |
 | trio_mix/frozen-3_20 | 428 | 287 | 0 | 141 | 396 | 32 |
 
-apoe-wgs made no certain wrong call in these 1 712 mixed samples; bcftools made 35.
+apoe-wgs made no certain wrong call in these 1 712 mixed samples; bcftools made 35. The current
+version calls 428, 427, 419 and 367 of them right and certain, none wrong
+(`validation/results/trio_mix/02.txt` to `20.txt`).
 
-Rare variants (`validation/results/rare_*.txt` and `sim_rare/`): the HPRC truth holds five
-carriers with reads (one of Leu28Pro, three of Arg145Cys, one of ε7); for every variant 140 e3/e3
-genomes were also given the variant in half of their fragments (simulated carriers; for ε7 both
-changes on the same fragments, for the deletion Leu167del three bases less in these reads). A
-carrier of ε7 counts once for each of its two changes, so the table counts carried variants: 6
-real and, with the real ones among the simulated genomes, 1144 simulated. "Missed" is a carried variant reported as not found, "wrongly found" a finding
-at one of the sites of non-carriers:
+Fourth unseen set (`validation/results/unseen2`): 815 unrelated genomes of the 1000 Genomes panel
+that no measurement had used before. The model of the whole window was frozen and
+measured once at 30x and thinned to 15x, 10x and 5x, and on 407 mixtures of
+two of these genomes with 5, 10 and 20 % foreign reads. The truth is the phased panel, which was
+called from the same reads at full depth. Version 1.0.0 on the same reads for comparison:
+
+| depth | genomes | right | wrong | uncertain | 1.0.0 right | bcftools wrong |
+|---|---|---|---|---|---|---|
+| 30x | 815 | 814 | 0 | 1 | 814 | 0 |
+| 15x | 815 | 814 | 0 | 1 | 814 | 4 |
+| 10x | 815 | 810 | 0 | 5 | 763 | 9 |
+| 5x | 815 | 738 | 0 | 77 | 253 | 56 |
+
+Mixtures (right / wrong / uncertain of 407):
+
+| foreign reads | 30x | 15x | 10x | 5x |
+|---|---|---|---|---|
+| 5 % | 407 / 0 / 0 | 398 / 0 / 9 | 389 / 0 / 18 | 331 / 0 / 76 |
+| 10 % | 402 / 0 / 5 | 390 / 0 / 17 | 373 / 0 / 34 | 297 / 0 / 110 |
+| 20 % | 366 / 1 / 40 | 347 / 3 / 57 | 315 / 3 / 89 | 240 / 4 / 163 |
+
+The 11 certain wrong calls all have 20 % foreign reads; bcftools was wrong 286 times on these
+mixtures and version 1.0.0 115 times (`validation/results/version-1.0.0`). Two rules were added
+afterwards with this set in view (a stricter allele balance when foreign DNA is likely, and the
+objection for unequal chromosomes); `validation/results/unseen2_current` is the current version on
+it: 10 wrong. This set is therefore no longer unseen, and the 1000 Genomes Project holds no further
+unused genomes.
+
+Rare variants (`validation/results/rare_*.txt` and `sim_rare/`): the HPRC truth holds five carriers
+with reads (one of Leu28Pro, three of Arg145Cys, one of ε7); for every variant 140 e3/e3 genomes
+were also given the variant in half of their fragments (simulated carriers; for ε7 both changes on
+the same fragments, for the deletion Leu167del three bases less in these reads). A carrier of ε7
+counts once for each of its two changes, so the table counts carried variants: 6 real and, with the
+real ones among the simulated genomes, 1144 simulated. "Missed" is a carried variant reported as
+not found, "wrongly found" a finding at one of the sites of non-carriers:
 
 | set | depth | carriers | found | uncertain | missed | sites of non-carriers | wrongly found |
 |---|---|---|---|---|---|---|---|
@@ -261,7 +325,7 @@ sites: bcftools 1.19, GATK HaplotypeCaller 4.6.2.0 and FreeBayes 1.3.10 on the s
 
 | caller | calls counted | 30x | 15x | 10x | 5x |
 |---|---|---|---|---|---|
-| apoe-wgs | as_called | 222 / 0 / 0 | 222 / 0 / 0 | 208 / 0 / 14 | 92 / 0 / 130 |
+| apoe-wgs | as_called | 222 / 0 / 0 | 221 / 0 / 1 | 219 / 0 / 3 | 194 / 0 / 28 |
 | bcftools | as_called | 222 / 0 / 0 | 221 / 1 / 0 | 219 / 3 / 0 | 213 / 9 / 0 |
 | gatk | as_called | 222 / 0 / 0 | 222 / 0 / 0 | 220 / 2 / 0 | 213 / 9 / 0 |
 | gatk | quality_20 | 222 / 0 / 0 | 220 / 0 / 2 | 210 / 0 / 12 | 94 / 0 / 128 |
@@ -276,7 +340,7 @@ depth, GATK on 2; right / wrong, the rest is no call):
 
 | caller | calls counted | copies per depth | 15x | 10x | 5x | 3x |
 |---|---|---|---|---|---|---|
-| apoe-wgs | quality 30 | 4440 | 4430 / 0 | 4264 / 0 | 1839 / 0 | 588 / 0 |
+| apoe-wgs | quality 30 | 4440 | 4427 / 0 | 4404 / 0 | 4048 / 0 | 3051 / 0 |
 | freebayes | as_called | 4440 | 4439 / 1 | 4429 / 11 | 4268 / 166 | 3907 / 477 |
 | freebayes | quality_20 | 4440 | 4411 / 1 | 4243 / 11 | 3548 / 158 | 3193 / 452 |
 | freebayes | quality_30 | 4440 | 4398 / 1 | 4172 / 10 | 3355 / 155 | 3032 / 448 |
@@ -286,11 +350,10 @@ depth, GATK on 2; right / wrong, the rest is no call):
 
 With fewer reads the callers without a filter give wrong diplotypes, and the quality of FreeBayes
 removes few of them. GATK with a genotype quality of at least 20 made no wrong call in its 1 776
-copies and calls about as many copies as apoe-wgs at quality 30; at the same quality 30 it calls
-far fewer (10x 82 % against 96 %, 5x 11 % against 41 %). apoe-wgs gives 7 reads without the
-variant a quality of 25 to 28 where GATK gives 21, and asks for 30. The general callers do not
-phase the two sites (ε1/ε3 against ε2/ε4), do not notice a mixed sample and need the reference
-genome.
+copies and calls 97 % of them at 10x and 41 % at 5x; at the same quality 30 as apoe-wgs it calls
+far fewer (10x 82 % against 99 %, 5x 11 % against 91 %), because it sees each site alone. The
+general callers do not phase the two sites (ε1/ε3 against ε2/ε4), do not notice a mixed sample and
+need the reference genome.
 
 Other inputs: FASTQ, BAM and CRAM with the same reads give byte-identical results, also with 1, 2
 or 8 threads and with or without the reference FASTA; the same reads on GRCh37 give the same
@@ -315,8 +378,9 @@ Download the package of your system from the
 
 ## Contributing
 
-Bug reports, validation results and code are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md).
-Most wanted: genomes with laboratory APOE genotypes, carriers of the rare variants, and validation on other sequencing platforms.
+Bug reports, validation results and code are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). Most
+wanted: genomes with laboratory APOE genotypes, carriers of the rare variants, and validation on
+other sequencing platforms.
 
 ## Citation
 

@@ -1,6 +1,6 @@
 # apoe-wgs-validate trios trios.tsv trios.apoe.jsonl.gz trios-frozen-2.bcftools.tsv.gz
-samples	n 1277	certain 1276	uncertain 1
-apoe-wgs	trios 428	complete 427	consistent 427	inconsistent 0	informative 265	informative_consistent 265	double_het_children 20	double_het_consistent 20
+samples	n 1277	certain 1275	uncertain 2
+apoe-wgs	trios 428	complete 426	consistent 426	inconsistent 0	informative 264	informative_consistent 264	double_het_children 20	double_het_consistent 20
 bcftools	trios 428	complete 428	consistent 428	inconsistent 0	informative 266	informative_consistent 266	double_het_children 21	double_het_consistent 21
 rs429358	trios 428	complete 427	consistent 427	inconsistent 0
 rs7412	trios 428	complete 427	consistent 427	inconsistent 0
@@ -12,6 +12,6 @@ rs267606661	carriers 0	children_found 0	with_carrier_parent 0	parent_uncertain 0
 rs140808909	carriers 2	children_found 1	with_carrier_parent 1	parent_uncertain 0	inconsistent 0
 rs190853081	carriers 2	children_found 1	with_carrier_parent 1	parent_uncertain 0	inconsistent 0
 rs515726148	carriers 0	children_found 0	with_carrier_parent 0	parent_uncertain 0	inconsistent 0
-rs449647	trios 428	complete 393	consistent 393	inconsistent 0	informative 236	certain_genomes 1241
-rs769446	trios 428	complete 417	consistent 417	inconsistent 0	informative 75	certain_genomes 1266
-rs405509	trios 428	complete 388	consistent 388	inconsistent 0	informative 296	certain_genomes 1237
+rs449647	trios 428	complete 424	consistent 424	inconsistent 0	informative 262	certain_genomes 1273
+rs769446	trios 428	complete 427	consistent 427	inconsistent 0	informative 85	certain_genomes 1276
+rs405509	trios 428	complete 420	consistent 420	inconsistent 0	informative 328	certain_genomes 1270

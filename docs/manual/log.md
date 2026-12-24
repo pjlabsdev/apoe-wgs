@@ -60,6 +60,9 @@ last line.
   the variant linked to rs7412 (absent with `APOE_LINKED=0`).
 - `mixture`, subject `window`: `one_genome` or `mixed`, with the tested positions, the quality
   and the fraction of the rarer allele (absent with `APOE_MIXTURE=0`).
+- `haplotypes`, subject `APOE`: `haplotypes`, `sites` or `uncertain`: whether the whole window or the
+  two sites decide the diplotype, with both results and the probability of foreign DNA (only when
+  the window was needed; absent with `APOE_HAPLOTYPES=0`).
 - `diplotype`, subject `APOE`: the diplotype and the reason (`phase_not_needed`,
   `phase_from_reads`, `phase_from_reads_and_population`, `phase_from_population`, `no_reads`, `low_genotype_quality`,
   `low_phase_quality`, `allele_imbalance`, `mixture`).

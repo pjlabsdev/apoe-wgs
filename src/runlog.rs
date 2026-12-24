@@ -200,6 +200,8 @@ pub const KNOBS: &[(&str, &str)] = &[
     ("APOE_BALANCE", "on (0: a heterozygous genotype is not checked for its allele balance, as before)"),
     ("APOE_E4COUNT", "on (0: the number of e4 alleles is not stated on its own, as before)"),
     ("APOE_LINKED", "on (0: the variant linked to rs7412 is not used, as before)"),
+    ("APOE_HAPLOTYPES", "on (0: the known chromosomes of the window are not used where the two sites are uncertain, as before)"),
+    ("APOE_HAPLOTYPE_TABLE", "built in (validation: a file without the tested genome and its family)"),
     ("APOE_MIXTURE", "on (0: the known variants of the window are not read and a mixed sample is not looked for, as before)"),
     ("APOE_DEL167", "on (0: the deletion Leu167del is not read and not reported, as before)"),
     ("APOE_PROMOTER", "on (0: the three promoter variants are not reported, as before; also off with APOE_MIXTURE=0)"),
