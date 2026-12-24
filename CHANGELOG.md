@@ -4,6 +4,53 @@
 
 - DOI of the software on Zenodo (10.5281/zenodo.25129892, all versions; 1.0.0: 10.5281/zenodo.25129893) in the result page, the report part,
   the software report, the README and `CITATION.cff`; the README names the release packages.
+- Known chromosomes of the whole window (`APOE_HAPLOTYPES=0`: as in 1.0.0, byte-identical TSV, JSON
+  and details on 120 test inputs). When a site has fewer than 25 fragments, or quality, allele
+  balance or mixture test leave a doubt, every pair of the 184 different chromosomes of the phased
+  1000 Genomes panel (52 variants, `data/haplotypes.tsv`) is compared with all fragments, together with a
+  possible share of foreign DNA. The result decides the diplotype, the number of ε4 alleles and the
+  promoter variants, or objects to the two sites. New JSON field `haplotypes`, `by_haplotypes` at the
+  promoter variants, log decision `haplotypes`; no other field, column or command changed.
+  All measurements use tables without the test genome and its family. Right and certain, 1.0.0 -> now:
+
+  | set | 1.0.0 right | wrong | now right | wrong |
+  |---|---|---|---|---|
+  | 4 440 thinned HPRC copies, 15x | 4430 | 0 | 4427 | 0 |
+  | 4 440 thinned HPRC copies, 10x | 4264 | 0 | 4404 | 0 |
+  | 4 440 thinned HPRC copies, 5x | 1839 | 0 | 4048 | 0 |
+  | 4 440 thinned HPRC copies, 3x | 588 | 0 | 3051 | 0 |
+  | 815 unseen genomes, 30x | 814 | 0 | 814 | 0 |
+  | 815 unseen genomes, 15x | 814 | 0 | 814 | 0 |
+  | 815 unseen genomes, 10x | 763 | 0 | 810 | 0 |
+  | 815 unseen genomes, 5x | 253 | 0 | 738 | 0 |
+  | 407 unseen mixtures at four depths, 5 % foreign (1 628) | 1228 | 6 | 1525 | 0 |
+  | 407 unseen mixtures at four depths, 10 % foreign (1 628) | 1131 | 26 | 1462 | 0 |
+  | 407 unseen mixtures at four depths, 20 % foreign (1 628) | 972 | 83 | 1268 | 11 |
+  | 2 445 promoter genotypes of the unseen genomes, 30x | 2389 | 0 | 2440 | 0 |
+  | 2 445 promoter genotypes of the unseen genomes, 15x | 1804 | 0 | 2345 | 0 |
+  | 2 445 promoter genotypes of the unseen genomes, 10x | 1001 | 0 | 2090 | 0 |
+  | 2 445 promoter genotypes of the unseen genomes, 5x | 386 | 0 | 1119 | 0 |
+  | promoter genotypes of the unseen mixtures (14 652) | 6685 | 159 | 9848 | 24 |
+
+  Worse than 1.0.0: 13 more of the 4 440 copies at 15x are uncertain (all of NA21144, ε3 on
+  surroundings of ε4; 10 others are certain now), and simulated ε2/ε4 genomes, whose alleles were
+  written into ε3 chromosomes (15x 137 -> 132, 10x 125 -> 103, 5x 89 -> 35 of 140, one certain wrong call
+  at 5x). Simulated ε1/ε3 genomes: 30x 137 -> 140, 15x 103 -> 137, 10x 59 -> 122, 5x 17 -> 65, and the one
+  wrong call at 10x is gone. With 20 % foreign DNA at 30x two of 1 284 promoter genotypes of the trio
+  children are certain and wrong (1.0.0: none, with 723 right instead of 971). The model takes about
+  0.1 s more per sample with few reads (cloud computer), and nothing at 30x.
+- Unequal chromosomes: when unequal shares of the two own chromosomes explain the reads far better
+  than foreign DNA (a chromosome lost in part of the cells), the result is `uncertain`. HG02887
+  (shares 82 to 18) had two certain wrong promoter genotypes without this rule.
+- Two rules of 1.0.0 are replaced where the window decides: a genome with a second person's reads is
+  no longer `uncertain` only because a heterozygous site could be explained by them, and the
+  promoter variants no longer need quality 40 from the reads of one position.
+- `apoe-wgs-validate haplotypes` and `haplotypes-each` build the tables; `truth-vcf` also reads the
+  phased 1000 Genomes panel and stops when a site has no record; `reps` counts the calls as the
+  program states them (quality 30, 40, 50; the row for quality 20 is gone, the other rows of 1.0.0
+  come out the same).
+- Fourth unseen set: 815 genomes of the 1000 Genomes panel and 407 mixtures of them, measured once
+  with the frozen model (`validation/results/unseen2`).
 
 ## 1.0.0
 

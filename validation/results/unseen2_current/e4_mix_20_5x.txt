@@ -1,0 +1,51 @@
+# apoe-wgs-validate e4 kgp_panel.tsv panel_unseen_2_mixed.txt mix_20_5x.apoe.jsonl.gz mix_20_5x.bcftools.tsv.gz
+apoe-wgs diplotype	n 407	right 240	wrong 4	uncertain 163
+apoe-wgs e4_count	n 407	right 280	wrong 3	uncertain 124
+bcftools e4_count	n 407	right 364	wrong 43	uncertain 0
+e4_count certain where the diplotype is uncertain	38
+wrong	bcftools	HG00245	truth e3/e3	e4 count 1
+wrong	bcftools	HG00288	truth e3/e4	e4 count 0
+wrong	bcftools	HG00308	truth e4/e4	e4 count 1
+wrong	apoe-wgs	HG00346	truth e3/e3	e4 count 1	quality 35	diplotype e3/e4
+wrong	bcftools	HG00346	truth e3/e3	e4 count 1
+wrong	apoe-wgs	HG00631	truth e3/e3	e4 count 1	quality 40	diplotype uncertain
+wrong	bcftools	HG00631	truth e3/e3	e4 count 1
+wrong	apoe-wgs	HG00672	truth e3/e3	e4 count 1	quality 55	diplotype e3/e4
+wrong	bcftools	HG00672	truth e3/e3	e4 count 1
+wrong	bcftools	HG01097	truth e3/e4	e4 count 0
+wrong	bcftools	HG01191	truth e3/e4	e4 count 0
+wrong	bcftools	HG01494	truth e3/e4	e4 count 2
+wrong	bcftools	HG01859	truth e2/e3	e4 count 1
+wrong	bcftools	HG02009	truth e3/e4	e4 count 0
+wrong	bcftools	HG02355	truth e3/e4	e4 count 0
+wrong	bcftools	HG02397	truth e3/e3	e4 count 1
+wrong	bcftools	HG02476	truth e4/e4	e4 count 1
+wrong	bcftools	HG02734	truth e3/e4	e4 count 2
+wrong	bcftools	HG02941	truth e4/e4	e4 count 1
+wrong	bcftools	HG03012	truth e3/e3	e4 count 1
+wrong	bcftools	HG03073	truth e3/e4	e4 count 2
+wrong	bcftools	HG03157	truth e3/e4	e4 count 0
+wrong	bcftools	HG03457	truth e2/e4	e4 count 0
+wrong	bcftools	HG03694	truth e3/e4	e4 count 0
+wrong	bcftools	HG03709	truth e3/e4	e4 count 0
+wrong	bcftools	HG03727	truth e3/e4	e4 count 0
+wrong	bcftools	HG03808	truth e3/e4	e4 count 0
+wrong	bcftools	HG03885	truth e3/e3	e4 count 1
+wrong	bcftools	HG04161	truth e4/e4	e4 count 1
+wrong	bcftools	HG04186	truth e3/e3	e4 count 1
+wrong	bcftools	HG04222	truth e3/e4	e4 count 2
+wrong	bcftools	NA18521	truth e3/e4	e4 count 0
+wrong	bcftools	NA18636	truth e2/e3	e4 count 1
+wrong	bcftools	NA18941	truth e3/e4	e4 count 0
+wrong	bcftools	NA19082	truth e4/e4	e4 count 1
+wrong	bcftools	NA19184	truth e4/e4	e4 count 1
+wrong	bcftools	NA19320	truth e3/e4	e4 count 0
+wrong	bcftools	NA19390	truth e3/e4	e4 count 0
+wrong	bcftools	NA19429	truth e3/e4	e4 count 0
+wrong	bcftools	NA19436	truth e3/e4	e4 count 2
+wrong	bcftools	NA19457	truth e3/e4	e4 count 0
+wrong	bcftools	NA19474	truth e4/e4	e4 count 1
+wrong	bcftools	NA20294	truth e3/e4	e4 count 0
+wrong	bcftools	NA20770	truth e3/e4	e4 count 0
+wrong	bcftools	NA20863	truth e3/e4	e4 count 0
+wrong	bcftools	NA21092	truth e3/e4	e4 count 0

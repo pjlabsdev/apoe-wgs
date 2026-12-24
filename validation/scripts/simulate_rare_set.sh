@@ -4,7 +4,9 @@
 # (simulate_rare.py), each also thinned to about 15x, 10x and 5x (samtools view -s 7.45 / 7.30 /
 # 7.15), apoe-wgs with 1 thread on all. Results: OUTDIR/DEPTH/SAMPLE_RS.json and .tsv, the input of
 # `apoe-wgs-validate rare` with truth/sim_rare.tsv and samples/sim_rare.txt.
-B=$1; s=$2; in=$3; O=$4; R=$5; export APOE_WGS_NO_UPDATE=1
+# TABLES=DIR (from `apoe-wgs-validate haplotypes-each`) gives every genome the table of known
+# chromosomes without itself and its family (the test genomes are in the 1000 Genomes panel).
+B=$1; s=$2; in=$3; O=$4; R=$5; export APOE_WGS_NO_UPDATE=1; [ -z "$TABLES" ] || export APOE_HAPLOTYPE_TABLE=$TABLES/$s.tsv
 mkdir -p $O/bam $O/done; [ -s $O/done/$s ] && exit 0
 python3 $(dirname $0)/simulate_rare.py $in $R $O/bam/$s || exit 1
 for rs in rs769452 rs121918393 rs769455 rs199768005 rs267606661 rs_e7 rs515726148; do for d in 30:1 15:0.45 10:0.3 5:0.15; do x=${d%%:*}; f=${d#*:}; n=${s}_$rs; mkdir -p $O/${x}x

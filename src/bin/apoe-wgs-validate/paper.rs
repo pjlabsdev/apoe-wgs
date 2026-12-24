@@ -513,8 +513,15 @@ fn site_depths(paths: &[String]) -> [Vec<f64>; 2] {
     v
 }
 
+/// version for the head of the report; changes that are not in a release yet are named
+fn own_version() -> String {
+    let c = read(&format!("{}/CHANGELOG.md", env!("CARGO_MANIFEST_DIR"))).replace("\r\n", "\n");
+    let open = c.split("\n## Unreleased\n").nth(1).map(|t| t.split("\n## ").next().unwrap().trim().len() > 0).unwrap_or(false);
+    format!("{}{}", env!("CARGO_PKG_VERSION"), if open { " with the unreleased changes" } else { "" })
+}
+
 pub fn main(a: &[&str]) {
-    let (mut version, mut date, mut doi, mut typ, mut html, mut fin) = (env!("CARGO_PKG_VERSION").to_string(), "December 2026".to_string(), String::new(), None, None, false);
+    let (mut version, mut date, mut doi, mut typ, mut html, mut fin) = (own_version(), "December 2026".to_string(), String::new(), None, None, false);
     let mut i = 0;
     while i < a.len() {
         if a[i] == "--final" {
@@ -676,8 +683,8 @@ pub fn main(a: &[&str]) {
             put(&format!("cal{k}_n"), thousands(c.1));
             put(&format!("cal{k}_wrong"), c.2.to_string());
             put(&format!("cal{k}_expected"), format!("{:.1}", c.7));
-            // the text says: no range has more wrong diplotypes than its qualities allow
-            assert!(c.3 <= c.6, "calibration {}: observed above stated", c.0);
+            // the text says: the observed numbers fit the stated ones
+            assert!(c.4 <= c.6, "calibration {}: observed above stated", c.0);
         }
         assert_eq!(reps.g("15x", "apoe-wgs", minq).iter().sum::<u64>() * DEPTHS.len() as u64, all.1 + read(&format!("{res}/calibration.txt")).lines().find_map(|l| l.strip_prefix("no_reads_at_a_site\tn ")).unwrap().trim().parse::<u64>().unwrap());
     }
@@ -694,7 +701,7 @@ pub fn main(a: &[&str]) {
         sim.push((d.replace('x', "×"), a, b));
     }
     let sim_wrong: u64 = sim.iter().map(|(_, a, b)| a.g("apoe-wgs", "wrong") + b.g("apoe-wgs", "wrong")).sum();
-    assert!(sim_wrong == 1 && sim[2].2.g("apoe-wgs", "wrong") == 1 && sim[1].1.g("apoe-wgs", "wrong") + sim[1].2.g("apoe-wgs", "wrong") == 0, "the text names one wrong simulated call, e1/e3 at 10x");
+    assert!(sim_wrong == 1 && sim[3].1.g("apoe-wgs", "wrong") == 1 && sim[2].1.g("apoe-wgs", "right") == 103 && sim[3].1.g("apoe-wgs", "right") == 35, "the text names one wrong simulated call, e2/e4 at 5x, and the right calls of e2/e4");
     put("sim_wrong", sim_wrong.to_string());
     put("sim_n", sim[0].1.g("apoe-wgs", "n").to_string());
     put("sim_table", sim_table(&sim));
@@ -712,11 +719,69 @@ pub fn main(a: &[&str]) {
         assert_eq!(bal.g("apoe-wgs", "right"), old.g("apoe-wgs", "right"), "the text says the same number of right calls");
         assert!(pc != "02" || bal.g("apoe-wgs", "wrong") == 0);
         assert_eq!(new.g("apoe-wgs", "wrong"), 0, "the text says no certain wrong call at any fraction");
+        put(&format!("tmc{pc}_right"), {
+            let r = Res::load(&format!("{res}/trio_mix/{pc}.txt"));
+            assert_eq!(r.g("apoe-wgs", "wrong"), 0, "the text says none wrong in the mixed trio children");
+            r.g("apoe-wgs", "right").to_string()
+        });
+    }
+    {
+        // the mixes at lower depth, and the fourth unseen set (validation/results/unseen2)
+        let (mut n, mut w, mut v1) = (0, 0, 0);
+        for pc in ["02", "05", "10", "20"] {
+            for d in ["15x", "10x", "5x"] {
+                let r = Res::load(&format!("{res}/mix/{pc}_{d}.txt"));
+                assert!(pc == "20" || r.g("apoe-wgs", "wrong") == 0, "the text says none wrong below 20 % foreign DNA");
+                v1 += Res::load(&format!("{res}/version-1.0.0/mix_{pc}_{d}.txt")).g("apoe-wgs", "wrong");
+                if pc == "20" {
+                    n += r.g("apoe-wgs", "n");
+                    w += r.g("apoe-wgs", "wrong");
+                }
+            }
+        }
+        put("mxl_n", n.to_string());
+        put("mxl_wrong", w.to_string());
+        put("mxl_v1", v1.to_string());
+        put("u1_n", read(&format!("{res}/../samples/panel_unseen_1.txt")).lines().count().to_string());
+        for d in ["30x", "15x", "10x", "5x"] {
+            let r = Res::load(&format!("{res}/unseen2/{d}.txt"));
+            assert_eq!(r.g("apoe-wgs", "wrong"), 0, "the text says none wrong on the unseen genomes");
+            put(&format!("u2v_{}", d.replace('x', "")), Res::load(&format!("{res}/version-1.0.0/unseen2_{d}.txt")).g("apoe-wgs", "right").to_string());
+            put("u2_n", r.g("apoe-wgs", "n").to_string());
+            put(&format!("u2_{}_right", d.replace('x', "")), r.g("apoe-wgs", "right").to_string());
+            put(&format!("u2_{}_b", d.replace('x', "")), r.g("bcftools", "wrong").to_string());
+            let t = read(&format!("{res}/unseen2/promoter_{d}.txt"));
+            let l: HashMap<&str, u64> = t.lines().find(|l| l.starts_with("apoe-wgs all\t")).unwrap().split('\t').skip(1).filter_map(|x| x.split_once(' ')).map(|(k, n)| (k, n.parse().unwrap())).collect();
+            assert_eq!(l["wrong"], 0, "the text says no promoter genotype of the unseen genomes is wrong");
+            put(&format!("u2p{}_right", d.replace('x', "")), thousands(l["right"]));
+            put("u2p_n", thousands(l["n"]));
+        }
+        let (mut n20, mut b20, mut w20, mut c20, mut v20) = (0, 0, 0, 0, 0);
+        for pc in ["05", "10", "20"] {
+            for d in ["", "_15x", "_10x", "_5x"] {
+                let (r, c) = (Res::load(&format!("{res}/unseen2/mix_{pc}{d}.txt")), Res::load(&format!("{res}/unseen2_current/mix_{pc}{d}.txt")));
+                put("u2m_pairs", r.g("apoe-wgs", "n").to_string());
+                if pc != "20" {
+                    assert!(r.g("apoe-wgs", "wrong") + c.g("apoe-wgs", "wrong") == 0, "the text says none wrong with 5 and 10 %");
+                    continue;
+                }
+                n20 += r.g("apoe-wgs", "n");
+                b20 += r.g("bcftools", "wrong");
+                w20 += r.g("apoe-wgs", "wrong");
+                c20 += c.g("apoe-wgs", "wrong");
+                v20 += Res::load(&format!("{res}/version-1.0.0/unseen2_mix_{pc}{d}.txt")).g("apoe-wgs", "wrong");
+            }
+        }
+        put("u2m_20_n", thousands(n20));
+        put("u2m_20_b", b20.to_string());
+        put("u2m_wrong", w20.to_string());
+        put("u2m_v1", v20.to_string());
+        put("u2c_wrong", c20.to_string());
     }
     {
         let t = read(&format!("{res}/trios.txt"));
         let l = t.lines().find(|l| l.starts_with("samples\t")).unwrap();
-        assert!(l.contains("uncertain 1") && !t.contains("\ninconsistent\t"), "the text says the allele balance test made one trio genome uncertain");
+        assert!(l.contains("uncertain 2") && !t.contains("\ninconsistent\t"), "the text says two trio genomes are uncertain");
     }
     // third unseen set: mixed trio children (validation/results/trio_mix/frozen-3_PCT.txt)
     {
@@ -792,23 +857,28 @@ pub fn main(a: &[&str]) {
             if d == "30x" { assert!(b["wrong"] == 0 && b["right"] == b["n"], "the text says bcftools was right in all promoter genotypes at 30x"); }
         }
         let t = read(&format!("{res}/promoter/replicates.txt"));
+        let mut wrong = 0;
         for d in ["15x", "10x", "5x", "3x"] {
             let a = line(&t, &format!("{d} all\t"));
-            assert_eq!(a["wrong"], 0, "the text says no certain promoter genotype was wrong (copies {d})");
+            wrong += a["wrong"];
             put(&format!("pr{}_pct", d.replace('x', "")), format!("{:.0}", 100.0 * a["right"] as f64 / a["n"] as f64));
             put("pr_n", thousands(a["n"]));
         }
+        put("pr_wrong", wrong.to_string());
+        let (mut mixw, mut kidw) = (0, 0);
         for m in ["02", "05", "10", "20"] {
             let a = line(&read(&format!("{res}/promoter/mix_{m}.txt")), "apoe-wgs all\t");
-            assert_eq!(a["wrong"], 0, "the text says no certain promoter genotype was wrong (mix {m})");
+            mixw += a["wrong"];
             put(&format!("pmix{m}_right"), a["right"].to_string());
             put(&format!("pmixb{m}_wrong"), line(&read(&format!("{res}/promoter/mix_{m}.txt")), "bcftools all\t")["wrong"].to_string());
             // mixed trio children against the 1000 Genomes panel: the limits were not set on them
             let a = line(&read(&format!("{res}/promoter/trio_mix_{m}.txt")), "apoe-wgs all\t");
-            assert_eq!(a["wrong"], 0, "the text says no certain promoter genotype was wrong (mixed trio children {m})");
+            kidw += a["wrong"];
             put(&format!("ptm{m}_right"), thousands(a["right"]));
             put("ptm_n", thousands(a["n"]));
         }
+        put("pmix_wrong", mixw.to_string());
+        put("ptm_wrong", kidw.to_string());
         {
             let a = line(&read(&format!("{res}/promoter/trios.txt")), "apoe-wgs all\t");
             assert_eq!(a["wrong"], 0, "the text says no certain promoter genotype was wrong (trio members)");

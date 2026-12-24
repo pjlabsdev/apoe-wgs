@@ -1,0 +1,6 @@
+# apoe-wgs-validate promoter kgp_panel_promoter.tsv panel_unseen_2_mixed.txt mix_20.apoe.jsonl.gz -
+apoe-wgs all	n 1221	right 879	wrong 1	uncertain 341
+apoe-wgs rs449647	n 407	right 285	wrong 0	uncertain 122
+apoe-wgs rs769446	n 407	right 364	wrong 1	uncertain 42
+apoe-wgs rs405509	n 407	right 230	wrong 0	uncertain 177
+wrong	apoe-wgs	HG03680	rs769446	truth 0	called 1	quality 99	18 ref	10 alt

@@ -1,0 +1,32 @@
+# apoe-wgs-validate e4 kgp_panel.tsv panel_unseen_2_mixed.txt mix_20_15x.apoe.jsonl.gz mix_20_15x.bcftools.tsv.gz
+apoe-wgs diplotype	n 407	right 344	wrong 3	uncertain 60
+apoe-wgs e4_count	n 407	right 367	wrong 2	uncertain 38
+bcftools e4_count	n 407	right 382	wrong 25	uncertain 0
+e4_count certain where the diplotype is uncertain	22
+wrong	bcftools	HG00180	truth e3/e3	e4 count 1
+wrong	bcftools	HG00265	truth e3/e3	e4 count 1
+wrong	bcftools	HG00308	truth e4/e4	e4 count 1
+wrong	apoe-wgs	HG00631	truth e3/e3	e4 count 1	quality 32	diplotype e3/e4
+wrong	bcftools	HG00631	truth e3/e3	e4 count 1
+wrong	bcftools	HG00672	truth e3/e3	e4 count 1
+wrong	bcftools	HG01191	truth e3/e4	e4 count 0
+wrong	bcftools	HG02029	truth e3/e3	e4 count 1
+wrong	bcftools	HG02397	truth e3/e3	e4 count 1
+wrong	bcftools	HG02476	truth e4/e4	e4 count 1
+wrong	bcftools	HG02568	truth e3/e3	e4 count 1
+wrong	bcftools	HG02941	truth e4/e4	e4 count 1
+wrong	bcftools	HG02977	truth e3/e3	e4 count 1
+wrong	bcftools	HG03012	truth e3/e3	e4 count 1
+wrong	apoe-wgs	HG03073	truth e3/e4	e4 count 2	quality 34	diplotype e4/e4
+wrong	bcftools	HG03088	truth e4/e4	e4 count 1
+wrong	bcftools	HG03271	truth e4/e4	e4 count 1
+wrong	bcftools	HG04161	truth e4/e4	e4 count 1
+wrong	bcftools	NA18504	truth e4/e4	e4 count 1
+wrong	bcftools	NA18610	truth e3/e3	e4 count 1
+wrong	bcftools	NA18636	truth e2/e3	e4 count 1
+wrong	bcftools	NA18977	truth e3/e3	e4 count 1
+wrong	bcftools	NA19082	truth e4/e4	e4 count 1
+wrong	bcftools	NA19184	truth e4/e4	e4 count 1
+wrong	bcftools	NA19186	truth e4/e4	e4 count 1
+wrong	bcftools	NA19461	truth e3/e3	e4 count 1
+wrong	bcftools	NA19474	truth e4/e4	e4 count 1

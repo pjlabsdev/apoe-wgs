@@ -26,9 +26,9 @@ pub const VALIDATION: [Val; 6] = [
     Val { id: "dev", samples: 111, right: 111, wrong: 0, uncertain: 0, bcf_right: 111, bcf_wrong: 0 },
     Val { id: "check", samples: 111, right: 111, wrong: 0, uncertain: 0, bcf_right: 111, bcf_wrong: 0 },
     Val { id: "unseen", samples: 58, right: 58, wrong: 0, uncertain: 0, bcf_right: 58, bcf_wrong: 0 },
-    Val { id: "depth15", samples: 222, right: 222, wrong: 0, uncertain: 0, bcf_right: 221, bcf_wrong: 1 },
-    Val { id: "depth10", samples: 222, right: 208, wrong: 0, uncertain: 14, bcf_right: 219, bcf_wrong: 3 },
-    Val { id: "depth5", samples: 222, right: 92, wrong: 0, uncertain: 130, bcf_right: 213, bcf_wrong: 9 },
+    Val { id: "depth15", samples: 222, right: 221, wrong: 0, uncertain: 1, bcf_right: 221, bcf_wrong: 1 },
+    Val { id: "depth10", samples: 222, right: 219, wrong: 0, uncertain: 3, bcf_right: 219, bcf_wrong: 3 },
+    Val { id: "depth5", samples: 222, right: 194, wrong: 0, uncertain: 28, bcf_right: 213, bcf_wrong: 9 },
 ];
 
 /// rare variants at 30x: real carriers in the HPRC genomes (validation/results/rare_30x.txt) and
@@ -90,10 +90,14 @@ const MSG: &[(&str, &str, &str)] = &[
     ("qc-other-req", "höchstens 10 % der Reads; mehr deutet auf Fehler oder eine seltene Variante", "at most 10 % of the reads; more points to errors or a rare variant"),
     ("qc-mix", "Nur ein Genom (bekannte Varianten im Fenster)", "One genome only (known variants of the window)"),
     ("qc-mix-req", "Qualität der Mischungsprüfung unter { $q }; darüber zeigen die Allelverhältnisse Reads eines zweiten Genoms", "quality of the mixture test below { $q }; above, the allele counts show reads of a second genome"),
+    ("qc-window", "Aussage aus dem ganzen Fenster (Chromosomen des 1000-Genomes-Panels)", "Statement from the whole window (chromosomes of the 1000 Genomes panel)"),
+    ("qc-window-req", "Qualität mindestens { $q }; berechnet bei wenigen Reads oder einer Spur eines zweiten Genoms; geschätzter Anteil fremder DNA { $f } %", "quality at least { $q }; computed with few reads or a trace of a second genome; estimated share of foreign DNA { $f } %"),
     ("qc-dup", "Duplikate entfernt", "Duplicates removed"),
     ("qc-info", "zur Information", "for information"),
     ("method-text", "apoe-wgs sucht in allen Reads nach 31-meren, die im APOE-Fenster von GRCh38 (7 kb, chr19:44 904 001-44 911 000) und sonst nirgends im Genom vorkommen, und richtet jeden gefundenen Read mit einer lokalen Ausrichtung (affine Lücken, Werte wie bwa-mem) auf das Fenster aus; rs429358 und rs7412 sind dabei maskiert, damit keine Base bevorzugt wird. Duplikate (gleiche äußere Enden) zählen einmal, überlappende Mates an einer Stelle einmal. Aus den Basen mit Qualität ab 13 folgt eine gemeinsame Wahrscheinlichkeit für die zehn möglichen ε-Genotypen (Vorwissen: Häufigkeit der ε-Allele in der Bevölkerung) und daraus die Qualität (Phred). Sind beide Stellen heterozygot, entscheiden Fragmente, die beide Stellen abdecken (138 bp Abstand), zwischen ε2/ε4 und ε1/ε3; fehlen sie, entscheidet die Häufigkeit in der Bevölkerung, und das Ergebnis wird so gekennzeichnet.", "apoe-wgs looks in all reads for 31-mers that occur in the APOE window of GRCh38 (7 kb, chr19:44,904,001-44,911,000) and nowhere else in the genome, and aligns every read found to the window with a local alignment (affine gaps, scores as bwa-mem); rs429358 and rs7412 are masked, so that no base is preferred. Duplicates (same outer ends) count once, overlapping mates at a site once. The bases with quality 13 or more give one joint probability for the ten possible ε genotypes (prior: frequency of the ε alleles in the population) and from it the quality (Phred). When both sites are heterozygous, fragments that cover both sites (138 bp apart) decide between ε2/ε4 and ε1/ε3; without them the population frequency decides, and the result is marked so."),
     ("method-text-rare", "apoe-wgs sucht in allen Reads nach 31-meren, die im APOE-Fenster von GRCh38 (7 kb, chr19:44 904 001-44 911 000) und sonst nirgends im Genom vorkommen, und richtet jeden gefundenen Read mit einer lokalen Ausrichtung (affine Lücken, Werte wie bwa-mem) auf das Fenster aus; rs429358 und rs7412 sind dabei maskiert, damit keine Base bevorzugt wird. Duplikate (gleiche äußere Enden) zählen einmal, überlappende Mates an einer Stelle einmal. Aus den Basen mit Qualität ab 13 folgt eine gemeinsame Wahrscheinlichkeit für die zehn möglichen ε-Genotypen (Vorwissen: Häufigkeit der ε-Allele in der Bevölkerung) und daraus die Qualität (Phred). Sind beide Stellen heterozygot, entscheiden Fragmente, die beide Stellen abdecken (138 bp Abstand), zwischen ε2/ε4 und ε1/ε3; fehlen sie, entscheidet die Häufigkeit in der Bevölkerung, und das Ergebnis wird so gekennzeichnet. Die seltenen Varianten werden an denselben Reads gelesen, jede für sich: gefunden heißt, mindestens 2 Fragmente tragen die Variante und ein Genotyp ohne sie ist mit der Qualitätsgrenze ausgeschlossen; nicht gefunden heißt, die Reads schließen einen Träger mit derselben Grenze aus.", "apoe-wgs looks in all reads for 31-mers that occur in the APOE window of GRCh38 (7 kb, chr19:44,904,001-44,911,000) and nowhere else in the genome, and aligns every read found to the window with a local alignment (affine gaps, scores as bwa-mem); rs429358 and rs7412 are masked, so that no base is preferred. Duplicates (same outer ends) count once, overlapping mates at a site once. The bases with quality 13 or more give one joint probability for the ten possible ε genotypes (prior: frequency of the ε alleles in the population) and from it the quality (Phred). When both sites are heterozygous, fragments that cover both sites (138 bp apart) decide between ε2/ε4 and ε1/ε3; without them the population frequency decides, and the result is marked so. The rare variants are read from the same reads, each on its own: found means that at least 2 fragments carry the variant and a genotype without it is excluded at the quality threshold; not found means that the reads exclude a carrier at the same threshold."),
+    ("method-with-window", "{ $text } { $window }", "{ $text } { $window }"),
+    ("method-window", "Bei wenigen Reads oder einer Spur eines zweiten Genoms rechnet apoe-wgs zusätzlich mit allen Reads auf 52 bekannten Varianten des Fensters: Jedes Paar der Chromosomen aus dem phasierten 1000-Genomes-Panel (3202 Genome) ist ein Kandidat, dazu ein Anteil fremder DNA von 0 bis 30 %. Sicher ist ein Ergebnis nur, wenn diese Rechnung es mit der Qualitätsgrenze trägt.", "With few reads or a trace of a second genome apoe-wgs also uses all reads on 52 known variants of the window: every pair of the chromosomes of the phased 1000 Genomes panel (3,202 genomes) is a candidate, together with a share of foreign DNA from 0 to 30 %. A result is certain only when this calculation carries it at the quality threshold."),
     ("method-paper", "Forschungsbericht und Software: { $link }", "Research report and software: { $link }"),
     ("val-dev", "{ $samples } Genome mit assemblierten Haplotypen (HPRC, 1000-Genomes-30x, Entwicklung): APOE-Genotyp { $right } richtig, { $wrong } falsch, { $uncertain } unsicher; bcftools { $bcf_right } richtig, { $bcf_wrong } falsch", "{ $samples } genomes with assembled haplotypes (HPRC, 1000 Genomes 30x, development): APOE genotype { $right } right, { $wrong } wrong, { $uncertain } uncertain; bcftools { $bcf_right } right, { $bcf_wrong } wrong"),
     ("val-check", "{ $samples } weitere Genome (HPRC, Prüfsatz): APOE-Genotyp { $right } richtig, { $wrong } falsch, { $uncertain } unsicher; bcftools { $bcf_right } richtig, { $bcf_wrong } falsch", "{ $samples } further genomes (HPRC, check set): APOE genotype { $right } right, { $wrong } wrong, { $uncertain } uncertain; bcftools { $bcf_right } right, { $bcf_wrong } wrong"),
@@ -128,7 +132,7 @@ const MSG: &[(&str, &str, &str)] = &[
     ("why-low_genotype_quality", "zu wenige oder widersprüchliche Reads an einer Stelle", "too few or conflicting reads at a site"),
     ("why-low_phase_quality", "die Phase der beiden heterozygoten Stellen ist nicht sicher", "the phase of the two heterozygous sites is not certain"),
     ("why-allele_imbalance", "die beiden Allele einer heterozygoten Stelle sind zu ungleich verteilt für ein einzelnes Genom (möglich: Fremd-DNA in der Probe)", "the two alleles of a heterozygous site are too unequal for a single genome (possibly foreign DNA in the sample)"),
-    ("why-mixture", "bekannte Varianten im APOE-Fenster zeigen Reads eines zweiten Genoms, und dieses erklärt eine heterozygote Stelle etwa so gut wie ein echter heterozygoter Genotyp (möglich: Fremd-DNA in der Probe)", "known variants of the APOE window show reads of a second genome, and it explains a heterozygous site about as well as a true heterozygous genotype (possible: foreign DNA in the sample)"),
+    ("why-mixture", "bekannte Varianten im APOE-Fenster passen nicht zu zwei gleich häufigen Chromosomen einer Person, und ohne diese Annahme ist der Genotyp nicht sicher (möglich: Fremd-DNA in der Probe oder ein Chromosom, das in einem Teil der Zellen verloren oder verdoppelt ist)", "known variants of the APOE window do not fit two equally frequent chromosomes of one person, and without this assumption the genotype is not certain (possible: foreign DNA in the sample, or a chromosome lost or doubled in part of the cells)"),
     ("why-no_reads", "keine Reads an einer Stelle", "no reads at a site"),
     ("limit-population", "Die Phase dieser Probe folgt aus der Häufigkeit in der Bevölkerung, nicht aus den Reads.", "The phase of this sample follows from the population frequency, not from the reads."),
 ];
@@ -314,6 +318,12 @@ pub fn build(prefix: &str) -> Result<Value, String> {
         // absent in a result written with APOE_MIXTURE=0
         quality.insert(3, json!({"id": "mixture", "label": tx("qc-mix", json!({})), "value": rep["mixture"]["quality"], "ok": u(&rep["mixture"]["quality"]) < crate::call::min_gq() as u64, "requirement": tx("qc-mix-req", json!({"q": crate::call::min_gq()}))}));
     }
+    if rep["haplotypes"].is_object() {
+        // only when the whole window was needed
+        let h = &rep["haplotypes"];
+        let share = (h["foreign_fraction"].as_f64().unwrap_or(0.0) * 100.0).round() as u64;
+        quality.insert(4.min(quality.len()), json!({"id": "window", "label": tx("qc-window", json!({})), "value": h["quality"], "ok": s(&h["decision"]) != "uncertain", "requirement": tx("qc-window-req", json!({"q": crate::call::min_gq(), "f": share}))}));
+    }
     let all_ok = quality.iter().all(|q| q["ok"].as_bool() != Some(false));
     let mut validation: Vec<Value> = VALIDATION
         .iter()
@@ -382,7 +392,11 @@ pub fn build(prefix: &str) -> Result<Value, String> {
     part.insert("results".into(), results);
     part.insert("quality".into(), json!({"ok": all_ok, "items": quality}));
     part.insert("meaning".into(), json!(meaning));
-    part.insert("method".into(), json!({"text": tx(if rare.is_empty() { "method-text" } else { "method-text-rare" }, json!({})), "paper": {"text": tx("method-paper", json!({"link": link})), "doi": DOI, "url": REPO}}));
+    let mut method = tx(if rare.is_empty() { "method-text" } else { "method-text-rare" }, json!({}));
+    if rep["haplotypes"].is_object() {
+        method = tx("method-with-window", json!({"text": method, "window": tx("method-window", json!({}))}));
+    }
+    part.insert("method".into(), json!({"text": method, "paper": {"text": tx("method-paper", json!({"link": link})), "doi": DOI, "url": REPO}}));
     part.insert("validation".into(), json!(validation));
     part.insert("limits".into(), json!(limits));
     part.insert("references".into(), json!(refs));

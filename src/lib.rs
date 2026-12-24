@@ -5,6 +5,7 @@ pub mod call;
 pub mod db;
 pub mod details;
 pub mod errors;
+pub mod haps;
 pub mod html;
 pub mod mcp;
 pub mod reads;

@@ -55,6 +55,40 @@ commit 60f9cd1; `results/unseen-frozen-1.txt`, `results/calls/unseen-frozen-1.*`
 wrong or uncertain. Nothing was looked at before. These samples are now used; `results/unseen.txt`
 is the current version on them (the same 58 calls).
 
+## Known chromosomes of the window
+
+`truth/kgp_panel_window.vcf.gz` holds the records of the phased 1000 Genomes panel (3 202 genomes)
+at the variants of the window. `apoe-wgs-validate haplotypes truth/kgp_panel_window.vcf.gz
+sources/1000g_pedigree.txt OUT.tsv [SAMPLE...]` counts the different chromosomes with their APOE
+allele; without samples the result is `data/haplotypes.tsv`, which is built into the program.
+
+All HPRC, HGSVC3 and trio genomes are in this panel. So every measurement uses a table without the
+genome and its family: `apoe-wgs-validate haplotypes-each truth/kgp_panel_window.vcf.gz
+sources/1000g_pedigree.txt LIST.txt DIR` writes one table per line of LIST (`SAMPLE`, or `SAMPLE
+OTHER` for a mixture, which then lacks both), and the scripts below take `TABLES=DIR` and pass the
+right one with `APOE_HAPLOTYPE_TABLE`.
+
+## Unseen panel genomes (fourth unseen set)
+
+The panel also serves as truth (`truth/kgp_panel.tsv`, from `apoe-wgs-validate truth-vcf`; it agrees
+with the HPRC and HGSVC3 assemblies on all shared genomes). It was called from the same reads at
+full depth, so it is independent of the program and of the thinning, not of the sequencing. After
+all other sets 1 615 of its genomes were unused, two of which could not be fetched (HG00619,
+HG00620; no index at the source). They were split:
+
+- `samples/panel_unseen_1.txt` (798 genomes, 399 mixtures) was measured with a first frozen model. Its
+  mixtures gave seven certain wrong calls, which led to one more rule (ε2/ε4 from the two sites alone
+  only without a sign of foreign DNA). It is development data since then.
+- `samples/panel_unseen_2.txt` (815 genomes, 407 mixtures in `panel_unseen_2_pairs.tsv`) was measured once
+  with the next frozen model: `results/unseen2/{30x,15x,10x,5x}.txt`, the mixtures
+  `results/unseen2/mix_{05,10,20}.txt` (30x) and `mix_PCT_DEPTH.txt`, the promoter variants
+  `promoter_*.txt` and the ε4 count `e4_*.txt`.
+
+Afterwards two rules changed with the second set in view: the allele balance is stricter (Phred 18
+instead of 25) when foreign DNA is more likely than not, and unequal shares of the two own
+chromosomes are an objection. `results/unseen2_current/` is the current version on the same reads. No
+genome of the panel is left that these two rules have not seen.
+
 ## Reads
 
 `scripts/fetch_region.sh` takes chr19:44 880 000-44 940 000 of each 1000 Genomes 30x GRCh38 CRAM
@@ -70,17 +104,12 @@ against the truth for every set of this page (30x, 15x, 10x, 5x, unseen, the sim
 `sim_DEPTH_PHASE`, the mixed samples `mix_PCT` and `trio_mix_PCT`), next to the diplotype call of
 the same results and to bcftools (the number of C alleles in its genotype at rs429358, as
 called). `apoe-wgs-validate e4-reps truth/hprc.tsv results/calls/replicates.apoe.tsv.gz results/calls/replicates.bcftools.tsv.gz results/e4/replicates.txt`
-does the same for the thinned copies. Certain and right at 15x, 10x, 5x and 3x: the count
-4434 / 4335 / 2581 / 1241, the diplotype 4430 / 4264 / 1839 / 588 of 4 440 copies each; wrong counts 0 (bcftools
-2 / 13 / 120 / 304). Mixed samples with 2, 5, 10 and 20 % reads of a second genome: the count is certain
-and right for 222 / 220 / 205 / 169 of 222 HPRC genomes (diplotype 221 / 218 / 192 / 146) and for 428 / 422 / 393 / 323
-of 428 trio children (diplotype 427 / 421 / 379 / 287), never wrong. A first version in which
+does the same for the thinned copies. A first version in which
 an rs7412 that does not look like one genome never touched the count gave one certain wrong
 count at 20 % (NA18944, ε3/ε4 with reads of an ε2 carrier: most likely ε1/ε3, count 0); now it
-makes the count uncertain when rs429358 shows C. The one wrong count left is the simulated ε1/ε3
-genome at 10x whose diplotype call ε3/ε4 is wrong (`results/e4/sim_10x_e1e3.txt`). The trio
+makes the count uncertain when rs429358 shows C. The trio
 members (1 277 at 30x) have no truth of their own: the count is certain and equal to the number
-of ε4 in the diplotype for all 1 276 with a certain diplotype. With `APOE_E4COUNT=0` TSV, JSON
+of ε4 in the diplotype for all 1 275 with a certain diplotype. With `APOE_E4COUNT=0` TSV, JSON
 and details are byte-identical to the version before (checked on six thinned genomes).
 
 ## Thinned copies
@@ -89,8 +118,7 @@ To find calls that are certain but wrong, `scripts/replicates.sh` thins the 30x 
 the 222 HPRC genomes 20 times (seeds 1 to 20) to about 15x, 10x, 5x and 3x (45 %, 30 %, 15 % and
 10 % of the pairs): 17 760 copies. apoe-wgs and bcftools run on each.
 `apoe-wgs-validate reps truth/hprc.tsv results/calls/replicates.apoe.tsv.gz results/calls/replicates.bcftools.tsv.gz results/replicates.txt`
-counts right, wrong and uncertain per depth: apoe-wgs as it decides with `APOE_MIN_GQ` 20, 30, 40 and 50
-(quality, reads at both sites and allele balance, recomputed from the columns of each copy), bcftools as
+counts right, wrong and uncertain per depth: the calls that apoe-wgs states, with quality at least 30, 40 and 50, bcftools as
 called and with at least 8 and 10 reads at both sites, and names every wrong call. The copies of
 one genome are not independent samples.
 
@@ -116,6 +144,7 @@ ends stay real. `scripts/simulate_set.sh` runs both tools at 30x and on one thin
 by read pairs of another genome (`samples/mix_pairs.tsv`, a fixed random partner; 118 partners
 have another diplotype) and runs both tools; the truth stays the diplotype of the first genome.
 `apoe-wgs-validate collect` and `eval` as for the other sets give `results/mix/{02,05,10,20}.txt`.
+`results/mix/PCT_DEPTH.txt` are the same mixes thinned to 15x, 10x and 5x (`DEPTHS="15x 10x 5x"`).
 `results/mix/frozen-2_*.txt` is the version before the allele balance check, `balance_*.txt` the
 version with it and before the mixture test over the window (the same as `APOE_MIXTURE=0`).
 The two panel positions that the mixture test leaves out were chosen on the 111 development
@@ -190,6 +219,8 @@ variant sites.
 
 | Command | What it does |
 |---|---|
+| `apoe-wgs-validate haplotypes PANEL.vcf.gz PEDIGREE.txt OUT.tsv [SAMPLE...]` | table of the known chromosomes, without the samples named and their families |
+| `apoe-wgs-validate haplotypes-each PANEL.vcf.gz PEDIGREE.txt LIST.txt DIR` | one such table per genome or mixture |
 | `scripts/run_set.sh APOE_WGS SAMPLES INDIR SUFFIX OUT GRCh38.fa` | apoe-wgs and bcftools on every sample |
 | `apoe-wgs-validate collect SAMPLES OUT/a OUT/b results/calls/NAME` | the results of a run as two gzip files |
 | `scripts/replicates.sh APOE_WGS SAMPLE IN.cram OUT GRCh38.fa` | 80 thinned copies of one genome, both tools |
@@ -221,6 +252,9 @@ variant sites.
 | `results/experiments/linked_both_directions.txt` | the same copies with the variant linked to rs7412 counted in both directions (measured, not built in: one more certain wrong call at 3x; the program uses it as an objection only) |
 | `results/sim/{30x,15x,10x,5x}_{e2e4,e1e3}.txt` | simulated double heterozygotes |
 | `results/mix/{02,05,10,20}.txt` | 222 genomes with 2 to 20 % reads of another genome (`frozen-2_*`, `balance_*`: earlier versions) |
+| `results/unseen2/*.txt` | fourth unseen set: 815 genomes and 407 mixtures, frozen version, measured once |
+| `results/unseen2_current/*.txt` | the same reads with the current version |
+| `results/version-1.0.0/*.txt` | version 1.0.0 on the same reads as `results/unseen2` and `results/mix` (`promoter_*`: promoter variants) |
 | `results/trio_mix/frozen-3_{02,05,10,20}.txt` | third unseen set: 428 trio children with 2 to 20 % reads of another father, frozen version, measured once |
 | `results/trios-frozen-2.txt`, `results/trios.txt` | inheritance in 428 unseen trios: frozen version, measured once, and current version |
 | `results/rare_{30x,15x,10x,5x}.txt` | rare variants on the 222 HPRC genomes, 30x and thinned |

@@ -7,6 +7,8 @@ number of README, paper and pull requests (`validation/results`). The whole proc
 ```
 apoe-wgs-validate truth-vcf PHASED.vcf.gz OUT.tsv
 apoe-wgs-validate truth-pileup DIR OUT.tsv
+apoe-wgs-validate haplotypes PANEL.vcf.gz PEDIGREE.txt OUT.tsv [SAMPLE...]
+apoe-wgs-validate haplotypes-each PANEL.vcf.gz PEDIGREE.txt SAMPLES.txt OUT_DIR
 apoe-wgs-validate eval TRUTH.tsv SAMPLES.txt APOE BCF OUT.txt [POINTS.tsv]
 apoe-wgs-validate collect SAMPLES.txt APOE_DIR BCF_DIR OUT_PREFIX
 apoe-wgs-validate pack SAMPLES.txt DIR OUT.tsv.gz
@@ -28,10 +30,17 @@ apoe-wgs-validate paper [OUT.pdf]          (build with --features paper)
 
 - `truth-vcf`: truth from a phased assembly VCF (HPRC release 2): the bases of both haplotypes at
   rs429358 and rs7412 and the diplotype, one line per sample (`sample`, `TC`, `CC`, `e3/e4`).
-  Samples with a missing allele are left out.
+  Samples with a missing allele are left out. The phased 1000 Genomes panel works as well; a VCF
+  without a record at one of the sites is an error.
 - `truth-pileup`: the same from the pileup of assembly contigs aligned to GRCh38 (HGSVC3; one file
   per sample and haplotype from `validation/scripts/hgsvc3_pileup.sh`). A haplotype needs exactly
   one contig base at each site.
+- `haplotypes`: the different chromosomes of a phased panel at the known variants of the window, each
+  with the number of ε1 to ε4 chromosomes that carry it, without the samples named and everybody
+  in their families (`validation/sources/1000g_pedigree.txt`). Without samples it writes
+  `data/haplotypes.tsv`, which is built into apoe-wgs.
+- `haplotypes-each`: one such table per line of SAMPLES (`S` gives `S.tsv`, `S OTHER` gives `S+OTHER.tsv`),
+  for `APOE_HAPLOTYPE_TABLE`: a test genome must not be in its own table.
 - `eval`: apoe-wgs (a folder with `S.json`, or a collected `.apoe.jsonl.gz`) and bcftools (a folder
   with `S.txt` of `bcftools query`, or a collected `.bcftools.tsv.gz`) against the truth: diplotypes
   right, wrong and uncertain (with how many uncertain ones had the right best guess), double
@@ -49,7 +58,7 @@ apoe-wgs-validate paper [OUT.pdf]          (build with --features paper)
   per depth, also with at least 10 reads at both sites.
 - `reps`: thinned copies of the same genomes (`validation/scripts/replicates.sh`; lines `sample`,
   `fraction`, `seed`, then the columns of `PREFIX.tsv`, or of `bcftools query`). Per depth: right,
-  wrong and uncertain for apoe-wgs when a call needs quality 20, 30, 40 or 50, and for bcftools as
+  wrong and uncertain for the calls that apoe-wgs states with quality 30, 40 or 50 and more, and for bcftools as
   called and when both sites need at least 8 or 10 reads; every wrong call by name.
 - `e4`: the number of ε4 alleles (field `e4`) of one set against the truth, next to the diplotype
   call of the same results and to bcftools (C alleles in its genotype at rs429358, as called);

@@ -1,5 +1,5 @@
 # apoe-wgs-validate callers hprc.tsv hprc.txt 10x.apoe.jsonl.gz 10x.bcftools.tsv.gz 10x.gatk.tsv.gz 10x.freebayes.tsv.gz
-apoe-wgs	as_called	n 222	right 208	wrong 0	no_call 14
+apoe-wgs	as_called	n 222	right 219	wrong 0	no_call 3
 bcftools	as_called	n 222	right 219	wrong 3	no_call 0
 gatk	as_called	n 222	right 220	wrong 2	no_call 0
 gatk	quality_20	n 222	right 210	wrong 0	no_call 12

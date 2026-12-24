@@ -1,0 +1,31 @@
+# apoe-wgs-validate promoter hprc_promoter.tsv hprc.txt mix_20_5x.apoe.jsonl.gz -
+apoe-wgs all	n 666	right 123	wrong 26	uncertain 517
+apoe-wgs rs449647	n 222	right 31	wrong 6	uncertain 185
+apoe-wgs rs769446	n 222	right 18	wrong 2	uncertain 202
+apoe-wgs rs405509	n 222	right 74	wrong 18	uncertain 130
+wrong	apoe-wgs	HG00544	rs405509	truth 0	called 1	quality 81	6 ref	3 alt
+wrong	apoe-wgs	HG00642	rs405509	truth 2	called 1	quality 54	2 ref	4 alt
+wrong	apoe-wgs	HG00733	rs449647	truth 0	called 1	quality 49	4 ref	2 alt
+wrong	apoe-wgs	HG01071	rs405509	truth 0	called 1	quality 99	6 ref	4 alt
+wrong	apoe-wgs	HG01109	rs405509	truth 2	called 1	quality 57	2 ref	2 alt
+wrong	apoe-wgs	HG01496	rs449647	truth 2	called 1	quality 89	3 ref	5 alt
+wrong	apoe-wgs	HG01786	rs405509	truth 2	called 1	quality 48	2 ref	6 alt
+wrong	apoe-wgs	HG01940	rs405509	truth 0	called 1	quality 49	6 ref	2 alt
+wrong	apoe-wgs	HG02015	rs449647	truth 0	called 1	quality 60	2 ref	4 alt
+wrong	apoe-wgs	HG03209	rs449647	truth 0	called 1	quality 52	3 ref	2 alt
+wrong	apoe-wgs	HG03270	rs405509	truth 2	called 1	quality 77	3 ref	7 alt
+wrong	apoe-wgs	HG03470	rs449647	truth 0	called 1	quality 54	2 ref	2 alt
+wrong	apoe-wgs	HG03470	rs405509	truth 2	called 1	quality 86	3 ref	4 alt
+wrong	apoe-wgs	HG03521	rs405509	truth 0	called 1	quality 87	4 ref	3 alt
+wrong	apoe-wgs	HG03583	rs769446	truth 0	called 1	quality 46	3 ref	2 alt
+wrong	apoe-wgs	NA18747	rs405509	truth 2	called 1	quality 57	2 ref	3 alt
+wrong	apoe-wgs	NA18906	rs769446	truth 0	called 1	quality 40	5 ref	2 alt
+wrong	apoe-wgs	NA18943	rs405509	truth 0	called 1	quality 57	2 ref	2 alt
+wrong	apoe-wgs	NA18960	rs405509	truth 0	called 1	quality 49	6 ref	2 alt
+wrong	apoe-wgs	NA18970	rs405509	truth 0	called 1	quality 46	7 ref	2 alt
+wrong	apoe-wgs	NA19185	rs405509	truth 0	called 1	quality 86	3 ref	3 alt
+wrong	apoe-wgs	NA19338	rs405509	truth 2	called 1	quality 99	4 ref	7 alt
+wrong	apoe-wgs	NA19835	rs405509	truth 2	called 1	quality 57	2 ref	3 alt
+wrong	apoe-wgs	NA19909	rs449647	truth 2	called 1	quality 54	2 ref	2 alt
+wrong	apoe-wgs	NA20346	rs405509	truth 2	called 1	quality 51	2 ref	5 alt
+wrong	apoe-wgs	NA20503	rs405509	truth 0	called 1	quality 58	3 ref	2 alt

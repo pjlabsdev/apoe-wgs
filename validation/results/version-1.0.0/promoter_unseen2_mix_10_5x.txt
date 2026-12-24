@@ -1,0 +1,15 @@
+# apoe-wgs-validate promoter kgp_panel_promoter.tsv panel_unseen_2_mixed.txt unseen2_mix_10_5x.apoe.jsonl.gz -
+apoe-wgs all	n 1221	right 194	wrong 10	uncertain 1017
+apoe-wgs rs449647	n 407	right 49	wrong 3	uncertain 355
+apoe-wgs rs769446	n 407	right 25	wrong 0	uncertain 382
+apoe-wgs rs405509	n 407	right 120	wrong 7	uncertain 280
+wrong	apoe-wgs	HG00265	rs405509	truth 0	called 1	quality 78	7 ref	3 alt
+wrong	apoe-wgs	HG01281	rs449647	truth 0	called 1	quality 46	5 ref	2 alt
+wrong	apoe-wgs	HG01441	rs405509	truth 2	called 1	quality 45	2 ref	7 alt
+wrong	apoe-wgs	HG02756	rs449647	truth 2	called 1	quality 54	2 ref	2 alt
+wrong	apoe-wgs	HG03224	rs405509	truth 2	called 1	quality 54	2 ref	4 alt
+wrong	apoe-wgs	HG03746	rs449647	truth 0	called 1	quality 54	2 ref	2 alt
+wrong	apoe-wgs	HG03998	rs405509	truth 2	called 1	quality 57	2 ref	3 alt
+wrong	apoe-wgs	NA20763	rs405509	truth 2	called 1	quality 57	2 ref	2 alt
+wrong	apoe-wgs	NA20900	rs405509	truth 2	called 1	quality 83	3 ref	5 alt
+wrong	apoe-wgs	NA21125	rs405509	truth 0	called 1	quality 52	5 ref	2 alt

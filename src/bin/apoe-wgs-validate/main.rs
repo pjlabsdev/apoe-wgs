@@ -378,7 +378,7 @@ fn e4_reps(a: &[String]) {
 
 /// `reps TRUTH.tsv APOE_REPS.tsv[.gz] BCF_REPS.tsv[.gz] OUT.txt`: thinned replicates (every genome
 /// thinned many times with different seeds, validation/scripts/replicates.sh) against the truth.
-/// For each depth: apoe-wgs calls that are certain at a smallest quality of 20, 30, 40 and 50, and
+/// For each depth: apoe-wgs calls that are certain at a smallest quality of 30, 40 and 50, and
 /// bcftools as called and with a smallest read depth at both sites of 8 and 10. This measures how
 /// often a certain call is wrong, which a single thinning per genome cannot show.
 fn reps(a: &[String]) {
@@ -395,17 +395,9 @@ fn reps(a: &[String]) {
         let d = order.iter().position(|x| *x == label(f[1])).unwrap();
         *n.entry(d).or_default() += 1;
         let q: u32 = f[5].parse().unwrap_or_else(|_| die(&format!("{l}: quality")));
-        for thr in [20u32, 30, 40, 50] {
-            // as the program decides with APOE_MIN_GQ=thr: quality, reads at both sites, and the
-            // allele balance of a heterozygous best genotype (all from columns that do not depend
-            // on the threshold the copies were run with)
-            let num = |i: usize| f[i].parse::<u32>().unwrap_or(0);
-            let het = |g: &str| g.len() == 3 && g.as_bytes()[0] != g.as_bytes()[2];
-            let unbalanced = [(13, 16, 17), (20, 23, 24)].iter().any(|&(b, r, al)| het(f[b]) && apoewgs::call::balance(num(r), num(al)) >= thr);
-            // mixture test (columns mixture_quality and mixture_fraction after rare_variants; absent
-            // in copies of a version before the test or with APOE_MIXTURE=0)
-            let mixed = f.len() > 28 && f[27].parse::<u32>().is_ok_and(|mq| mq >= thr) && f[28].parse::<f64>().is_ok_and(|g| [(13, 16, 17), (20, 23, 24)].iter().any(|&(b, r, al)| het(f[b]) && apoewgs::call::mix_lr(num(r), num(al), g) >= apoewgs::call::MIX_MIN_LR));
-            let k = if q < thr || num(15) == 0 || num(22) == 0 || unbalanced || mixed { 2 } else if f[4] == t { 0 } else { 1 };
+        // the call as the program states it (quality 30), and only the calls of a higher quality
+        for thr in [30u32, 40, 50] {
+            let k = if f[3] == "uncertain" || q < thr { 2 } else if f[3] == t { 0 } else { 1 };
             c.entry((d, "apoe-wgs", thr)).or_default()[k] += 1;
             if k == 1 {
                 wrong.push(format!("apoe-wgs\t{}\t{}\tseed {}\tmin_quality {thr}\ttruth {t}\tcall {}\tquality {q}\trs429358 {} reads {} ref {} alt\trs7412 {} reads {} ref {} alt", order[d], f[0], f[2], f[4], f[15], f[16], f[17], f[22], f[23], f[24]));
@@ -652,8 +644,10 @@ fn main() {
         Some("truth-promoter") if a.len() == 3 => truth_promoter(&a[1], &a[2]),
         Some("promoter") if a.len() == 6 => promoter(&a[1..]),
         Some("promoter-reps") if a.len() == 4 => promoter_reps(&a[1..]),
+        Some("haplotypes") if a.len() >= 4 => haplotypes(&a[1], &a[2], &a[3], &a[4..]),
+        Some("haplotypes-each") if a.len() == 5 => haplotypes_each(&a[1..]),
         Some("paper") => paper::main(&a[1..].iter().map(|s| s.as_str()).collect::<Vec<_>>()),
-        _ => die("usage: apoe-wgs-validate outside GENOME.fa OUT.txt.gz | eval TRUTH.tsv SAMPLES.txt APOE BCF OUT.txt [POINTS.tsv] | collect SAMPLES.txt APOE_DIR BCF_DIR OUT_PREFIX | pack SAMPLES.txt DIR OUT.tsv.gz | callers TRUTH.tsv SAMPLES.txt OUT.txt APOE NAME=CALLS... | reps-callers TRUTH.tsv OUT.txt NAME=REPS.tsv.gz... | truth-vcf PHASED.vcf.gz OUT.tsv | truth-pileup DIR OUT.tsv | reps TRUTH.tsv APOE_REPS.tsv.gz BCF_REPS.tsv.gz OUT.txt | e4 TRUTH.tsv SAMPLES.txt APOE BCF OUT.txt | e4-reps TRUTH.tsv APOE_REPS.tsv.gz BCF_REPS.tsv.gz OUT.txt | calibration TRUTH.tsv APOE_REPS.tsv.gz OUT.txt | truth-rare PHASED.vcf.gz OUT.tsv | rare TRUTH.tsv SAMPLES.txt APOE OUT.txt | trios TRIOS.tsv APOE BCF OUT.txt | paper"),
+        _ => die("usage: apoe-wgs-validate outside GENOME.fa OUT.txt.gz | eval TRUTH.tsv SAMPLES.txt APOE BCF OUT.txt [POINTS.tsv] | collect SAMPLES.txt APOE_DIR BCF_DIR OUT_PREFIX | pack SAMPLES.txt DIR OUT.tsv.gz | callers TRUTH.tsv SAMPLES.txt OUT.txt APOE NAME=CALLS... | reps-callers TRUTH.tsv OUT.txt NAME=REPS.tsv.gz... | truth-vcf PHASED.vcf.gz OUT.tsv | truth-pileup DIR OUT.tsv | reps TRUTH.tsv APOE_REPS.tsv.gz BCF_REPS.tsv.gz OUT.txt | e4 TRUTH.tsv SAMPLES.txt APOE BCF OUT.txt | e4-reps TRUTH.tsv APOE_REPS.tsv.gz BCF_REPS.tsv.gz OUT.txt | calibration TRUTH.tsv APOE_REPS.tsv.gz OUT.txt | truth-rare PHASED.vcf.gz OUT.tsv | rare TRUTH.tsv SAMPLES.txt APOE OUT.txt | trios TRIOS.tsv APOE BCF OUT.txt | haplotypes PANEL.vcf.gz PEDIGREE.txt OUT.tsv [SAMPLE...] | haplotypes-each PANEL.vcf.gz PEDIGREE.txt SAMPLES.txt OUT_DIR | paper"),
     }
 }
 
@@ -693,6 +687,7 @@ fn truth_vcf(vcf: &str, out: &str) {
     // per sample: base of haplotype 1/2 at each site, reference unless a record says otherwise
     let mut b: Vec<[[u8; 2]; 2]> = vec![];
     let mut missing: Vec<bool> = vec![];
+    let mut seen = [false; 2];
     for l in t.lines() {
         if l.starts_with("##") {
             continue;
@@ -706,9 +701,11 @@ fn truth_vcf(vcf: &str, out: &str) {
             continue;
         }
         let Some(k) = apoewgs::db::SITES.iter().position(|s| f[1] == s.pos.to_string()) else { continue };
-        if !f[7].split(';').any(|x| x == "LV=0") {
+        // nested records of the assembly graph (LV=1 and deeper); a phased panel has no LV
+        if f[7].split(';').any(|x| x.starts_with("LV=") && x != "LV=0") {
             continue;
         }
+        seen[k] = true;
         let site = &apoewgs::db::SITES[k];
         if f[3] != (site.refb as char).to_string() {
             die(&format!("{vcf}: {} has REF {}", site.id, f[3]));
@@ -731,6 +728,9 @@ fn truth_vcf(vcf: &str, out: &str) {
                 }
             }
         }
+    }
+    if seen != [true; 2] {
+        die("truth-vcf: rs429358 or rs7412 has no record");
     }
     let mut o = String::new();
     let mut rows: Vec<(String, String)> = vec![];
@@ -795,6 +795,105 @@ fn truth_rare(vcf: &str, out: &str) {
     rows.sort();
     std::fs::write(out, rows.concat()).unwrap_or_else(|e| die(&format!("{out}: {e}")));
     eprintln!("{} of {} samples, {} carriers", rows.len(), names.len(), rows.iter().filter(|r| !r.ends_with("\tnone\n")).count());
+}
+
+/// the chromosomes of a phased panel: sample, alleles at the variants of db::PANEL as 0/1, APOE
+/// allele (index e1..e4)
+fn chromosomes(vcf: &str) -> Vec<(String, [(String, usize); 2])> {
+    let mut names: Vec<String> = vec![];
+    let sites = [44_908_684usize, 44_908_822];
+    let mut site: [Vec<[bool; 2]>; 2] = Default::default();
+    let mut panel: Vec<Vec<[bool; 2]>> = vec![vec![]; apoewgs::db::PANEL.len()];
+    for l in read_text(vcf).lines().filter(|l| !l.starts_with("##")) {
+        let f: Vec<&str> = l.split('\t').collect();
+        if l.starts_with('#') {
+            names = f[9..].iter().map(|x| x.to_string()).collect();
+            continue;
+        }
+        let pos: usize = f[1].parse().unwrap_or_else(|_| die(&format!("{vcf}: position {}", f[1])));
+        let is = |r: u8, a: u8| f[3] == (r as char).to_string() && f[4] == (a as char).to_string();
+        let to = if let Some(k) = sites.iter().position(|p| *p == pos) {
+            if is([b'T', b'C'][k], [b'C', b'T'][k]) { &mut site[k] } else { continue }
+        } else if let Some(k) = apoewgs::db::PANEL.iter().position(|p| p.0 == pos && is(p.1, p.2)) {
+            &mut panel[k]
+        } else {
+            continue;
+        };
+        *to = f[9..]
+            .iter()
+            .map(|g| match g.split(':').next().unwrap().as_bytes() {
+                [a @ (b'0' | b'1'), b'|', b @ (b'0' | b'1')] => [*a == b'1', *b == b'1'],
+                _ => die(&format!("{vcf}: {pos}: genotype {g} is not phased")),
+            })
+            .collect();
+    }
+    if let Some(k) = panel.iter().position(|v| v.len() != names.len()) {
+        die(&format!("{vcf}: no record for {}", apoewgs::db::PANEL[k].0));
+    }
+    if site.iter().any(|v| v.len() != names.len()) {
+        die(&format!("{vcf}: no record for rs429358 or rs7412"));
+    }
+    let one = |i: usize, h: usize| {
+        let bits = panel.iter().map(|v| if v[i][h] { '1' } else { '0' }).collect();
+        (bits, match (site[0][i][h], site[1][i][h]) { (true, true) => 0, (false, true) => 1, (false, false) => 2, (true, false) => 3 })
+    };
+    names.iter().enumerate().map(|(i, s)| (s.clone(), [one(i, 0), one(i, 1)])).collect()
+}
+
+/// parents and children of every sample (PEDIGREE.txt: sample, father, mother; 0 = unknown)
+fn relatives(ped: &str) -> std::collections::HashMap<String, Vec<String>> {
+    let mut m: std::collections::HashMap<String, Vec<String>> = Default::default();
+    for l in read_text(ped).lines().skip(1) {
+        let f: Vec<&str> = l.split_whitespace().collect();
+        for p in f[1..3].iter().filter(|p| **p != "0") {
+            m.entry(f[0].into()).or_default().push(p.to_string());
+            m.entry(p.to_string()).or_default().push(f[0].into());
+        }
+    }
+    m
+}
+
+/// the table of data/haplotypes.tsv without `out`, their parents, children, grandparents,
+/// grandchildren, siblings and partners (two steps in the pedigree)
+fn haplotype_table(all: &[(String, [(String, usize); 2])], rel: &std::collections::HashMap<String, Vec<String>>, out: &[String]) -> String {
+    let mut skip: std::collections::HashSet<String> = out.iter().cloned().collect();
+    for _ in 0..2 {
+        let more: Vec<String> = skip.iter().filter_map(|s| rel.get(s)).flatten().cloned().collect();
+        skip.extend(more);
+    }
+    let mut t: std::collections::BTreeMap<&str, [u32; 4]> = Default::default();
+    for (bits, e) in all.iter().filter(|x| !skip.contains(&x.0)).flat_map(|x| &x.1) {
+        t.entry(bits).or_default()[*e] += 1;
+    }
+    t.iter().map(|(b, n)| format!("{b}\t{}\t{}\t{}\t{}\n", n[0], n[1], n[2], n[3])).collect()
+}
+
+/// `haplotypes PANEL.vcf.gz PEDIGREE.txt OUT.tsv [SAMPLE...]`: the known chromosomes of the APOE
+/// window (data/haplotypes.tsv), without the named samples and their relatives
+fn haplotypes(vcf: &str, ped: &str, out: &str, without: &[String]) {
+    let t = haplotype_table(&chromosomes(vcf), &relatives(ped), without);
+    std::fs::write(out, &t).unwrap_or_else(|e| die(&format!("{out}: {e}")));
+    eprintln!("{} kinds of chromosomes", t.lines().count());
+}
+
+/// `haplotypes-each PANEL.vcf.gz PEDIGREE.txt SAMPLES.txt OUT_DIR`: one table per line of
+/// SAMPLES.txt without the sample and its relatives (OUT_DIR/S.tsv), or for a mixed sample "S OTHER"
+/// without both (OUT_DIR/S+OTHER.tsv). The test genomes are in the panel, so each is measured
+/// with its own table (APOE_HAPLOTYPE_TABLE).
+fn haplotypes_each(a: &[String]) {
+    let (all, rel) = (chromosomes(&a[0]), relatives(&a[1]));
+    std::fs::create_dir_all(&a[3]).unwrap_or_else(|e| die(&format!("{}: {e}", a[3])));
+    let mut n = 0;
+    for l in read_text(&a[2]).lines().filter(|l| !l.starts_with('#') && !l.trim().is_empty()) {
+        let s: Vec<String> = l.split_whitespace().take(2).map(String::from).collect();
+        if let Some(x) = s.iter().find(|x| !all.iter().any(|y| y.0 == **x)) {
+            eprintln!("{x}: not in the panel");
+        }
+        let out = format!("{}/{}.tsv", a[3], s.join("+"));
+        std::fs::write(&out, haplotype_table(&all, &rel, &s)).unwrap_or_else(|e| die(&format!("{out}: {e}")));
+        n += 1;
+    }
+    eprintln!("{n} tables");
 }
 
 /// `truth-promoter PHASED.vcf.gz OUT.tsv`: per sample the genotype at the three promoter variants

@@ -7,7 +7,10 @@
 # OUTDIR/bcftools/SAMPLE.tsv (sample, fraction, seed, POS REF ALT GT GQ AD). All samples together
 # (cat, gzip) are the input of `apoe-wgs-validate reps`. NO_BCF=1 skips bcftools (its results do
 # not change with the apoe-wgs version; the same seeds give the same thinned sets).
+# TABLES=DIR (from `apoe-wgs-validate haplotypes-each`) gives every genome the table of known
+# chromosomes without itself and its family (the test genomes are in the 1000 Genomes panel).
 B=$1; s=$2; in=$3; O=$4; R=$5; t=$O/tmp.$s; mkdir -p $t $O/apoe $O/bcftools
+[ -z "$TABLES" ] || export APOE_HAPLOTYPE_TABLE=$TABLES/$s.tsv
 [ -s $O/apoe/$s.tsv ] && { [ -n "$NO_BCF" ] || [ -s $O/bcftools/$s.tsv ]; } && exit 0
 printf "chr19\t44908684\nchr19\t44908822\n" > $t/sites.tsv
 samtools view -b -u -T $R -o $t/full.bam $in 2>/dev/null && samtools index $t/full.bam || exit 1
