@@ -200,7 +200,8 @@ Three rules keep this careful:
 
 The result is taken from the whole window when it reaches quality 30, no heterozygous site is too
 unequal (allele balance 25, or 18 when foreign DNA is likely), and the older tests raise no
-objection that it does not explain. Otherwise the two sites decide if they are certain by
+objection that it does not explain. A homozygous site where 30 % or more of the reads show the other
+allele is never certain: at such a share a second person looks like the second chromosome. Otherwise the two sites decide if they are certain by
 themselves and the window supports the same diplotype with quality 30 as well, or, for
 ε2/ε4, shows no sign of foreign DNA. Otherwise the diplotype is `uncertain`. The field `haplotypes`
 of the JSON shows both results and which one decided. The number of ε4 alleles and the promoter
@@ -330,6 +331,8 @@ that these conditions leave open, or a mixture quality of 10 or more, the [whole
 decides instead, with this variant as the question: its genotype needs quality 30, a heterozygous
 one also balanced alleles (Phred at most 5 with a sign of foreign DNA, otherwise below 25), and it
 must not contradict a genotype that the reads at the position state with quality 30.
+When the diplotype needed the [variants around the window](#foreign-dna-around-the-window) and they
+clearly show a second person, every heterozygous promoter variant takes this way.
 `by_haplotypes` in the JSON says which way was taken. The promoter genotypes do not enter the diplotype.
 
 ## What the result does not cover

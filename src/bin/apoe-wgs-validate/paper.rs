@@ -156,6 +156,11 @@ impl Reps {
     }
 }
 
+/// sum over the mixtures of an unseen set: 5, 10 and 20 % at four depths
+fn mixes(res: &str, dir: &str, tool: &str, what: &str) -> u64 {
+    ["05", "10", "20"].iter().flat_map(|p| ["", "_15x", "_10x", "_5x"].map(|d| Res::load(&format!("{res}/{dir}/mix_{p}{d}.txt")).g(tool, what))).sum()
+}
+
 /// 1234 -> "1 234" (thin space is not in the font: a no-break space, so a number stays on one line)
 fn thousands(n: u64) -> String {
     let s = n.to_string();
@@ -777,6 +782,24 @@ pub fn main(a: &[&str]) {
         put("u2m_wrong", w20.to_string());
         put("u2m_v1", v20.to_string());
         put("u2c_wrong", c20.to_string());
+        put("u2c_right", thousands(mixes(&res, "unseen2_current", "apoe-wgs", "right")));
+        put("u2f_right", thousands(mixes(&res, "unseen2", "apoe-wgs", "right")));
+    }
+    {
+        // the fifth unseen set, HGDP (validation/results/hgdp; the version before: hgdp_before)
+        for d in ["30x", "15x", "10x", "5x"] {
+            let (r, b) = (Res::load(&format!("{res}/hgdp/{d}.txt")), Res::load(&format!("{res}/hgdp_before/{d}.txt")));
+            assert_eq!(r.g("apoe-wgs", "wrong"), 0, "the text says none wrong on the unseen HGDP genomes");
+            let k = d.replace('x', "");
+            put("hg_n", r.g("apoe-wgs", "n").to_string());
+            put(&format!("hg{k}_right"), r.g("apoe-wgs", "right").to_string());
+            put(&format!("hg{k}_before"), b.g("apoe-wgs", "right").to_string());
+            put(&format!("hg{k}_b"), r.g("bcftools", "wrong").to_string());
+        }
+        put("hgm_pairs", Res::load(&format!("{res}/hgdp/mix_20.txt")).g("apoe-wgs", "n").to_string());
+        for (k, dir, tool, what) in [("n", "hgdp", "apoe-wgs", "n"), ("right", "hgdp", "apoe-wgs", "right"), ("wrong", "hgdp", "apoe-wgs", "wrong"), ("b", "hgdp", "bcftools", "wrong"), ("before_right", "hgdp_before", "apoe-wgs", "right"), ("before_wrong", "hgdp_before", "apoe-wgs", "wrong")] {
+            put(&format!("hgm_{k}"), thousands(mixes(&res, dir, tool, what)));
+        }
     }
     {
         let t = read(&format!("{res}/trios.txt"));

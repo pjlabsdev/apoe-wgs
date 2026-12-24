@@ -506,7 +506,7 @@ fn without_window(_: &bool) -> bool {
     !crate::haps::on()
 }
 
-fn promoter_call<'a>(k: usize, kept: &[&Frag], bq: u8, mix: Option<&Mixture>, model: bool, around: &dyn Fn() -> Option<&'a Evidence>) -> PromoterCall {
+fn promoter_call<'a>(k: usize, kept: &[&Frag], bq: u8, mix: Option<&Mixture>, model: bool, foreign_seen: bool, around: &dyn Fn() -> Option<&'a Evidence>) -> PromoterCall {
     let s = &crate::db::PROMOTER[k];
     let pk = crate::db::PANEL.iter().position(|p| p.0 == s.pos).expect("promoter variant in PANEL");
     let mut ll = [0f64; 3];
@@ -570,7 +570,7 @@ fn promoter_call<'a>(k: usize, kept: &[&Frag], bq: u8, mix: Option<&Mixture>, mo
         other_count: o,
     };
     let trace = mix.map_or(0, |m| m.quality);
-    if !model || depth == 0 || (called && depth >= PLENTY && trace < NO_TRACE) {
+    if !model || depth == 0 || (called && depth >= PLENTY && trace < NO_TRACE && !foreign_seen) {
         return by_reads;
     }
     // too few reads or a trace of a second genome: the model of the whole window decides
@@ -578,7 +578,7 @@ fn promoter_call<'a>(k: usize, kept: &[&Frag], bq: u8, mix: Option<&Mixture>, mo
     let m = crate::haps::posterior(&shown, crate::haps::Target::Variant(pk), around());
     let (i, q) = top_of(&m.genotypes.iter().map(|x| x.1).collect::<Vec<_>>());
     let bal = balance(r, a);
-    let foreign = trace >= PROMOTER_TRACE || m.foreign[0].1 < 0.5;
+    let foreign = trace >= PROMOTER_TRACE || foreign_seen || m.foreign[0].1 < 0.5;
     let refused = (i == 1 && if foreign { bal > PROMOTER_MIX_BALANCE } else { bal >= MODEL_BALANCE }) || (i != bi && gq >= min_gq());
     PromoterCall {
         genotype: if q >= min_gq() && !refused { gts[i].clone() } else { "uncertain".into() },
@@ -680,6 +680,12 @@ const MODEL_BALANCE: u32 = 25;
 /// samples with 20 % foreign DNA were certain and wrong between 19 and 22 (allele shares 0.27 to
 /// 0.31); about one in a hundred right calls of such samples lies above 18 by chance
 const MODEL_BALANCE_FOREIGN: u32 = 18;
+/// Share of reads with the other allele from which a homozygous site is not certain. In 6 796
+/// certain calls of the development mixtures it took away the wrong one above and 4 right ones.
+const MOST_FOREIGN: f64 = 0.3;
+/// Likelihood ratio (base 10) of foreign DNA around the window from which a heterozygous promoter
+/// variant is not taken from its own reads alone.
+const FOREIGN_SEEN: f64 = 3.0;
 /// the model of the whole window is not needed when the two sites are certain with this many
 /// fragments each, a heterozygous site is balanced and the known variants show no trace of a second
 /// genome (Phred of the allele balance, mixture quality)
@@ -734,7 +740,14 @@ fn decide<'a>(sites: Post, cautious: Post, kept: &[&Frag], used: &[[Option<Obs>;
     let new = model.genotypes[hi].0;
     let own = model.foreign[0].1;
     let limit = if own < 0.5 { MODEL_BALANCE_FOREIGN } else { MODEL_BALANCE };
-    let unequal = |k: usize| het(new, k) && bal(k) >= limit;
+    // a homozygous site where nearly a third of the reads or more show the other allele: a second
+    // person at such a share can no longer be told from the second chromosome (HG02800 with 20 % of
+    // an e2/e2 genome, 29 to 38 reads: called e2/e2 with 36 % foreign DNA, is e2/e3)
+    let hidden = |d: (usize, usize), k: usize| {
+        let other = if alt_of(d.0, k) == 0 { counts[k][1] } else { counts[k][0] };
+        crate::around::on() && !het(d, k) && other as f64 >= MOST_FOREIGN * (counts[k][0] + counts[k][1]).max(1) as f64
+    };
+    let unequal = |k: usize| (het(new, k) && bal(k) >= limit) || hidden(new, k);
     // the old checks see a second genome where the model sees one genome only
     // (unless the variants around the window show one person as well, then only the unequal site counts)
     let alone_around = around().is_some_and(crate::haps::one_person);
@@ -1040,7 +1053,7 @@ fn call_with(frags: &[crate::reads::Frag], model: bool, around: &dyn Fn() -> Opt
     }
     spans.sort_unstable();
     let mixture: Option<Mixture> = if crate::db::mixture_on() && joint_on() { Some(mixture_of(&panel_counts(&kept, bq))) } else { None };
-    let promoter: Vec<PromoterCall> = if crate::db::promoter_on() { (0..crate::db::PROMOTER.len()).map(|k| promoter_call(k, &kept, bq, mixture.as_ref(), model, &around)).collect() } else { vec![] };
+    let mut promoter: Vec<PromoterCall> = if crate::db::promoter_on() { (0..crate::db::PROMOTER.len()).map(|k| promoter_call(k, &kept, bq, mixture.as_ref(), model, false, &around)).collect() } else { vec![] };
     let rare: Vec<RareCall> = if crate::db::rare_on() { (0..crate::db::RARE.len()).filter(|&k| crate::db::rare_used(k)).map(|k| rare_call(k, &kept, bq, mixture.as_ref())).collect() } else { vec![] };
     let sites: Vec<SiteCall> = (0..2).map(|k| site_call(k, &obs[k], conflicts[k], low[k])).collect();
     let (n1, n2) = (alt_n(&sites[0]), alt_n(&sites[1]));
@@ -1086,6 +1099,15 @@ fn call_with(frags: &[crate::reads::Frag], model: bool, around: &dyn Fn() -> Opt
         let linked = if crate::db::linked_on() { panel_counts(&kept, bq).iter().find(|x| x.0 == crate::db::LINKED).map(|x| (x.1, x.2)) } else { None };
         let counts = [0, 1].map(|k: usize| [sites[k].ref_count, sites[k].alt_count]);
         let decided = decide(joint(&used, linked, HAPS[0].3), joint(&used, linked, E1_CAUTIOUS), &kept, &used, counts, bq, mixture.as_ref(), model, &around);
+        // where the diplotype needed the variants around the window and they show a second person, a
+        // heterozygous promoter variant has to stand against that person as well
+        let found = asked.get().and_then(|e| e.as_ref()).is_some_and(|e| e.lr >= FOREIGN_SEEN);
+        for (k, p) in promoter.iter_mut().enumerate().filter(|(_, p)| found && !p.by_haplotypes && p.genotype != "uncertain") {
+            let s = &crate::db::PROMOTER[k];
+            if p.genotype == format!("{}/{}", s.refb as char, s.alt as char) {
+                *p = promoter_call(k, &kept, bq, mixture.as_ref(), model, true, &around);
+            }
+        }
         let post = decided.post;
         haplotypes = decided.haplotypes;
         let settled = decided.settled;
@@ -1321,6 +1343,18 @@ mod tests {
         assert!(call_with(&clear, true, &|| panic!("not needed")).haplotypes.is_none());
     }
 
+    /// a third of the reads with the other allele: whatever the model says about foreign DNA, a
+    /// homozygous diplotype is not certain (HG02800)
+    #[test]
+    fn a_third_of_other_reads_is_not_homozygous() {
+        let (e3, e4) = (crate::haps::common(2), crate::haps::common(3));
+        for (n, every) in [(30, 3), (60, 3), (60, 2)] {
+            let v = genome((&e4, 3), (&e4, 3), Some((&e3, 2)), n, every);
+            let r = call_with(&v, true, &|| Some(crate::around::tests::person_with_foreign(every)));
+            assert!(r.diplotype.call != "e4/e4" && r.e4.as_ref().unwrap().count != Some(2), "{n} {every} {:?}", r.haplotypes);
+        }
+    }
+
     /// the same reads could come from one person whose e3 chromosome is lost in part of the cells
     /// (HG02887): e4/e4 is the best explanation but never certain
     #[test]
@@ -1433,7 +1467,7 @@ mod tests {
             }).collect();
             let kept: Vec<&Frag> = fr.iter().collect();
             let m = mixq.map(|quality| Mixture { quality, tested: 1, fraction: None, sites: vec![] });
-            let c = promoter_call(k, &kept, 13, m.as_ref(), false, &|| None);
+            let c = promoter_call(k, &kept, 13, m.as_ref(), false, false, &|| None);
             assert_eq!((c.ref_count, c.alt_count), (refs as u32, alts as u32));
             (c.genotype, c.best)
         };
