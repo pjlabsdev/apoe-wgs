@@ -8,6 +8,7 @@ use crate::call::HAPS;
 use crate::db::{PANEL, PANEL_SKIP};
 use crate::around::Evidence;
 use std::sync::OnceLock;
+use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 
 /// distinct chromosomes of the window in the 1000 Genomes phased panel (3 202 genomes, 6 404
 /// chromosomes): one digit per entry of db::PANEL (0 reference base, 1 other base), then how many
@@ -247,12 +248,15 @@ fn persons(own: &[f64], each: &[Vec<f32>], most: &[f64], weight: &[f64], mean: &
     l
 }
 
+/// threads for the sums over the foreign person (main.rs sets the number given on the command line)
+pub static THREADS: AtomicUsize = AtomicUsize::new(1);
+
 /// Own chromosomes per allele that are paired with each other (the best ones beside their best partner)
 const OWN_FIRST: usize = 24;
 
 /// Foreign share `g` from one person: per diplotype the logarithm of the largest term and the sum
-/// relative to it.
-fn people(rows: &[Vec<f64>], mean: &[f64], cand: &[Cand], dips: &[(usize, usize)], g: f64, effort: &Effort) -> Vec<(f64, f64)> {
+/// relative to it; None for those that are not wanted.
+fn people(rows: &[Vec<f64>], mean: &[f64], cand: &[Cand], dips: &[(usize, usize)], g: f64, effort: &Effort, wanted: &dyn Fn(usize) -> bool) -> Vec<Option<(f64, f64)>> {
     let k = (1.0 - g) / 2.0;
     let max: Vec<f64> = rows.iter().map(|r| r.iter().cloned().fold(0.0, f64::max)).collect();
     let rank: Vec<f64> = (0..cand.len()).map(|a| ln_prod(rows.iter().zip(&max).zip(mean).map(|((r, m), f)| k * (r[a] + m) + g * f)) + cand[a].weight.ln()).collect();
@@ -269,55 +273,69 @@ fn people(rows: &[Vec<f64>], mean: &[f64], cand: &[Cand], dips: &[(usize, usize)
     let each: Vec<Vec<f32>> = rows.iter().map(|r| other.iter().map(|&a| (g / 2.0 * r[a]) as f32).collect()).collect();
     let most = largest(&each);
     let half: Vec<f64> = mean.iter().map(|f| g / 2.0 * f).collect();
-    dips.iter()
-        .map(|&(x, y)| {
-            let mut pairs: Vec<(usize, usize)> = vec![];
-            for (i, &a) in own[x].iter().enumerate() {
-                pairs.extend((if x == y { &own[y][i..] } else { &own[y][..] }).iter().map(|&b| (a, b)));
-            }
-            let prior: Vec<f64> = pairs.iter().map(|&(a, b)| (cand[a].weight * cand[b].weight * if a == b { 1.0 } else { 2.0 }).ln()).collect();
-            let lines: Vec<Vec<f32>> = rows.iter().map(|r| pairs.iter().map(|&(a, b)| (k * (r[a] + r[b])) as f32).collect()).collect();
-            let high = largest(&lines);
-            let beside = |f: &dyn Fn(usize) -> f64| -> Vec<f64> { products(&lines, &high, f).iter().zip(&prior).map(|(l, w)| l + w).collect() };
-            let best = |l: &[f64], skip: &[usize]| (0..l.len()).filter(|i| !skip.contains(i)).max_by(|&a, &b| l[a].total_cmp(&l[b]).then(b.cmp(&a)));
-            let mut done: Vec<usize> = vec![];
-            let mut terms: Vec<f64> = vec![];
-            let mut found: std::collections::BTreeMap<(usize, usize), f64> = Default::default();
-            let mut look = |o: usize, done: &mut Vec<usize>, terms: &mut Vec<f64>| -> (usize, usize) {
-                let l = persons(&lines.iter().map(|r| r[o] as f64).collect::<Vec<_>>(), &each, &most, &weight, &half, effort.first);
-                done.push(o);
-                let mut top = (f64::MIN, 0, 0);
-                for &(l, c, d) in &l {
-                    let l = l + prior[o];
-                    terms.push(l);
-                    if l > top.0 {
-                        top = (l, c, d);
-                    }
-                    let e = found.entry((c, d)).or_insert(f64::MIN);
-                    *e = e.max(l);
+    let one = |&(x, y): &(usize, usize)| -> (f64, f64) {
+        let mut pairs: Vec<(usize, usize)> = vec![];
+        for (i, &a) in own[x].iter().enumerate() {
+            pairs.extend((if x == y { &own[y][i..] } else { &own[y][..] }).iter().map(|&b| (a, b)));
+        }
+        let prior: Vec<f64> = pairs.iter().map(|&(a, b)| (cand[a].weight * cand[b].weight * if a == b { 1.0 } else { 2.0 }).ln()).collect();
+        let lines: Vec<Vec<f32>> = rows.iter().map(|r| pairs.iter().map(|&(a, b)| (k * (r[a] + r[b])) as f32).collect()).collect();
+        let high = largest(&lines);
+        let beside = |f: &dyn Fn(usize) -> f64| -> Vec<f64> { products(&lines, &high, f).iter().zip(&prior).map(|(l, w)| l + w).collect() };
+        let best = |l: &[f64], skip: &[usize]| (0..l.len()).filter(|i| !skip.contains(i)).max_by(|&a, &b| l[a].total_cmp(&l[b]).then(b.cmp(&a)));
+        let mut done: Vec<usize> = vec![];
+        let mut terms: Vec<f64> = vec![];
+        let mut found: std::collections::BTreeMap<(usize, usize), f64> = Default::default();
+        let mut look = |o: usize, done: &mut Vec<usize>, terms: &mut Vec<f64>| -> (usize, usize) {
+            let l = persons(&lines.iter().map(|r| r[o] as f64).collect::<Vec<_>>(), &each, &most, &weight, &half, effort.first);
+            done.push(o);
+            let mut top = (f64::MIN, 0, 0);
+            for &(l, c, d) in &l {
+                let l = l + prior[o];
+                terms.push(l);
+                if l > top.0 {
+                    top = (l, c, d);
                 }
-                (top.1, top.2)
-            };
-            // Ranked beside the average foreign person alone, the right own pair can stand far
-            // down: the best one finds its most likely foreign person, then the others are ranked
-            // beside that person
-            let (c, d) = look(best(&beside(&|i| 2.0 * half[i]), &[]).unwrap(), &mut done, &mut terms);
+                let e = found.entry((c, d)).or_insert(f64::MIN);
+                *e = e.max(l);
+            }
+            (top.1, top.2)
+        };
+        // Ranked beside the average foreign person alone, the right own pair can stand far
+        // down: the best one finds its most likely foreign person, then the others are ranked
+        // beside that person
+        let (c, d) = look(best(&beside(&|i| 2.0 * half[i]), &[]).unwrap(), &mut done, &mut terms);
+        let l = beside(&|i| (each[i][c] + each[i][d]) as f64);
+        while done.len() < effort.own {
+            let Some(o) = best(&l, &done) else { break };
+            look(o, &mut done, &mut terms);
+        }
+        let mut found: Vec<((usize, usize), f64)> = found.into_iter().collect();
+        found.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+        for ((c, d), _) in found.into_iter().take(effort.persons) {
+            let w = (weight[c] * weight[d] * if c == d { 1.0 } else { 2.0 }).ln();
             let l = beside(&|i| (each[i][c] + each[i][d]) as f64);
-            while done.len() < effort.own {
-                let Some(o) = best(&l, &done) else { break };
-                look(o, &mut done, &mut terms);
-            }
-            let mut found: Vec<((usize, usize), f64)> = found.into_iter().collect();
-            found.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
-            for ((c, d), _) in found.into_iter().take(effort.persons) {
-                let w = (weight[c] * weight[d] * if c == d { 1.0 } else { 2.0 }).ln();
-                let l = beside(&|i| (each[i][c] + each[i][d]) as f64);
-                terms.extend(l.iter().enumerate().filter(|(o, _)| !done.contains(o)).map(|(_, l)| l + w));
-            }
-            let t = terms.iter().cloned().fold(f64::MIN, f64::max);
-            (t, terms.iter().map(|x| (x - t).exp()).sum())
-        })
-        .collect()
+            terms.extend(l.iter().enumerate().filter(|(o, _)| !done.contains(o)).map(|(_, l)| l + w));
+        }
+        let t = terms.iter().cloned().fold(f64::MIN, f64::max);
+        (t, terms.iter().map(|x| (x - t).exp()).sum())
+    };
+    // the diplotypes are shared among the threads; the result does not depend on their number
+    let todo: Vec<usize> = (0..dips.len()).filter(|&i| wanted(i)).collect();
+    let mut out = vec![None; dips.len()];
+    let next = AtomicUsize::new(0);
+    let work = || -> Vec<(usize, (f64, f64))> { std::iter::from_fn(|| todo.get(next.fetch_add(1, Relaxed)).map(|&i| (i, one(&dips[i])))).collect() };
+    let done: Vec<(usize, (f64, f64))> = match THREADS.load(Relaxed).min(todo.len()) {
+        0 | 1 => work(),
+        n => std::thread::scope(|sc| {
+            let hs: Vec<_> = (0..n).map(|_| sc.spawn(work)).collect();
+            hs.into_iter().flat_map(|h| h.join().expect("model thread")).collect()
+        }),
+    };
+    for (i, r) in done {
+        out[i] = Some(r);
+    }
+    out
 }
 
 pub struct Posterior {
@@ -541,10 +559,14 @@ pub fn posterior(frags: &[Shown], target: Target, around: Option<&Evidence>) -> 
         }
     }
     if around.is_some() {
-        for effort in [SHORT, LONG] {
+        for (round, effort) in [SHORT, LONG].into_iter().enumerate() {
+            // the long sums only where the short ones are within 1e-11 of the best
+            let least = top.iter().cloned().fold(f64::MIN, f64::max) - 25.0;
+            let before = top.clone();
             // 1e-9 beforehand: such a share does not matter
             for (gi, &(g, pg)) in grid.iter().enumerate().filter(|(_, x)| x.0 > 0.0 && x.1 > likely - 20.7) {
-                for (d, (t, s)) in people(&rows, &foreign, &cand, &dips, g, &effort).into_iter().enumerate() {
+                for (d, r) in people(&rows, &foreign, &cand, &dips, g, &effort, &|d| round == 0 || before[d * grid.len() + gi] > least).into_iter().enumerate() {
+                    let Some((t, s)) = r else { continue };
                     (top[d * grid.len() + gi], sum[d * grid.len() + gi]) = (t + pg, s);
                 }
             }

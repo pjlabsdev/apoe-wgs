@@ -111,6 +111,7 @@ fn main() {
         (false, _) => args.get(3).and_then(|t| t.parse().ok()).unwrap_or(4),
     }
     .max(1);
+    apoewgs::haps::THREADS.store(threads, std::sync::atomic::Ordering::Relaxed);
     let tp = runlog::secs();
     let db = std::sync::Arc::new(db::Db::load());
     let panel_s = runlog::secs() - tp;
