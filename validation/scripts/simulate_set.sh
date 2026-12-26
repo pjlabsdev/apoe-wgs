@@ -7,7 +7,7 @@
 # truth/sim_phase.tsv and samples/sim_e2e4.txt or sim_e1e3.txt. The 30x BAMs stay in OUTDIR/bam.
 # TABLES=DIR (from `apoe-wgs-validate haplotypes-each`) gives every genome the table of known
 # chromosomes without itself and its family (the test genomes are in the 1000 Genomes panel).
-B=$1; s=$2; in=$3; O=$4; R=$5; export APOE_WGS_NO_UPDATE=1; [ -z "$TABLES" ] || export APOE_HAPLOTYPE_TABLE=$TABLES/$s.tsv
+B=$1; s=$2; in=$3; O=$4; R=$5; export APOE_WGS_NO_UPDATE=1; [ -z "$TABLES" ] || export APOE_HAPLOTYPE_TABLE=$TABLES/$s.tsv APOE_LINKAGE_TABLE=$TABLES/$s.linkage.tsv
 mkdir -p $O/bam $O/done; [ -s $O/done/$s ] && exit 0
 printf "chr19\t44908684\nchr19\t44908822\n" > $O/sites.$s.tsv
 [ -s $O/bam/$s.e1e3.bam.bai ] || python3 $(dirname $0)/simulate_phase.py $in $R $O/bam/$s || exit 1

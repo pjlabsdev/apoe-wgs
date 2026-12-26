@@ -425,7 +425,7 @@ fn rare_call(k: usize, kept: &[&Frag], bq: u8, mix: Option<&Mixture>) -> RareCal
     let post: Vec<f64> = lp.iter().map(|x| 10f64.powf(x - m)).collect();
     let z: f64 = post.iter().sum();
     let bi = (0..3).max_by(|&a, &b| post[a].total_cmp(&post[b]).then(b.cmp(&a))).unwrap();
-    let gq = phred((z - post[bi]) / z);
+    let gq = quality((z - post[bi]) / z);
     let (rb, ab) = crate::db::rare_alleles(k);
     let gts = [format!("{rb}/{rb}"), format!("{rb}/{ab}"), format!("{ab}/{ab}")];
     let depth = r + a + o;
@@ -438,7 +438,7 @@ fn rare_call(k: usize, kept: &[&Frag], bq: u8, mix: Option<&Mixture>) -> RareCal
     } else if bi == 1 && mix.is_some_and(|m| m.quality >= min_gq() && m.fraction.is_some_and(|g| mix_lr(r, a, g) >= MIX_MIN_LR)) {
         // a mixed sample, and the second genome explains these fragments about as well as a carrier
         "uncertain"
-    } else if bi > 0 && phred(post[0] / z) >= min_gq() && a >= RARE_MIN_ALT {
+    } else if bi > 0 && quality(post[0] / z) >= min_gq() && a >= RARE_MIN_ALT {
         // the variant is there (heterozygous or homozygous); which of the two is `best` with `gq`
         "found"
     } else if bi == 0 && pl[1].min(pl[2]) >= min_gq() {
@@ -539,7 +539,7 @@ fn promoter_call<'a>(k: usize, kept: &[&Frag], bq: u8, mix: Option<&Mixture>, mo
     let post: Vec<f64> = lp.iter().map(|x| 10f64.powf(x - m)).collect();
     let z: f64 = post.iter().sum();
     let bi = (0..3).max_by(|&a, &b| post[a].total_cmp(&post[b]).then(b.cmp(&a))).unwrap();
-    let gq = phred((z - post[bi]) / z);
+    let gq = quality((z - post[bi]) / z);
     let (rb, ab) = (s.refb as char, s.alt as char);
     let gts = [format!("{rb}/{rb}"), format!("{rb}/{ab}"), format!("{ab}/{ab}")];
     let depth = r + a + o;
@@ -547,7 +547,7 @@ fn promoter_call<'a>(k: usize, kept: &[&Frag], bq: u8, mix: Option<&Mixture>, mo
     // beforehand): the frequency of the variant must not carry a genotype the reads do not
     let fm: f64 = ll.iter().map(|l| 10f64.powf(l - top)).sum();
     let bf = (0..3).max_by(|&a, &b| ll[a].total_cmp(&ll[b]).then(b.cmp(&a))).unwrap();
-    let rq = phred((fm - 1.0) / fm);
+    let rq = quality((fm - 1.0) / fm);
     // a heterozygous genotype needs balanced alleles and a sample without a sign of a second
     // genome (the window test at PROMOTER_MIX_Q, lower than the limit of the diplotype)
     let not_one = bi == 1 && ((balance_on() && balance(r, a) >= min_gq()) || mix.is_some_and(|m| m.quality >= min_gq() || (m.quality >= PROMOTER_MIX_Q && balance(r, a) > PROMOTER_MIX_BALANCE)));
@@ -663,7 +663,7 @@ fn e4_of(post: &[((usize, usize), f64)]) -> [f64; 3] {
 /// index and Phred quality of the most likely entry (the first one of equals)
 fn top_of(p: &[f64]) -> (usize, u32) {
     let i = (0..p.len()).max_by(|&a, &b| p[a].total_cmp(&p[b]).then(b.cmp(&a))).unwrap();
-    (i, phred(1.0 - p[i]))
+    (i, quality(1.0 - p[i]))
 }
 
 type Post = Vec<((usize, usize), f64)>;
@@ -885,7 +885,7 @@ fn site_call(k: usize, obs: &[Obs], conflicts: u32, low: u32) -> SiteCall {
     let z: f64 = post.iter().sum();
     let bi = (0..3).max_by(|&a, &b| post[a].total_cmp(&post[b]).then(b.cmp(&a))).unwrap();
     let wrong = ((z - post[bi]) / z).max(1e-30);
-    let gq = ((-10.0 * wrong.log10()).round().max(0.0) as u32).min(MAX_Q);
+    let gq = quality(wrong);
     let (rb, ab) = (s.refb as char, s.alt as char);
     let gts = [format!("{rb}/{rb}"), format!("{rb}/{ab}"), format!("{ab}/{ab}")];
     let called = !obs.is_empty() && gq >= min_gq();
@@ -987,6 +987,14 @@ fn joint(used: &[[Option<Obs>; 2]], linked_counts: Option<(u32, u32)>, e1: f64) 
     let w: Vec<f64> = lp.iter().map(|x| 10f64.powf(x - m)).collect();
     let z: f64 = w.iter().sum();
     dips.into_iter().zip(w.into_iter().map(|x| x / z)).collect()
+}
+
+/// Quality of a statement: Phred of the probability that it is wrong, rounded down, so that quality 30
+/// is never more than 0.1 % (rounded to the nearest, 0.112 % was still certain: HGDP01412 with
+/// 20 % foreign DNA had a wrong number of e4 alleles at 0.103 %). APOE_LINKAGE=0: to the nearest.
+fn quality(wrong: f64) -> u32 {
+    // 1e-9: 0.001 itself is quality 30
+    if crate::around::linkage_on() { ((-10.0 * wrong.max(1e-30).log10() + 1e-9).max(0.0) as u32).min(MAX_Q) } else { phred(wrong) }
 }
 
 /// Phred of the probability `wrong`, at most MAX_Q
@@ -1120,7 +1128,7 @@ fn call_with(frags: &[crate::reads::Frag], model: bool, around: &dyn Fn() -> Opt
         let bi = (0..post.len()).max_by(|&a, &b| post[a].1.total_cmp(&post[b].1).then(b.cmp(&a))).unwrap();
         let ((a, b), pbest) = post[bi];
         best = format!("{}/{}", HAPS[a].0, HAPS[b].0);
-        q = phred(1.0 - pbest);
+        q = quality(1.0 - pbest);
         // genotype of each site: the diplotype posterior summed over the diplotypes with 0, 1, 2
         // alternative alleles there
         // per site: a heterozygous genotype that does not look like one diploid genome
@@ -1137,7 +1145,7 @@ fn call_with(frags: &[crate::reads::Frag], model: bool, around: &dyn Fn() -> Opt
             let gi = alt_of(a) + alt_of(b);
             let (rb, ab) = (sc.ref_base.clone(), sc.alt_base.clone());
             let gts = [format!("{rb}/{rb}"), format!("{rb}/{ab}"), format!("{ab}/{ab}")];
-            sc.gq = phred(1.0 - g[gi]);
+            sc.gq = quality(1.0 - g[gi]);
             sc.best = gts[gi].clone();
             sc.best_alt = gi;
             sc.genotype = if sc.gq >= min_gq() { gts[gi].clone() } else { "uncertain".into() };
@@ -1196,7 +1204,7 @@ fn call_with(frags: &[crate::reads::Frag], model: bool, around: &dyn Fn() -> Opt
             let p24 = post.iter().find(|x| x.0 == (1, 3)).unwrap().1;
             let p13 = post.iter().find(|x| x.0 == (0, 2)).unwrap().1;
             let is24 = (a, b) == (1, 3);
-            let pq = phred(if is24 { p13 } else { p24 } / (p24 + p13));
+            let pq = quality(if is24 { p13 } else { p24 } / (p24 + p13));
             let read_q = (10.0 * lod.abs()).round() as u32;
             let by_reads = read_q >= min_gq() && (lod >= 0.0) == is24;
             ph.read_lod = Some((lod * 1000.0).round() / 1000.0);
@@ -1341,6 +1349,41 @@ mod tests {
         // the reads around the window are not asked for when the two sites are clear
         let clear = genome((&e3, 2), (&e3, 2), None, 40, 1);
         assert!(call_with(&clear, true, &|| panic!("not needed")).haplotypes.is_none());
+    }
+
+    /// The variants around the window support the alleles they travel with, but cannot replace the
+    /// reads: with surroundings of e3/e3 four e4 of ten reads stay e3/e4
+    #[test]
+    fn linkage_supports_and_does_not_overrule() {
+        let (e3, e4) = (crate::haps::common(2), crate::haps::common(3));
+        let v = genome((&e3, 2), (&e4, 3), None, 5, 1);
+        let q = |a, b| {
+            let r = call_with(&v, true, &|| Some(crate::around::tests::person_with(a, b, 10)));
+            let h = r.haplotypes.unwrap();
+            assert_eq!(h.best, "e3/e4");
+            h.quality
+        };
+        assert!(q(2, 3) > q(2, 2), "{} {}", q(2, 3), q(2, 2));
+    }
+
+    /// One read in three shows e4 and nothing is known about foreign DNA: these reads could be those of a
+    /// second person, so e3/e4 is the best guess and not certain (HGDP00815, HG00346: certain and wrong
+    /// before). Every other read is enough.
+    #[test]
+    fn a_few_reads_of_an_allele_can_be_foreign() {
+        let (e3, e4) = (crate::haps::common(2), crate::haps::common(3));
+        let call = |n: usize, every: usize| call_with(&genome((&e3, 2), (&e3, 2), Some((&e4, 3)), n, every), true, &|| Some(vec![])).diplotype;
+        for n in [8, 12, 16] {
+            let d = call(n, 3);
+            assert!(d.call == "uncertain" && d.best == "e3/e4", "{n} {d:?}");
+        }
+        assert_eq!(call(12, 2).call, "e3/e4");
+    }
+
+    /// certain (quality 30) means at most 0.1 %: 0.112 % is quality 29
+    #[test]
+    fn quality_is_rounded_down() {
+        assert_eq!([0.001, 0.00103, 0.00112, 0.0009, 0.1, 1.0, 0.0].map(quality), [30, 29, 29, 30, 10, 0, MAX_Q]);
     }
 
     /// a third of the reads with the other allele: whatever the model says about foreign DNA, a

@@ -6,7 +6,7 @@
 # chromosomes without itself and its family (the test genomes are in the 1000 Genomes panel).
 B=$1; L=$2; I=$3; X=$4; O=$5; R=$6; mkdir -p $O/a $O/b
 printf "chr19\t44908684\nchr19\t44908822\n" > $O/sites.tsv
-run() { s=$1; c=$I/$s$X.cram; [ -z "$TABLES" ] || export APOE_HAPLOTYPE_TABLE=$TABLES/$s.tsv
+run() { s=$1; c=$I/$s$X.cram; [ -z "$TABLES" ] || export APOE_HAPLOTYPE_TABLE=$TABLES/$s.tsv APOE_LINKAGE_TABLE=$TABLES/$s.linkage.tsv
   APOE_WGS_NO_UPDATE=1 $B $c $O/a/$s 1 > $O/a/$s.err 2>&1 || echo "FAIL $s" >> $O/fail
   [ -s $O/b/$s.txt ] || bcftools mpileup -f $R -T $O/sites.tsv -a AD,DP $c 2>/dev/null | bcftools call -m -f GQ 2>/dev/null \
     | bcftools query -f '[%POS\t%REF\t%ALT\t%GT\t%GQ\t%AD\n]' > $O/b/$s.txt; }

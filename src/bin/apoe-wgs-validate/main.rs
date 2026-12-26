@@ -737,9 +737,11 @@ fn main() {
         Some("promoter-reps") if a.len() == 4 => promoter_reps(&a[1..]),
         Some("haplotypes") if a.len() >= 4 => haplotypes(&a[1], &a[2], &a[3], &a[4..]),
         Some("haplotypes-each") if a.len() == 5 => haplotypes_each(&a[1..]),
+        Some("linkage") if a.len() >= 4 => linkage(&a[1], &a[2], &a[3], &a[4..]),
+        Some("linkage-each") if a.len() == 5 => linkage_each(&a[1..]),
         Some("surroundings") if a.len() == 4 => surroundings(&a[1], &a[2], &a[3]),
         Some("paper") => paper::main(&a[1..].iter().map(|s| s.as_str()).collect::<Vec<_>>()),
-        _ => die("usage: apoe-wgs-validate outside GENOME.fa OUT.txt.gz | eval TRUTH.tsv SAMPLES.txt APOE BCF OUT.txt [POINTS.tsv] | collect SAMPLES.txt APOE_DIR BCF_DIR OUT_PREFIX | pack SAMPLES.txt DIR OUT.tsv.gz | callers TRUTH.tsv SAMPLES.txt OUT.txt APOE NAME=CALLS... | reps-callers TRUTH.tsv OUT.txt NAME=REPS.tsv.gz... | truth-vcf PHASED.vcf.gz OUT.tsv | truth-pileup DIR OUT.tsv | reps TRUTH.tsv APOE_REPS.tsv.gz BCF_REPS.tsv.gz OUT.txt | e4 TRUTH.tsv SAMPLES.txt APOE BCF OUT.txt | e4-reps TRUTH.tsv APOE_REPS.tsv.gz BCF_REPS.tsv.gz OUT.txt | calibration TRUTH.tsv APOE_REPS.tsv.gz OUT.txt | truth-rare PHASED.vcf.gz OUT.tsv | rare TRUTH.tsv SAMPLES.txt APOE OUT.txt | trios TRIOS.tsv APOE BCF OUT.txt | haplotypes PANEL.vcf.gz PEDIGREE.txt OUT.tsv [SAMPLE...] | haplotypes-each PANEL.vcf.gz PEDIGREE.txt SAMPLES.txt OUT_DIR | surroundings PANEL.vcf.gz GENOME.fa OUT.tsv | paper"),
+        _ => die("usage: apoe-wgs-validate outside GENOME.fa OUT.txt.gz | eval TRUTH.tsv SAMPLES.txt APOE BCF OUT.txt [POINTS.tsv] | collect SAMPLES.txt APOE_DIR BCF_DIR OUT_PREFIX | pack SAMPLES.txt DIR OUT.tsv.gz | callers TRUTH.tsv SAMPLES.txt OUT.txt APOE NAME=CALLS... | reps-callers TRUTH.tsv OUT.txt NAME=REPS.tsv.gz... | truth-vcf PHASED.vcf.gz OUT.tsv | truth-pileup DIR OUT.tsv | reps TRUTH.tsv APOE_REPS.tsv.gz BCF_REPS.tsv.gz OUT.txt | e4 TRUTH.tsv SAMPLES.txt APOE BCF OUT.txt | e4-reps TRUTH.tsv APOE_REPS.tsv.gz BCF_REPS.tsv.gz OUT.txt | calibration TRUTH.tsv APOE_REPS.tsv.gz OUT.txt | truth-rare PHASED.vcf.gz OUT.tsv | rare TRUTH.tsv SAMPLES.txt APOE OUT.txt | trios TRIOS.tsv APOE BCF OUT.txt | haplotypes PANEL.vcf.gz PEDIGREE.txt OUT.tsv [SAMPLE...] | haplotypes-each PANEL.vcf.gz PEDIGREE.txt SAMPLES.txt OUT_DIR | linkage PANEL.vcf.gz PEDIGREE.txt OUT.tsv [SAMPLE...] | linkage-each PANEL.vcf.gz PEDIGREE.txt SAMPLES.txt OUT_DIR | surroundings PANEL.vcf.gz GENOME.fa OUT.tsv | paper"),
     }
 }
 
@@ -945,14 +947,19 @@ fn relatives(ped: &str) -> std::collections::HashMap<String, Vec<String>> {
     m
 }
 
-/// the table of data/haplotypes.tsv without `out`, their parents, children, grandparents,
-/// grandchildren, siblings and partners (two steps in the pedigree)
-fn haplotype_table(all: &[(String, [(String, usize); 2])], rel: &std::collections::HashMap<String, Vec<String>>, out: &[String]) -> String {
+fn family(rel: &std::collections::HashMap<String, Vec<String>>, out: &[String]) -> std::collections::HashSet<String> {
     let mut skip: std::collections::HashSet<String> = out.iter().cloned().collect();
     for _ in 0..2 {
         let more: Vec<String> = skip.iter().filter_map(|s| rel.get(s)).flatten().cloned().collect();
         skip.extend(more);
     }
+    skip
+}
+
+/// the table of data/haplotypes.tsv without `out`, their parents, children, grandparents,
+/// grandchildren, siblings and partners (two steps in the pedigree)
+fn haplotype_table(all: &[(String, [(String, usize); 2])], rel: &std::collections::HashMap<String, Vec<String>>, out: &[String]) -> String {
+    let skip = family(rel, out);
     let mut t: std::collections::BTreeMap<&str, [u32; 4]> = Default::default();
     for (bits, e) in all.iter().filter(|x| !skip.contains(&x.0)).flat_map(|x| &x.1) {
         t.entry(bits).or_default()[*e] += 1;
@@ -986,6 +993,80 @@ fn haplotypes_each(a: &[String]) {
         n += 1;
     }
     eprintln!("{n} tables");
+}
+
+/// the chromosomes of a phased panel around the window: per sample the APOE alleles of its two
+/// chromosomes (index e1..e4), and per variant of around.rs the other base on both
+fn linkage_panel(vcf: &str) -> (Vec<(String, [usize; 2])>, Vec<Vec<[bool; 2]>>) {
+    let mut names: Vec<String> = vec![];
+    let sites = [(44_908_684usize, "T", "C"), (44_908_822, "C", "T")];
+    let mut site: [Vec<[bool; 2]>; 2] = Default::default();
+    let mut var: Vec<Vec<[bool; 2]>> = vec![vec![]; apoewgs::around::variants().len()];
+    for l in read_text(vcf).lines().filter(|l| !l.starts_with("##")) {
+        let f: Vec<&str> = l.split('\t').collect();
+        if l.starts_with('#') {
+            names = f[9..].iter().map(|x| x.to_string()).collect();
+            continue;
+        }
+        let pos: usize = f[1].parse().unwrap_or_else(|_| die(&format!("{vcf}: position {}", f[1])));
+        let to = if let Some(k) = sites.iter().position(|s| (s.0, s.1, s.2) == (pos, f[3], f[4])) {
+            &mut site[k]
+        } else if let Some(k) = apoewgs::around::variants().iter().position(|v| v.pos == pos && f[3].as_bytes() == [v.refb] && f[4].as_bytes() == [v.alt]) {
+            &mut var[k]
+        } else {
+            continue;
+        };
+        *to = f[9..]
+            .iter()
+            .map(|g| match g.split(':').next().unwrap().as_bytes() {
+                [a @ (b'0' | b'1'), b'|', b @ (b'0' | b'1')] => [*a == b'1', *b == b'1'],
+                _ => die(&format!("{vcf}: {pos}: genotype {g} is not phased")),
+            })
+            .collect();
+    }
+    if site.iter().chain(&var).any(|v| v.len() != names.len()) {
+        die(&format!("{vcf}: no record for rs429358, rs7412 or a variant of data/surroundings.tsv"));
+    }
+    let e = |i: usize, h: usize| match (site[0][i][h], site[1][i][h]) { (true, true) => 0, (false, true) => 1, (false, false) => 2, (true, false) => 3 };
+    (names.into_iter().enumerate().map(|(i, s)| (s, [e(i, 0), e(i, 1)])).collect(), var)
+}
+
+/// data/linkage.tsv without `out` and their relatives (as `haplotype_table`)
+fn linkage_table(panel: &(Vec<(String, [usize; 2])>, Vec<Vec<[bool; 2]>>), rel: &std::collections::HashMap<String, Vec<String>>, out: &[String]) -> String {
+    let skip = family(rel, out);
+    let used: Vec<usize> = (0..panel.0.len()).filter(|i| !skip.contains(&panel.0[*i].0)).collect();
+    let count = |has: &dyn Fn(usize, usize) -> bool| {
+        let mut n = [0u32; 4];
+        for &i in &used {
+            for h in 0..2 {
+                n[panel.0[i].1[h]] += has(i, h) as u32;
+            }
+        }
+        format!("{}\t{}\t{}\t{}\n", n[0], n[1], n[2], n[3])
+    };
+    let mut t = format!("all\t{}", count(&|_, _| true));
+    for (v, x) in apoewgs::around::variants().iter().zip(&panel.1) {
+        t += &format!("{}\t{}", v.pos, count(&|i, h| x[i][h]));
+    }
+    t
+}
+
+/// `linkage PANEL.vcf.gz PEDIGREE.txt OUT.tsv [SAMPLE...]`: which APOE alleles travel with the variants
+/// around the window (data/linkage.tsv), without the named samples and their relatives
+fn linkage(vcf: &str, ped: &str, out: &str, without: &[String]) {
+    std::fs::write(out, linkage_table(&linkage_panel(vcf), &relatives(ped), without)).unwrap_or_else(|e| die(&format!("{out}: {e}")));
+}
+
+/// `linkage-each PANEL.vcf.gz PEDIGREE.txt SAMPLES.txt OUT_DIR`: as `haplotypes-each`, one table per line
+/// (OUT_DIR/S.linkage.tsv, OUT_DIR/S+OTHER.linkage.tsv) for APOE_LINKAGE_TABLE
+fn linkage_each(a: &[String]) {
+    let (panel, rel) = (linkage_panel(&a[0]), relatives(&a[1]));
+    std::fs::create_dir_all(&a[3]).unwrap_or_else(|e| die(&format!("{}: {e}", a[3])));
+    for l in read_text(&a[2]).lines().filter(|l| !l.starts_with('#') && !l.trim().is_empty()) {
+        let s: Vec<String> = l.split_whitespace().take(2).map(String::from).collect();
+        let out = format!("{}/{}.linkage.tsv", a[3], s.join("+"));
+        std::fs::write(&out, linkage_table(&panel, &rel, &s)).unwrap_or_else(|e| die(&format!("{out}: {e}")));
+    }
 }
 
 /// `truth-promoter PHASED.vcf.gz OUT.tsv`: per sample the genotype at the three promoter variants

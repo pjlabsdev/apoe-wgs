@@ -226,14 +226,39 @@ Each variant has its genotype in the sample and in a foreign person, both by the
 reads are drawn from both by the share g. The product over the variants says how well each share
 explains the reads (each variant counts 0.8, because neighbours travel together). The same is done
 for unequal shares of the two own chromosomes. These numbers multiply the prior probabilities of the
-shares in the window. The variants say nothing about the APOE alleles themselves. When they show
+shares in the window. When they show
 clearly that there is one person only (every share of 10 % or more is 1 000 times less likely), the
 older mixture test of the window is not used against the result. The field `surroundings` of the JSON
 holds the counts, the best share and its likelihood ratio. `APOE_SURROUNDINGS=0` switches this off:
 the foreign DNA is then drawn read by read from the whole panel, as before.
 
-All 1000 Genomes test genomes are themselves in the panel. Every measurement therefore uses a table
-without the genome and its family (`APOE_HAPLOTYPE_TABLE`, `apoe-wgs-validate haplotypes-each`).
+### Which ε alleles travel with the surroundings
+
+The same 113 variants also say something about the APOE alleles: a chromosome with ε4 or ε2 mostly
+carries other bases around it than one with ε3. `data/linkage.tsv` holds how many of the 6 404
+chromosomes with ε1, ε2, ε3 and ε4 have the other base of each variant (`apoe-wgs-validate linkage`; 5
+chromosomes of the whole panel are added to each kind, so that rare alleles say little). For every pair
+of alleles and every share of foreign DNA, the reads on the variants are compared with what a person of
+unknown alleles would show. Each variant counts 0.4, because neighbours travel together. This is a hint
+and not a proof, so three rules bound it:
+
+- **At most 7 Phred.** With a probability of 20 % the surroundings are those of some other pair. No pair can
+  fall further behind the best one through them; the reads of the window have to decide.
+- **Never in favour of ε1.** No chromosome of the panel carries ε1. A pair with ε1 gets the least of what the
+  pairs with another allele get, and ε1/ε3 no more than ε2/ε4.
+- **It must also hold where foreign DNA is likely.** The quality of the diplotype is computed a second
+  time with shares of 10 % and more 300 times as probable beforehand, and the lower one counts. At 5x a
+  few reads of a second person can look like one chromosome of the sample; four mixtures were
+  certain and wrong for this reason.
+
+Qualities of statements are rounded down, so that quality 30 is never more than 0.1 % (0.112 %
+counted as 30 when rounded to the nearest).
+
+`APOE_LINKAGE=0` switches the hint, the second computation and the rounding down off.
+
+All 1000 Genomes test genomes are themselves in the panel. Every measurement therefore uses tables
+without the genome and its family (`APOE_HAPLOTYPE_TABLE` and `APOE_LINKAGE_TABLE`,
+`apoe-wgs-validate haplotypes-each` and `linkage-each`).
 
 Limits: an ε2/ε4 or ε1/ε3 combination that nature has not made, such as ε2 on typical ε3
 surroundings, is stated less often than by the two sites alone, and with three to eleven reads per site it

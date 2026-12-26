@@ -35,6 +35,7 @@ jobs:
             $V eval truth/hprc.tsv samples/hprc.txt $c/${d}x.apoe.jsonl.gz $c/${d}x.bcftools.tsv.gz /tmp/depth$d.txt > /dev/null && diff results/depth$d.txt /tmp/depth$d.txt
           done
           $V haplotypes truth/kgp_panel_window.vcf.gz sources/1000g_pedigree.txt /tmp/haplotypes.tsv && diff ../data/haplotypes.tsv /tmp/haplotypes.tsv
+          $V linkage truth/kgp_panel_surroundings.vcf.gz sources/1000g_pedigree.txt /tmp/linkage.tsv && diff ../data/linkage.tsv /tmp/linkage.tsv
           $V truth-vcf truth/kgp_panel_window.vcf.gz /tmp/kgp_panel.tsv && diff truth/kgp_panel.tsv /tmp/kgp_panel.tsv
           for d in 30x 15x 10x 5x; do
             $V eval truth/kgp_panel.tsv samples/panel_unseen_2.txt $c/unseen2/$d.apoe.jsonl.gz $c/unseen2/$d.bcftools.tsv.gz /tmp/u2_$d.txt > /dev/null && diff results/unseen2/$d.txt /tmp/u2_$d.txt

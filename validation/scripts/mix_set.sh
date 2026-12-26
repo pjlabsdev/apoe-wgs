@@ -10,7 +10,7 @@
 # DEPTHS="15x 10x 5x" also thins each mix (samtools view -s 7.45 / 7.30 / 7.15) and runs both tools on
 # it: OUTDIR/PCT_15x/a and so on. NO_BCF=1 leaves out bcftools at the two sites (its results stay
 # the same when only apoe-wgs changes).
-B=$1; s=$2; t=$3; I=$4; O=$5; R=$6; export APOE_WGS_NO_UPDATE=1; [ -z "$TABLES" ] || export APOE_HAPLOTYPE_TABLE=$TABLES/$s+$t.tsv
+B=$1; s=$2; t=$3; I=$4; O=$5; R=$6; export APOE_WGS_NO_UPDATE=1; [ -z "$TABLES" ] || export APOE_HAPLOTYPE_TABLE=$TABLES/$s+$t.tsv APOE_LINKAGE_TABLE=$TABLES/$s+$t.linkage.tsv
 mkdir -p $O/tmp $O/done; [ -s $O/done/$s ] && exit 0
 printf "chr19\t44908684\nchr19\t44908822\n" > $O/tmp/$s.sites
 both() { mkdir -p $O/$2/a $O/$2/b # both BAM NAME

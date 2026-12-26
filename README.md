@@ -40,8 +40,9 @@ Current release: 1.0.0 (12 December 2026), DOI
   most genomes at 5x to 10x that the two sites leave open (`APOE_HAPLOTYPES=0` switches it off).
 - **Foreign DNA from the wider region:** two people often look the same in the 7 kb of the window. When
   the whole window is needed, 113 common variants in the 60 kb around APOE therefore show how much
-  foreign DNA is likely. They say nothing about the ε alleles themselves (`APOE_SURROUNDINGS=0`
-  switches this off).
+  foreign DNA is likely (`APOE_SURROUNDINGS=0` switches this off). They also give a bounded hint which ε
+  alleles usually travel with them, and a diplotype must stay certain when foreign DNA is assumed to be
+  likely beforehand (`APOE_LINKAGE=0` switches these two off).
 - **Certain or uncertain:** a diplotype or genotype below quality 30 (more than 0.1 % probability of being wrong) is reported as uncertain with
   its best guess, never as a call.
 - **Not one genome:** when the two alleles of a heterozygous site are too unequal for a single

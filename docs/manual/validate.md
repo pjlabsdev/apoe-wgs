@@ -10,6 +10,8 @@ apoe-wgs-validate truth-pileup DIR OUT.tsv
 apoe-wgs-validate haplotypes PANEL.vcf.gz PEDIGREE.txt OUT.tsv [SAMPLE...]
 apoe-wgs-validate haplotypes-each PANEL.vcf.gz PEDIGREE.txt SAMPLES.txt OUT_DIR
 apoe-wgs-validate surroundings PANEL.vcf.gz GENOME.fa OUT.tsv
+apoe-wgs-validate linkage PANEL.vcf.gz PEDIGREE.txt OUT.tsv [SAMPLE...]
+apoe-wgs-validate linkage-each PANEL.vcf.gz PEDIGREE.txt SAMPLES.txt OUT_DIR
 apoe-wgs-validate eval TRUTH.tsv SAMPLES.txt APOE BCF OUT.txt [POINTS.tsv]
 apoe-wgs-validate collect SAMPLES.txt APOE_DIR BCF_DIR OUT_PREFIX
 apoe-wgs-validate pack SAMPLES.txt DIR OUT.tsv.gz
@@ -46,6 +48,10 @@ apoe-wgs-validate paper [OUT.pdf]          (build with --features paper)
   PANEL holds the phased 1000 Genomes panel in chr19:44880001-44940000, GENOME.fa GRCh38 with ALT,
   decoy and HLA contigs; per variant position, both bases, frequency, the 61 bases around it and
   which of its 31-mers occur nowhere else.
+- `linkage`: `data/linkage.tsv`, how many ε1 to ε4 chromosomes carry the other base of each of these variants
+  (first line `all`: all chromosomes of each kind), without the samples named and their families.
+- `linkage-each`: one such table per line of SAMPLES (`S.linkage.tsv`, `S+OTHER.linkage.tsv`), for
+  `APOE_LINKAGE_TABLE`.
 - `eval`: apoe-wgs (a folder with `S.json`, or a collected `.apoe.jsonl.gz`) and bcftools (a folder
   with `S.txt` of `bcftools query`, or a collected `.bcftools.tsv.gz`) against the truth: diplotypes
   right, wrong and uncertain (with how many uncertain ones had the right best guess), double

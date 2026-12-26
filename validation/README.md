@@ -70,8 +70,14 @@ right one with `APOE_HAPLOTYPE_TABLE`.
 
 `data/surroundings.tsv`, the 113 common variants around the window that show foreign DNA, comes from
 the same panel in chr19:44880001-44940000 (`bcftools view -r` on the chr19 file of the 1000 Genomes
-30x phased panel) and GRCh38: `apoe-wgs-validate surroundings PANEL.vcf.gz GRCh38.fa OUT.tsv`. Only
-their frequencies are used, so no genome has to be left out.
+30x phased panel) and GRCh38: `apoe-wgs-validate surroundings PANEL.vcf.gz GRCh38.fa OUT.tsv`. From
+this table only the frequencies are used, so no genome has to be left out.
+
+`truth/kgp_panel_surroundings.vcf.gz` holds the records of the panel at these variants and the two sites.
+`apoe-wgs-validate linkage truth/kgp_panel_surroundings.vcf.gz sources/1000g_pedigree.txt OUT.tsv` counts which
+ε alleles they travel with (`data/linkage.tsv`). Here a genome must not be in its own table either:
+`linkage-each` writes one table per line of LIST into the same DIR (`S.linkage.tsv`), and the scripts
+pass it with `APOE_LINKAGE_TABLE`.
 
 ## Unseen panel genomes (fourth unseen set)
 
@@ -258,6 +264,8 @@ variant sites.
 | `apoe-wgs-validate haplotypes PANEL.vcf.gz PEDIGREE.txt OUT.tsv [SAMPLE...]` | table of the known chromosomes, without the samples named and their families |
 | `apoe-wgs-validate haplotypes-each PANEL.vcf.gz PEDIGREE.txt LIST.txt DIR` | one such table per genome or mixture |
 | `apoe-wgs-validate surroundings PANEL.vcf.gz GRCh38.fa OUT.tsv` | common variants around the window |
+| `apoe-wgs-validate linkage PANEL.vcf.gz PEDIGREE.txt OUT.tsv [SAMPLE...]` | which ε alleles these variants travel with |
+| `apoe-wgs-validate linkage-each PANEL.vcf.gz PEDIGREE.txt LIST.txt DIR` | one such table per genome or mixture |
 | `scripts/run_set.sh APOE_WGS SAMPLES INDIR SUFFIX OUT GRCh38.fa` | apoe-wgs and bcftools on every sample |
 | `apoe-wgs-validate collect SAMPLES OUT/a OUT/b results/calls/NAME` | the results of a run as two gzip files |
 | `scripts/replicates.sh APOE_WGS SAMPLE IN.cram OUT GRCh38.fa` | 80 thinned copies of one genome, both tools |
